@@ -22,9 +22,8 @@ class SelectionOut(BaseModel):
     # Fair market probability; None = no reference odds, shown as "non verificato"
     # with no value and no alert.
     market_probability: float | None = None
-    # None ("n/d") when no market anywhere has a real quote for this outcome —
-    # the risk ladder is still built (probability/fair_odds always present), just
-    # never with a fabricated price. See VERIFICATION_LOG.md.
+    # The odds that decide the risk level, and where they come from: "ePlay24",
+    # "Market Average" or "stimata" (no real price: value is None).
     bookmaker_odds: float | None
     bookmaker_name: str | None
     fair_odds: float
@@ -37,20 +36,16 @@ class SelectionOut(BaseModel):
 
 class RiskLevelOut(BaseModel):
     risk_level: int
-    main: SelectionOut
+    # The band: odds from min_odds up to, but not including, max_odds (None: no limit).
+    min_odds: float
+    max_odds: float | None
+    main: SelectionOut | None  # None: no selection has odds in this band
     alternatives: list[SelectionOut]
 
 
 class NoOddsEstimateOut(BaseModel):
-    """A model probability/fair-odds estimate for a market outcome that has no
-    real bookmaker/exchange quote AND is never part of the risk ladder
-    mechanism at all — today that means CORNERS/CARDS only (no odds source
-    integrated for these markets in this project, see DATA_SOURCES.md).
-    MATCH_RESULT/TOTAL_GOALS outcomes without a quote instead show up inside
-    `RiskLevelOut` itself (`SelectionOut.bookmaker_odds`/`value` = None, i.e.
-    "n/d") since those two markets always enter the ladder now, priced or not
-    — see VERIFICATION_LOG.md. One row per outcome — not a fixed OVER/UNDER
-    pair."""
+    """A corners/cards/fouls estimate: no source publishes their odds, so there is
+    no value and no risk level. One row per outcome."""
 
     market_category: str
     market_label: str
@@ -84,8 +79,7 @@ class MatchTableRowOut(BaseModel):
     home_team: str
     away_team: str
     risk_level: int
-    selection: SelectionOut
-    info: str
+    selection: SelectionOut | None  # None: no selection has odds in this band
 
 
 class RefreshResultOut(BaseModel):

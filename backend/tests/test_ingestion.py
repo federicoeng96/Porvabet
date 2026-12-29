@@ -10,6 +10,7 @@ from app.ingestion.match_ingestion import (
     FOOTBALL_DATA_ORG_TEAM_NAME_ALIASES,
     canonicalize_team_name,
     get_or_create_competition,
+    get_or_create_market,
     get_or_create_season,
     get_or_create_team,
     ingest_historical_match,
@@ -18,7 +19,7 @@ from app.ingestion.match_ingestion import (
     resolve_or_create_team,
     resolve_understat_team_name,
 )
-from app.models.enums import MatchStatus
+from app.models.enums import MarketCategory, MatchStatus
 from app.models.market import Market, MarketOutcome, OddsQuote
 from app.models.match import Match
 from app.models.stats import TeamMatchStats
@@ -478,3 +479,18 @@ def test_every_current_club_resolves_from_football_data_org_to_football_data_co_
     }
     resolved = {FOOTBALL_DATA_ORG_TEAM_NAME_ALIASES.get(name, name) for name in football_data_org}
     assert resolved == football_data_co_uk
+
+
+def test_over_under_odds_never_land_on_another_line(db_session):
+    match = _scheduled_match_with_no_markets(db_session, "synthetic:live:lines")
+    other = get_or_create_market(db_session, match, MarketCategory.TOTAL_GOALS, "Over/Under 0.5 gol", 0.5)
+    now = datetime.now(UTC)
+    ingest_live_odds_quotes(
+        db_session, match, [OddsQuoteRecord("Betfair", "OVER_UNDER_2_5", "OVER", 1.9, now, is_closing=False)]
+    )
+    db_session.flush()
+    quoted = db_session.scalar(
+        select(Market).join(MarketOutcome).join(OddsQuote).where(Market.match_id == match.id)
+    )
+    assert quoted.id != other.id
+    assert (quoted.line, other.line) == (2.5, 0.5)

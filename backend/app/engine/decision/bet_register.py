@@ -15,17 +15,12 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.backtest.metrics import weekly_interval
 from app.engine.decision.final_probability import REFERENCE_BOOKMAKER, market_fair_probabilities
-from app.engine.decision.value import expected_value
-from app.models.enums import MarketCategory
+from app.engine.decision.goal_markets import GoalMarket
+from app.engine.decision.value import MAX_PLAUSIBLE_VALUE, expected_value
 from app.models.eplay24 import EPlay24Odds
 from app.models.market import Market, MarketOutcome, OddsQuote
 from app.models.match import Match
 from app.models.prediction import AnalysisVersion, Prediction
-
-# Above this a price is usually a typo or out of date. In the simulation with Bet365
-# (28,141 prices) only one was above. Such prices are saved but not counted as bets:
-# one wrong digit would be worth more than months of real results.
-MAX_PLAUSIBLE_VALUE = 0.15
 
 CLOSING_REFERENCE = f"{REFERENCE_BOOKMAKER} (closing)"
 MIN_BETS_FOR_INTERVAL = 30
@@ -145,10 +140,8 @@ def register(db: Session) -> list[RegisterRow]:
 
 
 def _won(market: Market, code: str, match: Match) -> bool:
-    home, away = match.home_goals_ft, match.away_goals_ft
-    if market.category == MarketCategory.MATCH_RESULT:
-        return code == ("HOME" if home > away else "AWAY" if away > home else "DRAW")
-    return (home + away > (market.line or 2.5)) == (code == "OVER")
+    team = {None: None, match.home_team_id: "HOME", match.away_team_id: "AWAY"}[market.team_id]
+    return bool(GoalMarket(market.category, market.line, team).wins(code, match.home_goals_ft, match.away_goals_ft))
 
 
 def _closing_probabilities(db: Session, market_ids: set[int]) -> dict[int, float]:

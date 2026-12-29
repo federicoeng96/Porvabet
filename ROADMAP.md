@@ -33,7 +33,11 @@ cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
 - 5. ✅ Quote ePlay24 inserite a mano, con value e schedina ricalcolati subito, e
   registro di giocate simulate. È la verifica su partite future: serve tempo, con
   meno di 30 giocate concluse i numeri dicono poco.
-- 6. Schedina: numero di partite a scelta, selezioni della stessa partita.
+- 6. ✅ Livello di rischio = fascia della quota (29/12/2026), con doppia chance, tutte
+  le linee over/under, goal/no goal e gol di squadra. Verificato sulle stagioni
+  passate: probabilità corrette quasi ovunque, livello 5 poco affidabile, livelli 9 e
+  10 cari (v. `BACKTEST_SPEC.md`).
+- 7. Schedina: numero di partite a scelta, selezioni della stessa partita.
 - Fonti escluse dall'utente: BSD, FotMob, Understat, OddsPapi.
 
 **✅ Verificato end-to-end con dati reali** (non solo unit test/mock):
@@ -160,7 +164,8 @@ cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
     scritte in DB per EPL+Serie A × {MATCH_RESULT, TOTAL_GOALS, CORNERS,
     CARDS}, dagli stessi backtest reali già in BACKTEST_SPEC.md (v. punto 1
     sotto per il dettaglio e per cosa resta aperto).
-14. ✅ **`model_reliability` reale** (`app/engine/decision/reliability.py`):
+14. ✅ **`model_reliability` reale** (`reliability.py`, tolto il 29/12/2026 col vecchio
+    punteggio di rischio):
     non più il placeholder 0.5, deriva dal gap di calibrazione della riga
     `Backtest` più recente per mercato/competizione, fail-conservative (0.0)
     quando non stimabile con confidenza — mai un numero indovinato.
@@ -281,6 +286,7 @@ discrepanza maggiore correla con hit rate/ROI **peggiori**, non con
 un'opportunità — è un segnale di cautela, non di value, sia nel testo
 che nel codice/frontend.
 
+(Superato il 29/12/2026: il livello dipende solo dalla quota.)
 ✅ **`risk_score.WEIGHTS` — ricalibrazione tentata in una sessione
 successiva, esito: nessuna modifica, per un motivo strutturale verificato,
 non per pigrizia.** V. `BACKTEST_SPEC.md` "Calibrazione risk_score.WEIGHTS

@@ -1,19 +1,12 @@
-"""Tests for `run_walk_forward_backtest` — specifically that it actually
-simulates the full 10-level risk-ladder precompute (not just per-market
-metrics in isolation). This module had real production usage (the numbers
-in BACKTEST_SPEC.md come from it) but no dedicated unit test before this —
-a fast synthetic check here catches a regression before the next expensive
-real-data run, rather than relying only on manual inspection of
-BACKTEST_SPEC.md's published numbers.
+"""Tests for `run_walk_forward_backtest`.
 
 Every team/match here is SYNTHETIC (fictional teams), used only to exercise
-the walk-forward/risk-ladder wiring — never real data.
+the walk-forward wiring — never real data.
 """
 
 import random
 from datetime import UTC, date, datetime, timedelta
 
-from app.backtest.metrics import segment
 from app.backtest.runner import MIN_TRAINING_MATCHES, _pick_odds, run_walk_forward_backtest
 from app.providers.base.dto import HistoricalMatchRecord
 
@@ -53,50 +46,18 @@ def _synthetic_matches(n_rounds: int) -> list[HistoricalMatchRecord]:
     return matches
 
 
-def test_run_walk_forward_backtest_produces_all_ten_risk_levels():
+def test_run_walk_forward_backtest_resolves_every_priced_outcome_once():
     # 3 matches/round x enough rounds to clear MIN_TRAINING_MATCHES with
     # plenty of evaluation matches left over.
-    n_rounds = (MIN_TRAINING_MATCHES // 3) + 20
-    matches = _synthetic_matches(n_rounds)
+    resolved = run_walk_forward_backtest(_synthetic_matches((MIN_TRAINING_MATCHES // 3) + 20))
 
-    resolved = run_walk_forward_backtest(matches)
-
-    assert resolved  # something was actually resolved, not silently empty
-    risk_levels_present = {r.risk_level for r in resolved}
-    assert risk_levels_present == set(range(1, 11))
-
-
-def test_run_walk_forward_backtest_risk_level_is_never_none():
-    n_rounds = (MIN_TRAINING_MATCHES // 3) + 20
-    matches = _synthetic_matches(n_rounds)
-
-    resolved = run_walk_forward_backtest(matches)
-
-    assert all(r.risk_level is not None for r in resolved)
-    assert all(1 <= r.risk_level <= 10 for r in resolved)
-
-
-def test_segment_by_risk_level_matches_backtest_spec_shape():
-    """This is exactly the aggregation BACKTEST_SPEC.md's "per livello di
-    rischio" table reports (hit rate/ROI per risk level 1-10) — confirms the
-    resolved predictions carry everything `segment()` needs, end to end."""
-    n_rounds = (MIN_TRAINING_MATCHES // 3) + 20
-    matches = _synthetic_matches(n_rounds)
-    resolved = run_walk_forward_backtest(matches)
-
-    from app.backtest.metrics import BetRecord
-
-    bets = [
-        BetRecord(probability=r.probability, bookmaker_odds=r.bookmaker_odds, won=r.won, risk_level=r.risk_level)
-        for r in resolved
-    ]
-    by_level = segment(bets, key=lambda b: b.risk_level)
-
-    assert set(by_level) == {str(n) for n in range(1, 11)}
-    for level_stats in by_level.values():
-        assert level_stats["n"] > 0
-        assert level_stats["hit_rate"] is not None
-        assert level_stats["roi"] is not None
+    by_match: dict = {}
+    for r in resolved:
+        by_match.setdefault((r.match_date, r.home_team), []).append(r)
+    assert by_match
+    for outcomes in by_match.values():
+        assert sorted(r.outcome_code for r in outcomes) == ["AWAY", "DRAW", "HOME", "OVER", "UNDER"]
+        assert sum(r.won for r in outcomes) == 2  # one 1X2 outcome, one over/under
 
 
 def test_run_walk_forward_backtest_returns_nothing_below_min_training():

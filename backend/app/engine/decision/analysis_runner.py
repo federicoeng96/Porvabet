@@ -9,11 +9,7 @@ and serializes the result.
 No-leakage boundary: the goals model is fit only on FINISHED matches in the same
 competition whose kickoff is strictly before the target match's kickoff, and on the
 closing odds of those same matches.
-Odds are read from whatever OddsQuote rows are already attached to the target
-match's markets (ingested by `app.ingestion.match_ingestion`) — this module does
-not call any OddsProvider itself, so it works the same whether those quotes came
-from historical closing odds (the only real odds source in this slice — see
-DATA_SOURCES.md on ePlay24) or a future live feed.
+The target match's own odds are its average pre-match ones, never the closing ones.
 """
 
 import logging
@@ -24,20 +20,24 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.backtest.data_loading import load_quotes_by_match
+from app.engine.decision.bet_register import last_odds
 from app.engine.decision.count_market_estimates import (
     CountMarketEstimate,
     compute_count_market_estimates,
 )
 from app.engine.decision.final_probability import (
-    EPLAY24_STAND_IN,
     REFERENCE_BOOKMAKER,
-    final_probability,
-    market_fair_probabilities,
+    GoalProbability,
+    goal_probabilities,
 )
-from app.engine.decision.reliability import model_reliability_for
-from app.engine.decision.risk_score import RiskFactors
-from app.engine.decision.selection import Candidate, build_risk_ladder, value_text
-from app.engine.decision.value import classify_alert, discrepancy_pct, expected_value
+from app.engine.decision.goal_markets import GOAL_MARKETS, MATCH_RESULT, OVER_UNDER_2_5, Outcome
+from app.engine.decision.selection import (
+    Candidate,
+    RiskLevelSelection,
+    build_candidates,
+    build_risk_ladder,
+)
+from app.engine.decision.value import classify_alert, discrepancy_pct
 from app.engine.statistical.dixon_coles import DixonColesModel, GoalMatchInput
 from app.engine.statistical.market_ratings import (
     OVER_UNDER_BOOKMAKERS,
@@ -45,9 +45,13 @@ from app.engine.statistical.market_ratings import (
     active_goals_model,
     implied_goals_from_quotes,
 )
-from app.ingestion.match_ingestion import ingest_live_odds_quotes
+from app.ingestion.match_ingestion import (
+    get_or_create_market,
+    get_or_create_outcome,
+    ingest_live_odds_quotes,
+)
 from app.models.enums import AlertLevel, MarketCategory, MatchStatus, ModelFamily
-from app.models.market import Market, MarketOutcome, OddsQuote
+from app.models.market import MarketOutcome, OddsQuote
 from app.models.match import Match
 from app.models.prediction import Alert, AnalysisVersion, ModelVersion, Prediction, RiskSelection
 from app.providers.base import build_default_odds_provider_chain
@@ -55,19 +59,10 @@ from app.providers.base.odds_provider import OddsProvider
 
 logger = logging.getLogger(__name__)
 
-MARKET_LABELS = {
-    "MATCH_RESULT": "1X2",
-    "TOTAL_GOALS": "Over/Under 2.5 goals",
+COUNT_MARKET_LABELS = {
     "CORNERS": "Over/Under corner totali",
     "CARDS": "Over/Under cartellini totali",
     "FOULS": "Over/Under falli totali",
-}
-OUTCOME_LABELS = {
-    ("MATCH_RESULT", "HOME"): "Home win",
-    ("MATCH_RESULT", "DRAW"): "Draw",
-    ("MATCH_RESULT", "AWAY"): "Away win",
-    ("TOTAL_GOALS", "OVER"): "Over 2.5",
-    ("TOTAL_GOALS", "UNDER"): "Under 2.5",
 }
 MIN_TRAINING_MATCHES = 40
 
@@ -80,7 +75,7 @@ class InsufficientDataError(RuntimeError):
 @dataclass(frozen=True)
 class AnalysisResult:
     analysis_version_id: int
-    risk_levels: list[dict]
+    risk_levels: list[RiskLevelSelection]
     count_market_estimates_computed: int  # CORNERS/CARDS/FOULS: probability-only, no odds — see count_market_estimates.py
 
 
@@ -164,54 +159,20 @@ def run_analysis_for_match(
     db.add(analysis_version)
     db.flush()
 
-    candidates, prediction_rows = _build_candidates_and_predictions(
-        db, match, model, model_version, analysis_version, uncertainty, competition_id
-    )
-    # `candidates` always has one entry per MATCH_RESULT/TOTAL_GOALS outcome once the
-    # model has fit (5 outcomes, unconditionally — see _build_candidates_and_predictions):
-    # a real Candidate with a real bookmaker_odds/value when a quote exists, otherwise
-    # one with bookmaker_odds=None/value=None ("n/d"). The ladder is therefore always
-    # buildable, even when literally no market anywhere has a quote (Betfair
-    # unavailable and no historical closing odds — the normal case for a genuinely
-    # future fixture) — Value/Alert are "n/d" on every level rather than the whole
-    # analysis refusing to produce anything. See VERIFICATION_LOG.md for the real
-    # fixture that first exposed the previous all-or-nothing behavior.
-    ladder = build_risk_ladder(candidates)
-
-    risk_levels_out = []
-    for level_selection in ladder:
-        main_pred = prediction_rows[level_selection.main.candidate.market_outcome_key]
-        main_row = RiskSelection(
-            analysis_version_id=analysis_version.id,
-            risk_level=level_selection.risk_level,
-            rank=1,
-            prediction_id=main_pred.id,
-            risk_score_raw=level_selection.main.risk_raw,
-            rationale=level_selection.rationale,
-        )
-        db.add(main_row)
-
-        alt_rows = []
-        for rank, alt in enumerate(level_selection.alternatives, start=2):
-            alt_pred = prediction_rows[alt.candidate.market_outcome_key]
-            alt_row = RiskSelection(
-                analysis_version_id=analysis_version.id,
-                risk_level=level_selection.risk_level,
-                rank=rank,
-                prediction_id=alt_pred.id,
-                risk_score_raw=alt.risk_raw,
-                rationale=_alt_rationale(alt),
+    prediction_rows = _persist_goal_predictions(db, match, model, model_version, analysis_version, uncertainty)
+    ladder = build_risk_ladder([candidate for candidate, _ in prediction_rows.values()])
+    for level in ladder:
+        picks = [level.main, *level.alternatives] if level.main else []
+        for rank, pick in enumerate(picks, start=1):
+            db.add(
+                RiskSelection(
+                    analysis_version_id=analysis_version.id,
+                    risk_level=level.risk_level,
+                    rank=rank,
+                    prediction_id=prediction_rows[pick.market, pick.code][1].id,
+                    rationale=_rationale(pick, match),
+                )
             )
-            db.add(alt_row)
-            alt_rows.append(alt_row)
-
-        risk_levels_out.append(
-            {
-                "risk_level": level_selection.risk_level,
-                "main": level_selection.main,
-                "alternatives": level_selection.alternatives,
-            }
-        )
 
     count_estimates = compute_count_market_estimates(db, match, model_fit_cache=model_fit_cache)
     for estimate in count_estimates:
@@ -221,7 +182,7 @@ def run_analysis_for_match(
     db.flush()
     return AnalysisResult(
         analysis_version_id=analysis_version.id,
-        risk_levels=risk_levels_out,
+        risk_levels=ladder,
         count_market_estimates_computed=len(count_estimates),
     )
 
@@ -234,11 +195,7 @@ def _refresh_live_odds_for_match(db: Session, match: Match, odds_provider: OddsP
     Never raises and never fabricates: if the provider is unavailable (no
     credentials configured) or the fetch itself fails (network down,
     unexpected response), this logs and returns 0 — the rest of the analysis
-    then proceeds exactly as before this feature existed, using whatever
-    OddsQuote rows already exist (possibly none, in which case
-    `_build_candidates_and_predictions` still produces a Candidate for that
-    market, with bookmaker_odds=None/value="n/d" — never an invented price,
-    and never a market silently missing from the ladder either).
+    then proceeds using whatever OddsQuote rows already exist.
     """
     if not odds_provider.is_available():
         return 0
@@ -294,32 +251,6 @@ def _get_or_create_count_model_version(
     return mv
 
 
-def _get_or_create_market(
-    db: Session, match: Match, category: MarketCategory, label: str, line: float | None = None
-) -> Market:
-    market = db.scalar(
-        select(Market).where(Market.match_id == match.id, Market.category == category)
-    )
-    if market is None:
-        market = Market(match_id=match.id, category=category, label=label, line=line)
-        db.add(market)
-        db.flush()
-    elif line is not None:
-        market.line = line
-    return market
-
-
-def _get_or_create_outcome(db: Session, market: Market, code: str, label: str) -> MarketOutcome:
-    outcome = db.scalar(
-        select(MarketOutcome).where(MarketOutcome.market_id == market.id, MarketOutcome.code == code)
-    )
-    if outcome is None:
-        outcome = MarketOutcome(market_id=market.id, code=code, label=label)
-        db.add(outcome)
-        db.flush()
-    return outcome
-
-
 def _persist_count_market_estimate(
     db: Session,
     match: Match,
@@ -332,11 +263,11 @@ def _persist_count_market_estimate(
     `Candidate`/RiskSelection, since those require a real price (see
     count_market_estimates.py docstring)."""
     category = MarketCategory[estimate.market_category]
-    market = _get_or_create_market(
-        db, match, category, MARKET_LABELS[estimate.market_category], line=estimate.line
+    market = get_or_create_market(
+        db, match, category, COUNT_MARKET_LABELS[estimate.market_category], line=estimate.line
     )
     outcomes = {
-        code: _get_or_create_outcome(db, market, code, f"{code.title()} {estimate.line}")
+        code: get_or_create_outcome(db, market, code, f"{code.title()} {estimate.line}")
         for code in ("OVER", "UNDER")
     }
 
@@ -433,179 +364,98 @@ def _get_or_create_model_version(db: Session, match: Match, model: DixonColesMod
     return mv
 
 
-def _latest_quotes(db: Session, outcome: MarketOutcome) -> dict[str, OddsQuote]:
-    """Most recent odds of each bookmaker for one outcome."""
+def _average_odds(db: Session, outcomes: dict[Outcome, MarketOutcome]) -> dict[Outcome, float]:
+    """Latest average odds. The closing average has its own name and is never read here."""
+    by_id = {outcomes[market, code].id: (market, code) for market in (MATCH_RESULT, OVER_UNDER_2_5) for code in market.codes}
     quotes = db.scalars(
-        select(OddsQuote).where(OddsQuote.market_outcome_id == outcome.id).order_by(OddsQuote.captured_at)
+        select(OddsQuote)
+        .where(OddsQuote.market_outcome_id.in_(by_id), OddsQuote.bookmaker == REFERENCE_BOOKMAKER)
+        .order_by(OddsQuote.captured_at)
     )
-    return {q.bookmaker: q for q in quotes}
+    return {by_id[q.market_outcome_id]: q.decimal_odds for q in quotes}
 
 
-def _bettable_quote(quotes: dict[str, OddsQuote]) -> OddsQuote | None:
-    """The price to compare with the fair one: ePlay24's stand-in, else the latest
-    real bookmaker or exchange. Market averages and closing odds can't be bet on."""
-    if EPLAY24_STAND_IN in quotes:
-        return quotes[EPLAY24_STAND_IN]
-    real = [q for name, q in quotes.items() if not name.startswith("Market ") and "(closing)" not in name]
-    return max(real, key=lambda q: q.captured_at, default=None)
-
-
-def _build_candidates_and_predictions(
+def _persist_goal_predictions(
     db: Session,
     match: Match,
     model: DixonColesModel,
     model_version: ModelVersion,
     analysis_version: AnalysisVersion,
     uncertainty: float,
-    competition_id: int,
-) -> tuple[list[Candidate], dict[str, Prediction]]:
+) -> dict[Outcome, tuple[Candidate, Prediction]]:
+    """One prediction for every outcome of every goals market, with the odds that
+    decide its risk level."""
     home_name, away_name = match.home_team.name, match.away_team.name
-    model_probabilities = {
-        "MATCH_RESULT": model.match_result_probabilities(home_name, away_name),
-        "TOTAL_GOALS": model.total_goals_probabilities(home_name, away_name, line=2.5),
-    }
-    outcome_codes = {"MATCH_RESULT": ("HOME", "DRAW", "AWAY"), "TOTAL_GOALS": ("OVER", "UNDER")}
-
-    candidates: list[Candidate] = []
-    predictions: dict[str, Prediction] = {}
-
-    # Get-or-create the Market/MarketOutcome scaffold for both markets rather
-    # than only looking at whatever rows already happen to exist: a model
-    # probability is always computable from the fitted Dixon-Coles model
-    # regardless of whether any OddsQuote has ever been ingested for this
-    # match, so every outcome below always gets a Prediction — never a
-    # silently-missing row (see the odds_quote is None branch).
-    market_by_category = {
-        "MATCH_RESULT": _get_or_create_market(
-            db, match, MarketCategory.MATCH_RESULT, MARKET_LABELS["MATCH_RESULT"]
-        ),
-        "TOTAL_GOALS": _get_or_create_market(
-            db, match, MarketCategory.TOTAL_GOALS, MARKET_LABELS["TOTAL_GOALS"], line=2.5
-        ),
-    }
-
-    rows = []
-    for category, codes in outcome_codes.items():
-        outcomes = {
-            code: _get_or_create_outcome(db, market_by_category[category], code, OUTCOME_LABELS[(category, code)])
-            for code in codes
-        }
-        quotes = {code: _latest_quotes(db, outcome) for code, outcome in outcomes.items()}
-        reference = {
-            code: q[REFERENCE_BOOKMAKER].decimal_odds for code, q in quotes.items() if REFERENCE_BOOKMAKER in q
-        }
-        market_probabilities = market_fair_probabilities(reference, codes) or {}
-        rows += [
-            (
-                category,
-                code,
-                outcomes[code],
-                model_probabilities[category][code],
-                market_probabilities.get(code),
-                _bettable_quote(quotes[code]),
-            )
-            for code in codes
-        ]
-
-    for category, code, outcome, model_probability, market_probability, odds_quote in rows:
-        probability = final_probability(model_probability, market_probability)
-        fair = 1.0 / probability
-        bookmaker_odds = odds_quote.decimal_odds if odds_quote is not None else None
-        value = (
-            expected_value(probability, bookmaker_odds)
-            if bookmaker_odds is not None and market_probability is not None
-            else None
+    team_ids = {None: None, "HOME": match.home_team_id, "AWAY": match.away_team_id}
+    outcomes: dict[Outcome, MarketOutcome] = {}
+    for market in GOAL_MARKETS:
+        row = get_or_create_market(
+            db, match, market.category, market.label(home_name, away_name), market.line, team_ids[market.team]
         )
+        for code in market.codes:
+            outcomes[market, code] = get_or_create_outcome(db, row, code, code)
 
-        # model_reliability never depends on whether a quote exists — it reads the
-        # real backtest calibration curve for this market/competition regardless.
-        reliability_estimate = model_reliability_for(
-            db, ModelFamily.DIXON_COLES_POISSON, category, competition_id, model_probability
-        )
-        # Fail-conservative when the backtest evidence doesn't support a
-        # confident estimate (see reliability.py docstring): 0.0 is the
-        # worst-case reliability, maximizing this factor's risk
-        # contribution rather than either (a) pretending 0.5-neutral like
-        # the placeholder this replaces, or (b) hiding the candidate from
-        # the ladder entirely — a market with a real quoted price and EV
-        # stays visible to the user, just correctly flagged as higher risk.
-        model_reliability = (
-            reliability_estimate.value if reliability_estimate.value is not None else 0.0
-        )
+    average_odds = _average_odds(db, outcomes)
+    typed = last_odds(db, [outcome.id for outcome in outcomes.values()])
+    probabilities = goal_probabilities(model.score_matrix(home_name, away_name), average_odds)
+    candidates = build_candidates(
+        {o: p.final for o, p in probabilities.items()},
+        average_odds,
+        # The user's own prices decide the level and the value, never the probability.
+        {o: typed[row.id].decimal_odds for o, row in outcomes.items() if row.id in typed},
+        {o: p.market is not None for o, p in probabilities.items()},
+    )
 
-        factors = RiskFactors(
-            probability=probability,
-            bookmaker_odds=bookmaker_odds,
-            uncertainty=uncertainty,
-            data_quality=1.0,
-            model_reliability=model_reliability,
-            prediction_stability=1.0,
-            lineup_dependency=0.0,
-        )
-        # A Candidate/Prediction is built unconditionally, whether or not a real
-        # quote exists (see VERIFICATION_LOG.md — a real fixture with literally no
-        # quote anywhere used to abort the whole analysis here). No liquid quote
-        # from any configured source (BetfairExchangeOddsProvider/
-        # FallbackOddsProvider) means bookmaker_odds/value stay explicitly None
-        # ("n/d") — the model's own probability/fair-odds estimate is never
-        # withheld, and the outcome still enters the risk ladder below, just
-        # never with a guessed price. Same "n/d" principle already applied to
-        # CORNERS/CARDS/FOULS in count_market_estimates.py, now applied uniformly here
-        # too instead of only when *some* (not all) markets lack a quote.
-        candidate = Candidate(
-            market_outcome_key=f"{category}:{code}",
-            market_category=category,
-            market_label=MARKET_LABELS.get(category, category),
-            outcome_label=code,
-            probability=probability,
-            bookmaker_odds=bookmaker_odds,
-            fair_odds_value=fair,
-            risk_factors=factors,
-            verified=market_probability is not None,
-        )
-        candidates.append(candidate)
-
-        prediction = Prediction(
+    rows: dict[Outcome, tuple[Candidate, Prediction]] = {}
+    for candidate in candidates:
+        outcome = (candidate.market, candidate.code)
+        rows[outcome] = candidate, Prediction(
             analysis_version_id=analysis_version.id,
-            market_outcome_id=outcome.id,
+            market_outcome_id=outcomes[outcome].id,
             model_version_id=model_version.id,
-            probability=probability,
-            model_probability=model_probability,
-            market_probability=market_probability,
-            fair_odds=fair,
-            bookmaker_odds=bookmaker_odds,
-            bookmaker_name=odds_quote.bookmaker if odds_quote is not None else None,
-            value=value,
+            probability=candidate.probability,
+            model_probability=probabilities[outcome].model,
+            market_probability=probabilities[outcome].market,
+            fair_odds=1.0 / candidate.probability,
+            bookmaker_odds=candidate.odds,
+            bookmaker_name=candidate.odds_source,
+            value=candidate.value,
             uncertainty=uncertainty,
             confidence=1.0 - uncertainty,
         )
-        db.add(prediction)
-        db.flush()
-        predictions[candidate.market_outcome_key] = prediction
-
-        if market_probability is not None:
-            disc = discrepancy_pct(model_probability, 1.0 / market_probability)
-            alert_level = classify_alert(disc)
-            if alert_level != AlertLevel.NONE:
-                db.add(
-                    Alert(
-                        prediction_id=prediction.id,
-                        level=alert_level,
-                        discrepancy_pct=disc,
-                        explanation=(
-                            f"{MARKET_LABELS.get(category, category)} {code}: per il modello "
-                            f"{model_probability:.1%}, per il mercato senza margine {market_probability:.1%}."
-                        ),
-                    )
-                )
-
-    return candidates, predictions
+    db.add_all(prediction for _, prediction in rows.values())
+    db.flush()
+    for market in (MATCH_RESULT, OVER_UNDER_2_5):
+        for code in market.codes:
+            _add_alert(db, rows[market, code][1], probabilities[market, code], f"{market.label('', '')} {code}")
+    return rows
 
 
-def _alt_rationale(item) -> str:
-    c = item.candidate
-    odds_part = f"quota {c.bookmaker_odds:.2f}" if c.bookmaker_odds is not None else "quota n/d"
-    return f"Alternativa — {c.market_label} {c.outcome_label}: probabilità {c.probability:.1%}, {odds_part}, {value_text(item)}."
+def _add_alert(db: Session, prediction: Prediction, probability: GoalProbability, name: str) -> None:
+    """Only where the market has its own odds: the other markets are read from these."""
+    if probability.market is None:
+        return
+    discrepancy = discrepancy_pct(probability.model, 1.0 / probability.market)
+    level = classify_alert(discrepancy)
+    if level == AlertLevel.NONE:
+        return
+    db.add(
+        Alert(
+            prediction_id=prediction.id,
+            level=level,
+            discrepancy_pct=discrepancy,
+            explanation=(
+                f"{name}: per il modello {probability.model:.1%}, "
+                f"per il mercato senza margine {probability.market:.1%}."
+            ),
+        )
+    )
+
+
+def _rationale(pick: Candidate, match: Match) -> str:
+    label = pick.market.label(match.home_team.name, match.away_team.name)
+    value = f"value {pick.value:+.1%}" if pick.value is not None else "value non calcolabile"
+    return f"{label} {pick.code}: probabilità {pick.probability:.1%}, quota {pick.odds:.2f} ({pick.odds_source}), {value}."
 
 
 def _mark_previous_versions_superseded(db: Session, match_id: int) -> None:

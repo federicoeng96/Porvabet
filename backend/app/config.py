@@ -50,6 +50,14 @@ class Settings(BaseSettings):
     # (BACKTEST_SPEC.md). MARKET_RATINGS_ENABLED=false brings the old one back.
     market_ratings_enabled: bool = True
 
+    # Risk levels are bands of the bookmaker's odds: level 1 starts at the first
+    # number, level 2 at the second, and so on; the last one has no upper limit.
+    # The only place where the bands are written: the page reads them from the API.
+    risk_band_starts: tuple[float, ...] = (1.10, 1.15, 1.30, 1.50, 1.70, 2.00, 2.40, 3.00, 4.00, 6.00)
+    # Margin assumed when a price has to be estimated: the one in the average
+    # over/under 2.5 odds of 2025/26 and 2026/27 (6.7%).
+    typical_margin: float = 0.067
+
     cors_allow_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
 
     # The API has no login: it must only answer this PC. start.ps1/start.sh bind

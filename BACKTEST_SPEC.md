@@ -41,29 +41,6 @@ dati costruiti a mano — così una regressione futura nel collegamento
 backtest↔risk-ladder viene individuata prima della prossima esecuzione
 reale, costosa, sui dati storici completi.
 
-## Approssimazioni dei fattori di rischio nel backtest
-
-Per restare honest e riproducibile, il backtest usa una configurazione
-semplificata di `RiskFactors` (v. `app/backtest/runner.py::_build_candidates`):
-- `data_quality = 1.0` — le quote di chiusura storiche sono complete per
-  definizione (non ci sono "dati mancanti" in un dataset già chiuso).
-- `prediction_stability = 1.0` — il concetto di "versione precedente
-  dell'analisi" non esiste nel backtest puro (ogni partita è valutata una sola
-  volta, a differenza dell'app live dove l'utente può premere più volte
-  "AGGIORNA ANALISI").
-- `lineup_dependency = 0.0` — solo mercati di squadra (1X2, O/U) sono
-  valutati nel backtest attuale, nessuno dipende da formazioni.
-- `uncertainty` — derivata dalla dimensione del training pool al momento del
-  fit (`max(0, 1 - min(train_n, 300)/300)`), quindi varia realisticamente nel
-  tempo (alta a inizio storico, bassa quando c'è più storia).
-- `model_reliability` — media mobile out-of-sample come descritto sopra
-  (parte da un valore neutro 0.5 quando non ci sono ancora predizioni risolte).
-
-Questo è dichiarato esplicitamente come una scelta di semplificazione, non un
-tentativo di nascondere che il backtest non riproduce esattamente tutti i
-segnali dell'app live — è annotato nel modulo stesso
-(`app/backtest/runner.py`, docstring).
-
 ## Metriche (implementate in `app/backtest/metrics.py`)
 
 | Metrica | Definizione | Uso |
@@ -151,6 +128,73 @@ Nessuno migliora in modo misurabile, quindi **il modello non usa l'xG**. Il moti
 è che le quote di chiusura passate pesano già molto più dei gol: cambiare i gol con
 l'xG sposta le previsioni di pochi centesimi di punto. I dati restano salvati: con
 una o due stagioni intere si può rifare la prova.
+
+## Livelli di rischio: verifica sulle stagioni passate
+
+Riproducibile con `scripts/risk_level_report.py` (circa 25 secondi). Per ogni partita
+si calcolano le probabilità finali con le sole partite precedenti e si prende la
+selezione principale di ogni livello, la stessa che avrebbe mostrato il sito. Quote:
+media pre-partita per 1X2 e over/under 2.5, stimate per tutti gli altri mercati (di
+quelli non esistono quote passate). Il ROI conta solo le selezioni con quota reale:
+su una quota stimata sarebbe un numero inventato.
+
+**2017/18–2024/25, 6.054 partite**
+
+| Livello | Quota | Selezioni (partite) | Quota media | Previsto | Uscito | Scarto, punti (IC95%) | ROI con quote reali (IC95%) |
+|---|---|---|---|---|---|---|---|
+| 1 | da 1,10 a 1,15 | 4.792 (79%) | 1,12 | 87,7% | 88,1% | +0,5 (−0,5, +1,4) | −0,3% (−10,5, +7,9) su 55 |
+| 2 | da 1,15 a 1,30 | 6.022 (99%) | 1,21 | 80,9% | 81,3% | +0,4 (−0,5, +1,4) | −1,5% (−6,8, +3,6) su 328 |
+| 3 | da 1,30 a 1,50 | 6.033 (100%) | 1,37 | 70,8% | 70,2% | −0,6 (−1,7, +0,5) | −1,6% (−5,2, +2,1) su 1.168 |
+| 4 | da 1,50 a 1,70 | 5.594 (92%) | 1,59 | 60,2% | 59,8% | −0,5 (−1,8, +0,9) | −4,6% (−7,7, −1,5) su 2.608 |
+| 5 | da 1,70 a 2,00 | 5.713 (94%) | 1,80 | 53,1% | 54,5% | +1,4 (+0,2, +2,7) | −1,1% (−4,1, +1,9) su 3.535 |
+| 6 | da 2,00 a 2,40 | 5.951 (98%) | 2,16 | 43,9% | 42,9% | −1,0 (−2,3, +0,3) | −8,0% (−11,4, −4,5) su 4.053 |
+| 7 | da 2,40 a 3,00 | 5.516 (91%) | 2,64 | 34,9% | 34,9% | +0,0 (−1,3, +1,3) | −7,0% (−12,5, −1,2) su 2.087 |
+| 8 | da 3,00 a 4,00 | 5.894 (97%) | 3,45 | 26,8% | 26,5% | −0,3 (−1,4, +0,9) | −5,4% (−10,2, −0,5) su 4.027 |
+| 9 | da 4,00 a 6,00 | 6.035 (100%) | 4,64 | 18,7% | 18,5% | −0,1 (−1,1, +0,8) | −10,7% (−17,0, −4,3) su 2.895 |
+| 10 | da 6,00 in su | 6.054 (100%) | 7,30 | 9,9% | 9,7% | −0,3 (−1,0, +0,5) | −21,3% (−32,4, −10,2) su 1.721 |
+
+**2025/26–2026/27, 1.088 partite (già viste: non è una prova nuova)**
+
+| Livello | Quota | Selezioni (partite) | Quota media | Previsto | Uscito | Scarto, punti (IC95%) | ROI con quote reali (IC95%) |
+|---|---|---|---|---|---|---|---|
+| 1 | da 1,10 a 1,15 | 847 (78%) | 1,12 | 87,6% | 85,5% | −2,2 (−4,6, +0,1) | – (3 quote reali) |
+| 2 | da 1,15 a 1,30 | 1.078 (99%) | 1,20 | 81,1% | 81,9% | +0,8 (−1,7, +3,2) | – (18 quote reali) |
+| 3 | da 1,30 a 1,50 | 1.085 (100%) | 1,37 | 70,7% | 68,8% | −1,9 (−4,6, +0,8) | −14,2% (−25,2, −3,2) su 138 |
+| 4 | da 1,50 a 1,70 | 1.022 (94%) | 1,59 | 60,2% | 61,4% | +1,2 (−1,7, +4,0) | −5,5% (−13,6, +2,2) su 473 |
+| 5 | da 1,70 a 2,00 | 1.012 (93%) | 1,80 | 52,8% | 47,8% | −5,0 (−8,1, −1,9) | −14,0% (−21,6, −6,2) su 590 |
+| 6 | da 2,00 a 2,40 | 1.072 (99%) | 2,14 | 43,7% | 44,0% | +0,4 (−2,4, +3,3) | −2,5% (−10,0, +5,2) su 675 |
+| 7 | da 2,40 a 3,00 | 988 (91%) | 2,64 | 34,5% | 36,1% | +1,6 (−1,6, +4,8) | +3,2% (−10,0, +16,6) su 310 |
+| 8 | da 3,00 a 4,00 | 1.067 (98%) | 3,44 | 26,6% | 27,6% | +0,9 (−1,6, +3,6) | −2,3% (−12,4, +7,9) su 770 |
+| 9 | da 4,00 a 6,00 | 1.084 (100%) | 4,58 | 18,6% | 20,2% | +1,6 (−0,9, +4,2) | +0,6% (−17,5, +19,2) su 492 |
+| 10 | da 6,00 in su | 1.088 (100%) | 7,20 | 9,8% | 10,7% | +0,9 (−0,9, +2,8) | −0,2% (−30,5, +32,3) su 239 |
+
+Come leggerle:
+- **Le probabilità sono corrette quasi ovunque**: lo scarto è entro 1,4 punti in tutti
+  i livelli sul 2017/18–2024/25, e la percentuale scende regolarmente dal livello 1 al 10.
+- **Livello 5: il meno affidabile.** È l'unico con uno scarto oltre il caso, e cambia
+  segno: +1,4 punti prima, −5,0 nelle ultime due stagioni (previsto 52,8%, uscito
+  47,8%). Con dieci livelli uno scarto così ogni tanto capita per caso, ma due volte
+  sullo stesso livello è un motivo per non fidarsi.
+- **Livelli 9 e 10: probabilità giuste, prezzo cattivo.** Le quote alte contengono più
+  margine: ROI −10,7% e −21,3%. Nelle ultime due stagioni è vicino a zero, ma con
+  intervalli troppo larghi per dire che sia cambiato qualcosa.
+- **Livelli 1 e 2: il guadagno non è verificabile.** Quasi tutte le selezioni sono in
+  mercati senza quote passate (55 e 328 quote reali in otto stagioni). Il livello 1
+  manca in circa una partita su cinque.
+- **Nessun livello ha un ROI positivo dimostrato**: alla quota media si perde il
+  margine del bookmaker, di più alle quote alte.
+- Peso del modello e correzioni sono stati scelti sul 2017/18–2024/25: la prima
+  tabella è un po' favorevole.
+
+**Scelte fatte su questi dati, solo fino al 2024/25** (stesso script):
+- Correzione dei punteggi alti: provati 0, 0,01, … 0,05; il migliore sulla somma dei
+  log loss dei mercati derivati è 0,03, −0,0033 per partita (IC95% −0,0069, +0,0004).
+  Guadagno piccolo e non certo; sul punteggio esatto invece −0,0032 (−0,0050, −0,0013).
+  Senza correzione l'over 3.5 era sovrastimato di 1,1 punti, con la correzione lo
+  scarto è 0,3.
+- Errore tipico per mercato, usato per scegliere tra selezioni simili: over/under 0,3
+  punti, 1X2 e doppia chance 0,8, gol di squadra 1,0, goal/no goal 1,4. Una parte è
+  caso: conta poco apposta.
 
 ## Miscela modello-mercato e simulazione con Bet365
 
@@ -973,6 +1017,9 @@ non ricalcolati a mano.
 
 ## Calibrazione risk_score.WEIGHTS su dati reali
 
+**Superata il 29/12/2026**: il livello di rischio dipende solo dalla quota, i pesi e lo
+script non esistono più. Resta come storia della decisione.
+
 Ultimo punto rimasto esplicitamente aperto in questo documento (v. versione
 precedente di "Cosa manca" sotto): i pesi di `risk_score.WEIGHTS` non erano
 mai stati validati contro il backtest reale.
@@ -981,8 +1028,7 @@ mai stati validati contro il backtest reale.
 (non solo ragionata)**: nel backtest walk-forward attuale, 5 dei 7 pesi
 (`uncertainty`, `data_quality`, `model_reliability`, `prediction_stability`,
 `lineup_dependency`) sono **identici tra tutti i candidati della stessa
-partita** — per design, non per svista (v. "Approssimazioni dei fattori di
-rischio" sopra: `data_quality=1.0`/`prediction_stability=1.0`/
+partita** — per design, non per svista (nel backtest di allora: `data_quality=1.0`/`prediction_stability=1.0`/
 `lineup_dependency=0.0` fissi, `uncertainty`/`model_reliability` variano nel
 tempo ma non tra candidati della stessa partita). Dato che `build_risk_ladder`
 ordina i candidati **solo relativamente ad altri candidati della stessa

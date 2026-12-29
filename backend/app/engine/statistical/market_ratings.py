@@ -73,14 +73,19 @@ def remove_margin(odds: Sequence[float]) -> np.ndarray:
     return implied**power
 
 
-def _market_probabilities(lam: np.ndarray, mu: np.ndarray) -> np.ndarray:
-    """[home, draw, away, over 2.5] for each pair of expected goals (N x 4)."""
+def score_matrices(lam: np.ndarray, mu: np.ndarray) -> np.ndarray:
+    """Probability of each home-away score, for each pair of expected goals (N x 11 x 11)."""
     m = poisson.pmf(_GOALS, lam[:, None])[:, :, None] * poisson.pmf(_GOALS, mu[:, None])[:, None, :]
     m[:, 0, 0] *= 1 - lam * mu * IMPLIED_RHO
     m[:, 0, 1] *= 1 + lam * IMPLIED_RHO
     m[:, 1, 0] *= 1 + mu * IMPLIED_RHO
     m[:, 1, 1] *= 1 - IMPLIED_RHO
-    m /= m.sum(axis=(1, 2), keepdims=True)
+    return m / m.sum(axis=(1, 2), keepdims=True)
+
+
+def _market_probabilities(lam: np.ndarray, mu: np.ndarray) -> np.ndarray:
+    """[home, draw, away, over 2.5] for each pair of expected goals (N x 4)."""
+    m = score_matrices(lam, mu)
     return np.stack(
         [m[:, _HOME > _AWAY].sum(1), m[:, _HOME == _AWAY].sum(1), m[:, _HOME < _AWAY].sum(1),
          m[:, _HOME + _AWAY > 2].sum(1)],
@@ -93,7 +98,7 @@ def implied_goals(
 ) -> list[tuple[float, float] | None]:
     """Expected goals (home, away) whose scoreline matrix best reproduces each
     match's `((home, draw, away), (over, under))` odds. None where odds are
-    missing or cannot be reproduced. Gauss-Newton, all matches at once."""
+    missing or cannot be reproduced."""
     present = [i for i, o in enumerate(odds) if o is not None]
     out: list[tuple[float, float] | None] = [None] * len(odds)
     if not present:
@@ -101,6 +106,16 @@ def implied_goals(
     target = np.array(
         [[*remove_margin(odds[i][0]), remove_margin(odds[i][1])[0]] for i in present]
     )
+    goals, rmse = goals_reproducing(target)
+    for i, (home, away), error in zip(present, goals, rmse, strict=True):
+        if error <= MAX_IMPLIED_RMSE:
+            out[i] = (float(home), float(away))
+    return out
+
+
+def goals_reproducing(target: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Expected goals (N x 2) closest to each row of [home, draw, away, over 2.5]
+    probabilities, and how far off they are. Gauss-Newton, all matches at once."""
     x = np.tile(np.log([1.45, 1.15]), (len(target), 1))
     eps = 1e-5
     active = np.arange(len(x))  # each match stops on its own: no match affects another
@@ -120,11 +135,7 @@ def implied_goals(
         if not len(active):
             break
     goals = np.exp(x)
-    rmse = np.sqrt(((_market_probabilities(*goals.T) - target) ** 2).mean(axis=1))
-    for i, (home, away), error in zip(present, goals, rmse, strict=True):
-        if error <= MAX_IMPLIED_RMSE:
-            out[i] = (float(home), float(away))
-    return out
+    return goals, np.sqrt(((_market_probabilities(*goals.T) - target) ** 2).mean(axis=1))
 
 
 class MarketRatingsModel(DixonColesModel):

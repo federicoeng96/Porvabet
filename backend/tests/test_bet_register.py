@@ -12,6 +12,7 @@ from app.engine.decision.bet_register import OddsNotAccepted, register, save_odd
 from app.engine.decision.final_probability import market_fair_probabilities
 from app.ingestion.match_ingestion import ingest_historical_match, ingest_upcoming_fixture
 from app.main import app
+from app.models.enums import MarketCategory
 from app.models.eplay24 import EPlay24Odds
 from app.models.market import Market, MarketOutcome
 from app.models.prediction import AnalysisVersion, Prediction
@@ -48,13 +49,27 @@ def client(db_session):
     app.dependency_overrides.clear()
 
 
-def _prediction(db, match, code: str) -> Prediction:
+def _prediction(
+    db, match, code: str, category=None, line: float | None = None, team_id: int | None = None
+) -> Prediction:
+    """1X2 and over/under 2.5 unless told otherwise."""
+    if category is None:
+        over_under = code in ("OVER", "UNDER")
+        category = MarketCategory.TOTAL_GOALS if over_under else MarketCategory.MATCH_RESULT
+        line = 2.5 if over_under else None
     return db.scalar(
         select(Prediction)
         .join(MarketOutcome, MarketOutcome.id == Prediction.market_outcome_id)
         .join(Market, Market.id == MarketOutcome.market_id)
         .join(AnalysisVersion, AnalysisVersion.id == Prediction.analysis_version_id)
-        .where(Market.match_id == match.id, MarketOutcome.code == code, AnalysisVersion.is_current)
+        .where(
+            Market.match_id == match.id,
+            Market.category == category,
+            Market.line.is_not_distinct_from(line),
+            Market.team_id.is_not_distinct_from(team_id),
+            MarketOutcome.code == code,
+            AnalysisVersion.is_current,
+        )
     )
 
 
@@ -127,6 +142,28 @@ def test_result_and_clv_arrive_with_the_played_match(db_session, match):
     assert total.roi_interval is None  # two bets say nothing
 
 
+@pytest.mark.parametrize(
+    ("category", "line", "home_team", "code", "won"),
+    [
+        (MarketCategory.DOUBLE_CHANCE, None, None, "DRAW_AWAY", True),
+        (MarketCategory.DOUBLE_CHANCE, None, None, "HOME_DRAW", False),
+        (MarketCategory.TOTAL_GOALS, 3.5, None, "UNDER", True),
+        (MarketCategory.TOTAL_GOALS, 1.5, None, "UNDER", False),
+        (MarketCategory.BOTH_TEAMS_TO_SCORE, None, None, "YES", True),
+        (MarketCategory.TEAM_GOALS, 1.5, True, "OVER", False),
+        (MarketCategory.TEAM_GOALS, 1.5, False, "OVER", True),
+    ],
+)
+def test_every_goals_market_is_settled(db_session, match, category, line, home_team, code, won):
+    team_id = {None: None, True: match.home_team_id, False: match.away_team_id}[home_team]
+    p = _prediction(db_session, match, code, category, line, team_id)
+    save_odds(db_session, p.market_outcome_id, 1.9)
+    _play(db_session, 1, 2)
+    (row,) = register(db_session)
+    assert row.won is won
+    assert row.clv is None  # nobody publishes closing odds for these
+
+
 def test_no_price_after_kickoff(db_session, match):
     home = _prediction(db_session, match, "HOME")
     with pytest.raises(OddsNotAccepted, match="già iniziata"):
@@ -135,12 +172,12 @@ def test_no_price_after_kickoff(db_session, match):
 
 def test_typed_prices_never_reach_the_model(db_session, match):
     home = _prediction(db_session, match, "HOME")
-    before = (home.probability, home.model_probability, home.bookmaker_odds)
+    before = (home.probability, home.model_probability, home.market_probability)
     save_odds(db_session, home.market_outcome_id, 50.0)
     run_analysis_for_match(db_session, match.id, odds_provider=_NoOpOddsProvider())
     again = _prediction(db_session, match, "HOME")
     assert again.id != home.id
-    assert (again.probability, again.model_probability, again.bookmaker_odds) == before
+    assert (again.probability, again.model_probability, again.market_probability) == before
 
 
 def test_api_round_trip(db_session, match, client):
@@ -150,7 +187,7 @@ def test_api_round_trip(db_session, match, client):
     assert saved.status_code == 200 and saved.json()["entered_at"]
 
     levels = client.get(f"/matches/{match.id}").json()["risk_levels"]
-    selections = [s for level in levels for s in (level["main"], *level["alternatives"])]
+    selections = [s for level in levels if level["main"] for s in (level["main"], *level["alternatives"])]
     shown = {s["eplay24_odds"] for s in selections if s["market_outcome_id"] == home.market_outcome_id}
     assert shown == {2.05}
 

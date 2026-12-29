@@ -31,13 +31,28 @@ Nel sito premi **AGGIORNA ANALISI** per ricalcolare con i dati nuovi. In alto
 vedi quando sono stati aggiornati risultati e quote: se sono vecchi il riquadro
 diventa arancione e dice cosa fare.
 
+### Il livello di rischio
+
+Da 1 a 10, dipende solo dalla quota: accanto al cursore c'è la fascia, per esempio
+"quota da 1.70 a 2.00". Per ogni partita vedi la selezione migliore con una quota in
+quella fascia; nella pagina della partita ci sono anche due alternative. Se non c'è
+nulla leggi "nessuna selezione in questa fascia".
+
+La quota usata è quella di ePlay24 se l'hai inserita, altrimenti la media di mercato,
+altrimenti una "stimata" (di doppia chance, goal/no goal e delle altre linee nessuno
+pubblica la media).
+
+Vuoi cambiare le fasce? Sono in un solo punto: `risk_band_starts` in
+`backend/app/config.py`. Poi riavvia e premi AGGIORNA ANALISI.
+
 ### Le quote ePlay24
 
 1. Nella tabella, colonna **Quota ePlay24**, scrivi la quota che vedi su ePlay24
    per quella selezione (`2.10` o `2,10`). Value e schedina cambiano subito; la
    quota si salva quando premi Invio o esci dal campo, con data e ora.
 2. **Value** = probabilità finale × quota − 1. Finché non inserisci la tua quota è
-   calcolato con quella di Bet365, ed è scritto sotto.
+   calcolato con la media di mercato, ed è scritto sotto. Se la quota è "stimata" non
+   c'è value: serve quella vera.
 3. **"Controlla la quota"** (value oltre il 15%): di solito è un errore di
    battitura o una quota vecchia. Correggila: conta sempre l'ultima.
 4. Per togliere una quota svuota il campo. Dopo il calcio d'inizio non si può più
@@ -114,7 +129,8 @@ se Betfair è configurato e raggiungibile, Porvabet lo usa per primo e non
 tocca questa chiave; se Betfair non è ancora pronto (es. KYC in corso),
 questa fa da fallback con 500 richieste gratuite al mese (v. DATA_SOURCES.md
 per il dettaglio). Puoi anche lasciarla vuota per ora: senza, Porvabet
-prova solo Betfair e mostra "n/d" quando anche quello non ha una quota.
+prova solo Betfair. Le quote di queste due fonti sono solo salvate: il sito usa la
+media di mercato, quindi puoi farne a meno.
 
 **Non condividere mai questi valori** (chat, email, screenshot, commit) —
 restano solo in questo file sul tuo computer, che non viene mai caricato
@@ -125,14 +141,10 @@ online da questo progetto.
 Solo se hai messo le chiavi Betfair. È la parte mai verificata, perché Betfair
 blocca la rete da cui il progetto viene sviluppato:
 
-1. Apri una partita nella tabella (click sulla riga) e controlla che la
-   colonna "Quota" mostri un numero reale con `Betfair (exchange, dati
-   ritardati 1-180s)` invece di "n/d". Guarda una partita senza quota Bet365:
-   quando c'è, il sito mostra quella.
-2. Prova un paio di partite diverse (Premier League e Serie A, alcune più
-   vicine al kickoff, altre più lontane) — è normale che alcune abbiano
-   quota e altre ancora "n/d" (Betfair non apre tutti i mercati subito).
-3. Se vuoi anche indagare corner/cartellini (ancora "n/d" per tutti):
+1. Premi AGGIORNA ANALISI e guarda la finestra "motore": non deve comparire
+   `Live odds refresh failed`. Le quote Betfair vengono solo salvate: il sito usa la
+   media di mercato, non il prezzo di un singolo operatore.
+2. Se vuoi anche indagare corner/cartellini (ancora "n/d" per tutti):
    ```powershell
    cd backend
    .venv\Scripts\python.exe scripts\discover_betfair_market_types.py

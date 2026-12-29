@@ -24,11 +24,10 @@ export interface SelectionOut {
   model_probability: number | null;
   // Fair market probability. null = no reference odds: "non verificato", no value, no alert.
   market_probability: number | null;
-  // null ("n/d") when no market anywhere has a real quote for this outcome —
-  // the risk ladder still shows the row (probability/fair_odds always
-  // present), it just never fabricates a price. See VERIFICATION_LOG.md.
-  bookmaker_odds: number | null;
-  bookmaker_name: string | null;
+  // The odds that decide the risk level. bookmaker_name is "ePlay24", "Market Average"
+  // or "stimata" (no real price, so no value).
+  bookmaker_odds: number;
+  bookmaker_name: string;
   fair_odds: number;
   value: number | null;
   uncertainty: number;
@@ -39,7 +38,9 @@ export interface SelectionOut {
 
 export interface RiskLevelOut {
   risk_level: number;
-  main: SelectionOut;
+  min_odds: number;
+  max_odds: number | null; // not included; null = no limit
+  main: SelectionOut | null; // null = no selection has odds in this band
   alternatives: SelectionOut[];
 }
 
@@ -68,16 +69,6 @@ export interface MatchDetailOut extends MatchSummaryOut {
   computed_at: string | null;
   risk_levels: RiskLevelOut[];
   additional_estimates: NoOddsEstimateOut[];
-}
-
-export interface MatchTableRowOut {
-  id: number;
-  kickoff_utc: string;
-  home_team: string;
-  away_team: string;
-  risk_level: number;
-  selection: SelectionOut;
-  info: string;
 }
 
 export interface RefreshResultOut {

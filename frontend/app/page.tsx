@@ -8,9 +8,9 @@ import DataStatus from "./components/DataStatus";
 import OddsField from "./components/OddsField";
 import RiskPill from "./components/RiskPill";
 import ValueCell from "./components/ValueCell";
-import { analyzeMatchesBatch, getMatchDetail, listFixtures, listMatchesAtRiskLevel } from "./lib/api";
-import { oddsSource, outcomeName, percent } from "./lib/format";
-import { priceOf, useTypedOdds } from "./lib/odds";
+import { analyzeMatchesBatch, getMatchDetail, listFixtures } from "./lib/api";
+import { bandText, EMPTY_BAND, outcomeName, percent, sourceName } from "./lib/format";
+import { useTypedOdds } from "./lib/odds";
 import type { MatchDetailOut } from "./lib/types";
 
 export default function HomePage() {
@@ -27,8 +27,9 @@ export default function HomePage() {
     setLoading(true);
     setError(null);
     try {
-      const summaries = await listMatchesAtRiskLevel(1);
-      const details = await Promise.all(summaries.map((s) => getMatchDetail(s.id)));
+      const fixtures = await listFixtures();
+      const analyzed = fixtures.filter((f) => f.has_current_analysis);
+      const details = await Promise.all(analyzed.map((f) => getMatchDetail(f.id)));
       details.sort((a, b) => a.kickoff_utc.localeCompare(b.kickoff_utc));
       // Pre-match only: a match under way is no longer something to bet on.
       setMatches(details.filter((d) => new Date(d.kickoff_utc).getTime() > Date.now()));
@@ -56,18 +57,12 @@ export default function HomePage() {
   }
 
   function handleMatchRiskChange(matchId: number, value: number) {
-    setPerMatchRisk((prev) => ({ ...prev, [matchId]: value }));
+    if (value >= 1 && value <= 10) setPerMatchRisk((prev) => ({ ...prev, [matchId]: value }));
   }
 
   async function handleRefreshAll() {
     setRefreshing(true);
     try {
-      // `matches` state comes from listMatchesAtRiskLevel (GET /matches?risk_level=N),
-      // which only returns matches that ALREADY have a current analysis — empty
-      // before the very first analysis ever runs, which made this button send
-      // analyze-batch an empty match_ids list and do nothing (see CHANGELOG.md).
-      // listFixtures() fetches the real, current fixture universe instead, so
-      // this works whether or not anything has been analyzed yet.
       const fixtures = await listFixtures();
       // One batch request instead of N parallel /analyze calls (ROADMAP.md item 10).
       await analyzeMatchesBatch(fixtures.map((f) => f.id));
@@ -83,15 +78,14 @@ export default function HomePage() {
         .map((m) => {
           const level = effectiveRisk(m.id);
           const riskLevelData = m.risk_levels.find((rl) => rl.risk_level === level);
-          // Without any price there is nothing to multiply: left out of the slip,
-          // still shown in the table.
-          if (!riskLevelData || priceOf(riskLevelData.main, typedOdds).odds === null) return null;
-          return { match: m, riskLevel: level, selection: riskLevelData.main };
+          return riskLevelData?.main ? { match: m, riskLevel: level, selection: riskLevelData.main } : null;
         })
         .filter((x): x is BetSlipItem => x !== null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [matches, perMatchRisk, groupRisk, typedOdds]
+    [matches, perMatchRisk, groupRisk]
   );
+
+  const groupBand = matches[0]?.risk_levels.find((rl) => rl.risk_level === groupRisk);
 
   return (
     <div className="container">
@@ -110,7 +104,10 @@ export default function HomePage() {
       <DataStatus />
 
       <div className="controls" style={{ marginBottom: 16 }}>
-        <label htmlFor="group-risk">RISCHIO GRUPPO: {groupRisk}</label>
+        <label htmlFor="group-risk">
+          RISCHIO GRUPPO: {groupRisk}
+          {groupBand && ` (${bandText(groupBand)})`}
+        </label>
         <input
           id="group-risk"
           className="risk-slider"
@@ -125,7 +122,10 @@ export default function HomePage() {
       {loading && <p>Caricamento…</p>}
       {error && <p style={{ color: "#ef4444" }}>{error}</p>}
 
-      {!loading && !error && (
+      {!loading && !error && matches.length === 0 && (
+        <p>Nessuna partita analizzata: premi AGGIORNA ANALISI.</p>
+      )}
+      {!loading && !error && matches.length > 0 && (
         <div className="layout">
           <div className="table-scroll">
             <table>
@@ -179,45 +179,53 @@ export default function HomePage() {
                           <RiskPill level={level} />
                         </div>
                       </td>
-                      <td>
-                        {sel.market_label}
-                        <br />
-                        <strong>{outcomeName(sel.outcome_label)}</strong>
-                      </td>
-                      <td>{percent(sel.probability)}</td>
-                      <td>{sel.fair_odds.toFixed(2)}</td>
-                      <td>
-                        <span className="odds-cell">
-                          {sel.bookmaker_odds !== null ? sel.bookmaker_odds.toFixed(2) : "n/d"}
-                          <span className="odds-source">{oddsSource(sel)}</span>
-                        </span>
-                      </td>
-                      <td>
-                        <OddsField
-                          key={sel.market_outcome_id}
-                          selection={sel}
-                          typed={typedOdds}
-                          onChange={changeOdds}
-                        />
-                      </td>
-                      <td>
-                        <ValueCell selection={sel} typed={typedOdds} />
-                      </td>
-                      <td style={{ position: "relative" }} onClick={(e) => e.stopPropagation()}>
-                        {sel.alert && sel.alert.level !== "NONE" && (
-                          <>
-                            <button
-                              className="alert-btn"
-                              onClick={() => setOpenAlertFor(openAlertFor === m.id ? null : m.id)}
-                            >
-                              🚨
-                            </button>
-                            {openAlertFor === m.id && (
-                              <AlertPopover selection={sel} onClose={() => setOpenAlertFor(null)} />
+                      {sel === null ? (
+                        <td className="muted" colSpan={7}>
+                          {EMPTY_BAND}
+                        </td>
+                      ) : (
+                        <>
+                          <td>
+                            {sel.market_label}
+                            <br />
+                            <strong>{outcomeName(sel.outcome_label)}</strong>
+                          </td>
+                          <td>{percent(sel.probability)}</td>
+                          <td>{sel.fair_odds.toFixed(2)}</td>
+                          <td>
+                            <span className="odds-cell">
+                              {sel.bookmaker_odds.toFixed(2)}
+                              <span className="odds-source">{sourceName(sel.bookmaker_name)}</span>
+                            </span>
+                          </td>
+                          <td>
+                            <OddsField
+                              key={sel.market_outcome_id}
+                              selection={sel}
+                              typed={typedOdds}
+                              onChange={changeOdds}
+                            />
+                          </td>
+                          <td>
+                            <ValueCell selection={sel} typed={typedOdds} />
+                          </td>
+                          <td style={{ position: "relative" }} onClick={(e) => e.stopPropagation()}>
+                            {sel.alert && sel.alert.level !== "NONE" && (
+                              <>
+                                <button
+                                  className="alert-btn"
+                                  onClick={() => setOpenAlertFor(openAlertFor === m.id ? null : m.id)}
+                                >
+                                  🚨
+                                </button>
+                                {openAlertFor === m.id && (
+                                  <AlertPopover selection={sel} onClose={() => setOpenAlertFor(null)} />
+                                )}
+                              </>
                             )}
-                          </>
-                        )}
-                      </td>
+                          </td>
+                        </>
+                      )}
                     </tr>
                   );
                 })}

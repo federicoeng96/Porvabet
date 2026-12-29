@@ -971,3 +971,20 @@ completi — è un indice.
     e di tutte le quote inserite.
   - La tabella mostra solo partite non ancora iniziate; esiti scritti 1, X, 2.
   - La schedina mostra anche probabilità e value totali.
+- **29/12/2026 — livello di rischio in base alla quota.**
+  - Dieci fasce di quota al posto del vecchio punteggio a pesi, scritte solo in
+    `backend/app/config.py`. Un valore al confine va nel livello più alto; una fascia
+    vuota resta vuota ("nessuna selezione in questa fascia").
+  - Nuovi mercati: doppia chance, over/under da 0,5 a 5,5, goal/no goal, gol di squadra.
+    Tutte le probabilità vengono da un'unica tabella di punteggi che rispetta 1X2 e
+    over/under 2.5 finali.
+  - Quota usata: ePlay24, poi media di mercato, poi "stimata". Bet365 non è più al
+    posto di ePlay24; Betfair e The Odds API restano solo salvate.
+  - Selezione migliore per value e affidabilità del mercato, più due alternative mai
+    equivalenti.
+  - Verifica per livello con `scripts/risk_level_report.py`: scarti entro 1,4 punti sul
+    2017/18–2024/25; livello 5 poco affidabile (−5,0 punti nelle ultime due stagioni),
+    livelli 9 e 10 con ROI −10,7% e −21,3%.
+  - Dopo l'aggiornamento la tabella è vuota finché non si preme AGGIORNA ANALISI: le
+    analisi vecchie avevano livelli con un altro significato.
+  - Tolti `risk_score.py`, `reliability.py` e `scripts/calibrate_risk_weights.py`.

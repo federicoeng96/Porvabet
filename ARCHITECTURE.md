@@ -238,23 +238,12 @@ richiede toccare `engine/` né `api/`.
    `training_data_cutoff` esplicito — un backtest può sempre verificare che nessuna
    predizione abbia usato un modello addestrato "nel futuro" rispetto alla partita.
 
-## Backtest → DB → risk score live: il loop è chiuso
+## Backtest e analisi dal vivo
 
-`scripts/persist_backtest_results.py` scrive righe `Backtest`/`ModelVersion`
-reali in DB (non più solo un report testuale in BACKTEST_SPEC.md — v. ROADMAP.md
-punto 1). `app/engine/decision/reliability.py` le legge da lì all'analisi live:
-`run_analysis_for_match` → `_build_candidates_and_predictions` →
-`model_reliability_for(db, family, market_category, competition_id, probability)`
-→ fattore `model_reliability` in `RiskFactors`. Non c'è un servizio/cache
-separato: è una query diretta sulla riga `Backtest` più recente per quel
-segmento, eseguita ad ogni "AGGIORNA ANALISI" — accettabile a questo volume
-(poche righe `Backtest` per competizione/mercato), da rivedere solo se il
-numero di segmenti backtestati crescesse di ordini di grandezza. Se per un
-segmento non esiste ancora un backtest persistito, o nessun bin della sua
-curva di calibrazione ha abbastanza osservazioni, la funzione ritorna "non
-stimabile" esplicitamente (mai un numero indovinato) e il chiamante applica un
-valore di caso peggiore — v. MODEL_SPEC.md "Incertezza, qualità dati,
-affidabilità modello".
+`scripts/persist_backtest_results.py` scrive righe `Backtest`/`ModelVersion` in DB, come
+registro. L'analisi dal vivo non le legge più: il livello di rischio dipende solo dalla
+quota (v. MODEL_SPEC.md "Rischio 1–10") e l'affidabilità dei mercati è una tabella fissa
+misurata da `scripts/risk_level_report.py`.
 
 ## AnalysisVersion / RiskSelection — perché cambiare rischio non ricalcola nulla
 
@@ -263,7 +252,8 @@ funzione che scrive `Prediction`/`RiskSelection`/`Alert`. Ad ogni esecuzione cre
 una nuova `AnalysisVersion` (marcando la precedente `is_current=False`, mai
 cancellata — storia limitata implicitamente da quante versioni si tengono, non
 serve una cronologia infinita) e per ognuno dei 10 livelli di rischio scrive 1
-riga `rank=1` (principale) + fino a 2 `rank=2/3` (alternative). L'endpoint
+riga `rank=1` (principale) + fino a 2 `rank=2/3` (alternative), o nessuna se nella
+fascia di quota non c'è niente. L'endpoint
 `GET /matches/{id}` restituisce **tutti e 10 i livelli già calcolati**: il
 frontend cambia solo quale livello mostra, mai chiamando l'endpoint di analisi.
 Il pulsante "AGGIORNA ANALISI" è l'unico trigger di `POST /matches/{id}/analyze`.
@@ -290,7 +280,7 @@ backend/
     ingestion/        # mapping DTO provider -> righe DB, idempotente
     engine/
       statistical/    # Dixon-Coles Poisson (1X2/O-U/BTTS), forza squadre da quote passate + PoissonCountModel (corner/cartellini)
-      decision/       # fair odds, value, risk score, selezione, riconciliazione formazioni,
+      decision/       # fair odds, value, livelli di rischio, selezione, riconciliazione formazioni,
                       # count_market_estimates.py (stime corner/cartellini SENZA value — v. sotto)
       intelligence/   # segnali qualitativi (interfaccia, non ancora popolata — v. ROADMAP)
     backtest/         # runner walk-forward + metriche (gol) + count_market_runner.py (corner/cartellini)

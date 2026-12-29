@@ -2,26 +2,27 @@
 round-robin of fictional teams (not real fixtures)."""
 
 import random
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
 
-from app.backtest.metrics import BetRecord
-from app.backtest.persistence import persist_backtest_run
 from app.config import settings
 from app.engine.decision.analysis_runner import (
     MIN_TRAINING_MATCHES,
     InsufficientDataError,
     run_analysis_for_match,
 )
+from app.engine.decision.bet_register import save_odds
+from app.engine.decision.risk_level import risk_band
 from app.ingestion.match_ingestion import (
     get_or_create_competition,
+    get_or_create_market,
     get_or_create_season,
     get_or_create_team,
     ingest_historical_match,
 )
-from app.models.enums import MarketCategory, MatchStatus, ModelFamily
+from app.models.enums import MarketCategory, MatchStatus
 from app.models.market import Market, MarketOutcome, OddsQuote
 from app.models.match import Match
 from app.models.prediction import Alert, AnalysisVersion, ModelVersion, Prediction, RiskSelection
@@ -85,11 +86,57 @@ def test_run_analysis_produces_full_ladder(db_session):
     selections = db_session.scalars(
         select(RiskSelection).where(RiskSelection.analysis_version_id == analysis_version.id)
     ).all()
-    levels_present = {s.risk_level for s in selections}
-    assert levels_present == set(range(1, 11))
+    assert len(selections) == sum(1 + len(lvl.alternatives) for lvl in result.risk_levels if lvl.main)
+    # The odds shown are really in the band of the level they are shown at.
+    for s in selections:
+        low, high = risk_band(s.risk_level)
+        odds = db_session.get(Prediction, s.prediction_id).bookmaker_odds
+        assert odds >= low and (high is None or odds < high)
 
-    mains = [s for s in selections if s.rank == 1]
-    assert len(mains) == 10
+
+def test_every_goals_market_is_predicted_and_coherent(db_session):
+    match = _seed_matches(db_session, n_rounds=(MIN_TRAINING_MATCHES // 2) + 6)[-1]
+    p = {key: row.probability for key, row in _predictions(db_session, match).items()}
+    assert len(p) == 32  # 1X2, double chance, 6 lines, goal/no goal, 3 lines for each team
+
+    def of(category, code, line=None, team=None):
+        return p[category, line, team, code]
+
+    home, draw, away = (of("MATCH_RESULT", c) for c in ("HOME", "DRAW", "AWAY"))
+    assert of("DOUBLE_CHANCE", "HOME_DRAW") == pytest.approx(home + draw)
+    assert of("DOUBLE_CHANCE", "HOME_AWAY") == pytest.approx(home + away)
+    overs = [of("TOTAL_GOALS", "OVER", line) for line in (0.5, 1.5, 2.5, 3.5, 4.5, 5.5)]
+    assert overs == sorted(overs, reverse=True)
+    # Both teams score only if each of them does.
+    assert of("BOTH_TEAMS_TO_SCORE", "YES") < of("TEAM_GOALS", "OVER", 0.5, match.home_team_id)
+    assert of("BOTH_TEAMS_TO_SCORE", "YES") < of("TOTAL_GOALS", "OVER", 1.5)
+
+
+def test_eplay24_odds_decide_the_level_but_not_the_probability(db_session):
+    match = _seed_matches(db_session, n_rounds=(MIN_TRAINING_MATCHES // 2) + 6)[-1]
+    before = _predictions(db_session, match)
+    match.status = MatchStatus.SCHEDULED
+    over = before["TOTAL_GOALS", 1.5, None, "OVER"]
+    save_odds(db_session, over.market_outcome_id, 1.36, now=match.kickoff_utc - timedelta(hours=1))
+
+    after = _predictions(db_session, match, odds_provider=_FakeLiveOddsProvider())
+    assert (over.bookmaker_name, over.value) == ("stimata", None)
+    row = after["TOTAL_GOALS", 1.5, None, "OVER"]
+    assert (row.bookmaker_name, row.bookmaker_odds) == ("ePlay24", 1.36)
+    assert row.value == pytest.approx(row.probability * 1.36 - 1)
+    assert {k: v.probability for k, v in after.items()} == {k: v.probability for k, v in before.items()}
+
+
+def _predictions(db_session, match, **kwargs) -> dict:
+    """Goals markets only, by (category, line, team, outcome)."""
+    result = run_analysis_for_match(db_session, match.id, **kwargs)
+    rows = db_session.execute(
+        select(Market, MarketOutcome.code, Prediction)
+        .join(MarketOutcome, MarketOutcome.market_id == Market.id)
+        .join(Prediction, Prediction.market_outcome_id == MarketOutcome.id)
+        .where(Prediction.analysis_version_id == result.analysis_version_id)
+    )
+    return {(m.category.value, m.line, m.team_id, code): p for m, code, p in rows}
 
 
 class _FakeLiveOddsProvider:
@@ -166,115 +213,18 @@ def test_run_analysis_fetches_live_odds_for_a_scheduled_fixture(db_session):
     assert {o.bookmaker for o in odds} == {"Betfair"}
 
 
-def test_run_analysis_shows_nd_for_market_with_no_liquid_quote(db_session):
-    """Core "never skip a row" behavior: when the live odds provider has a
-    quote for MATCH_RESULT but nothing for TOTAL_GOALS (a very plausible
-    real Betfair situation — 1X2 markets open earlier than O/U), TOTAL_GOALS
-    must still show up with its model probability/fair-odds — as a
-    Prediction with bookmaker_odds=None/value=None (n/d), never silently
-    absent and never a fabricated price."""
-    n_rounds = (MIN_TRAINING_MATCHES // 2) + 6
-    matches = _seed_matches(db_session, n_rounds=n_rounds)
-    last_kickoff = matches[-1].kickoff_utc
-
-    competition = get_or_create_competition(db_session, "EPL")
-    season = get_or_create_season(db_session, competition, "2024/2025")
-    home = get_or_create_team(db_session, "Synth A")
-    away = get_or_create_team(db_session, "Synth B")
-    future_match = Match(
-        season_id=season.id,
-        home_team_id=home.id,
-        away_team_id=away.id,
-        kickoff_utc=last_kickoff + timedelta(days=7),
-        status=MatchStatus.SCHEDULED,
-        external_ref="synth:future:partial-odds",
-    )
-    db_session.add(future_match)
-    db_session.flush()
-
-    now = last_kickoff + timedelta(days=6)
-    provider = _FakeLiveOddsProvider(
-        [
-            OddsQuoteRecord("Betfair", "1X2", "HOME", 2.0, now, is_closing=False),
-            OddsQuoteRecord("Betfair", "1X2", "DRAW", 3.3, now, is_closing=False),
-            OddsQuoteRecord("Betfair", "1X2", "AWAY", 3.8, now, is_closing=False),
-            # No OVER/UNDER quotes at all — Betfair has no O/U market yet.
-        ]
-    )
-
-    result = run_analysis_for_match(db_session, future_match.id, odds_provider=provider)
-    db_session.flush()
-
-    # MATCH_RESULT got real candidates — all 10 risk levels still populated.
-    assert len(result.risk_levels) == 10
-
-    analysis_version = db_session.scalar(
-        select(AnalysisVersion).where(AnalysisVersion.match_id == future_match.id)
-    )
-    nd_predictions = db_session.scalars(
-        select(Prediction).where(
-            Prediction.analysis_version_id == analysis_version.id,
-            Prediction.bookmaker_odds.is_(None),
-        )
-    ).all()
-    nd_by_outcome = {}
-    for pred in nd_predictions:
-        outcome = db_session.get(MarketOutcome, pred.market_outcome_id)
-        nd_by_outcome[outcome.code] = pred
-
-    assert set(nd_by_outcome) == {"OVER", "UNDER"}
-    for pred in nd_by_outcome.values():
-        assert pred.bookmaker_odds is None
-        assert pred.bookmaker_name is None
-        assert pred.value is None
-        assert pred.probability is not None  # model estimate still computed
-        assert pred.fair_odds == pytest.approx(1.0 / pred.probability)
-
-    # n/d candidates now legitimately enter the risk ladder too (ranked purely on
-    # probability/uncertainty/reliability, never a fabricated price — see
-    # VERIFICATION_LOG.md) — the invariant is not "never in the ladder" anymore,
-    # it's "if selected, still correctly n/d". With only 5 total candidates for
-    # 10 levels x up to 3 slots, they are in fact picked here (checked below,
-    # not just permitted) — proving the new code path actually runs, not just
-    # that it would be legal.
-    nd_prediction_ids = {p.id for p in nd_predictions}
-    risk_selections = db_session.scalars(
-        select(RiskSelection).where(RiskSelection.analysis_version_id == analysis_version.id)
-    ).all()
-    risk_selection_prediction_ids = {rs.prediction_id for rs in risk_selections}
-    assert not nd_prediction_ids.isdisjoint(risk_selection_prediction_ids)
-    for rs in risk_selections:
-        if rs.prediction_id in nd_prediction_ids:
-            pred = db_session.get(Prediction, rs.prediction_id)
-            assert pred.bookmaker_odds is None
-            assert pred.value is None
-
-
 def test_run_analysis_survives_live_odds_provider_failure(db_session):
     """A provider raising (network down, bad response) must never abort the
-    whole analysis — it degrades to whatever OddsQuote rows already exist
-    (none, here). Previously this correctly yielded InsufficientDataError
-    (better to produce nothing than fabricate a price) — but a real fixture
-    with a real Betfair failure (see VERIFICATION_LOG.md) showed that
-    "produce nothing" also meant no n/d model probabilities at all, for the
-    normal case of a genuinely future match. Per an explicit product
-    decision, this must now still produce a full 10-level ladder with
-    Value/Alert = n/d everywhere, exactly like the "some markets missing a
-    quote" case already covered above — never a special exception for "zero
-    quotes everywhere"."""
-    n_rounds = (MIN_TRAINING_MATCHES // 2) + 6
-    matches = _seed_matches(db_session, n_rounds=n_rounds)
-    last_kickoff = matches[-1].kickoff_utc
-
+    whole analysis: without any price the odds are estimated, and there is
+    neither value nor alert."""
+    matches = _seed_matches(db_session, n_rounds=(MIN_TRAINING_MATCHES // 2) + 6)
     competition = get_or_create_competition(db_session, "EPL")
     season = get_or_create_season(db_session, competition, "2024/2025")
-    home = get_or_create_team(db_session, "Synth C")
-    away = get_or_create_team(db_session, "Synth D")
     future_match = Match(
         season_id=season.id,
-        home_team_id=home.id,
-        away_team_id=away.id,
-        kickoff_utc=last_kickoff + timedelta(days=7),
+        home_team_id=get_or_create_team(db_session, "Synth C").id,
+        away_team_id=get_or_create_team(db_session, "Synth D").id,
+        kickoff_utc=matches[-1].kickoff_utc + timedelta(days=7),
         status=MatchStatus.SCHEDULED,
         external_ref="synth:future:failing-provider",
     )
@@ -282,99 +232,15 @@ def test_run_analysis_survives_live_odds_provider_failure(db_session):
     db_session.flush()
 
     provider = _FakeLiveOddsProvider(raises=True)
-
-    result = run_analysis_for_match(db_session, future_match.id, odds_provider=provider)
-    db_session.flush()
+    predictions = _predictions(db_session, future_match, odds_provider=provider)
     assert provider.calls == 1
-    assert len(result.risk_levels) == 10
-
-    analysis_version = db_session.scalar(
-        select(AnalysisVersion).where(AnalysisVersion.match_id == future_match.id)
-    )
-    predictions = db_session.scalars(
-        select(Prediction).where(Prediction.analysis_version_id == analysis_version.id)
-    ).all()
-    assert len(predictions) == 5  # 3 MATCH_RESULT + 2 TOTAL_GOALS, all n/d
-    for pred in predictions:
-        assert pred.bookmaker_odds is None
+    assert len(predictions) == 32
+    for pred in predictions.values():
+        assert pred.bookmaker_name == "stimata"
+        assert pred.bookmaker_odds < pred.fair_odds
         assert pred.value is None
-        assert pred.probability is not None  # model estimate still computed, never withheld
-
-    # No Alert anywhere — a discrepancy vs the market can't be computed without a
-    # real market price to compare against.
-    assert (
-        db_session.scalars(
-            select(Alert).join(Prediction).where(Prediction.analysis_version_id == analysis_version.id)
-        ).first()
-        is None
-    )
-
-
-def _well_calibrated_full_range_bets() -> list[BetRecord]:
-    """40 bets per decile, each decile's win rate == its own predicted
-    probability — perfectly calibrated everywhere, and every bin has
-    n=40 >= reliability.MIN_BIN_COUNT, so whatever probability a real
-    candidate lands on, it finds a trustworthy, well-calibrated bin."""
-    bets = []
-    for decile in range(10):
-        p = decile / 10 + 0.05
-        n_won = round(40 * p)
-        for i in range(40):
-            bets.append(BetRecord(probability=p, bookmaker_odds=1.5, won=(i < n_won)))
-    return bets
-
-
-def test_model_reliability_lowers_risk_once_a_real_backtest_is_persisted(db_session):
-    """Before any Backtest row exists for this competition/market, reliability
-    falls back to the conservative 0.0 (see reliability.py). Once a real,
-    well-calibrated Backtest is persisted, the same candidate's risk score
-    should go down — proof the wiring in analysis_runner.py actually reads
-    it, not just a unit test of reliability.py in isolation."""
-    n_rounds = (MIN_TRAINING_MATCHES // 2) + 6
-    matches = _seed_matches(db_session, n_rounds=n_rounds)
-    target = matches[-1]
-
-    first = run_analysis_for_match(db_session, target.id)
-    db_session.flush()
-    first_home_risk = _match_result_home_risk_raw(db_session, first.analysis_version_id)
-    assert first_home_risk is not None
-
-    competition = get_or_create_competition(db_session, "EPL")
-    db_session.flush()
-    persist_backtest_run(
-        db_session,
-        bets=_well_calibrated_full_range_bets(),
-        model_family=ModelFamily.DIXON_COLES_POISSON,
-        market_category="MATCH_RESULT",
-        competition_id=competition.id,
-        version_label="test-reliability-wiring",
-        window_start=date(2023, 8, 1),
-        window_end=date(2024, 5, 1),
-    )
-    db_session.flush()
-
-    second = run_analysis_for_match(db_session, target.id)
-    db_session.flush()
-    second_home_risk = _match_result_home_risk_raw(db_session, second.analysis_version_id)
-    assert second_home_risk is not None
-
-    assert second_home_risk < first_home_risk
-
-
-def _match_result_home_risk_raw(db_session, analysis_version_id: int) -> float | None:
-    row = db_session.execute(
-        select(RiskSelection.risk_score_raw)
-        .join(Prediction, RiskSelection.prediction_id == Prediction.id)
-        .join(MarketOutcome, Prediction.market_outcome_id == MarketOutcome.id)
-        .join(Market, MarketOutcome.market_id == Market.id)
-        .where(
-            RiskSelection.analysis_version_id == analysis_version_id,
-            Market.category == MarketCategory.MATCH_RESULT,
-            MarketOutcome.code == "HOME",
-        )
-        .limit(1)
-    ).first()
-    return row[0] if row else None
+        assert pred.market_probability is None
+    assert db_session.scalars(select(Alert)).all() == []
 
 
 def test_model_fit_cache_reuses_the_fit_across_matches_sharing_a_kickoff_slot(db_session, monkeypatch):
@@ -487,11 +353,11 @@ def test_rerunning_analysis_supersedes_previous_version(db_session):
 
 
 def _set_closing_odds(db_session, match, home: float, draw: float, away: float) -> None:
-    for category, prices in (
-        (MarketCategory.MATCH_RESULT, {"HOME": home, "DRAW": draw, "AWAY": away}),
-        (MarketCategory.TOTAL_GOALS, {"OVER": 1.9, "UNDER": 1.9}),
+    for category, line, prices in (
+        (MarketCategory.MATCH_RESULT, None, {"HOME": home, "DRAW": draw, "AWAY": away}),
+        (MarketCategory.TOTAL_GOALS, 2.5, {"OVER": 1.9, "UNDER": 1.9}),
     ):
-        market = db_session.scalar(select(Market).where(Market.match_id == match.id, Market.category == category))
+        market = get_or_create_market(db_session, match, category, "", line)
         for code, price in prices.items():
             outcome = db_session.scalar(
                 select(MarketOutcome).where(MarketOutcome.market_id == market.id, MarketOutcome.code == code)

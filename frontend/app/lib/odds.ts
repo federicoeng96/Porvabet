@@ -26,9 +26,9 @@ export function useTypedOdds(): [TypedOdds, ChangeOdds] {
 }
 
 export interface Price {
-  odds: number | null;
-  isEplay24: boolean;
-  value: number | null; // null without a price or without a market reference
+  odds: number;
+  source: string; // as in SelectionOut.bookmaker_name
+  value: number | null; // null without a real price or without a market reference
   checkOdds: boolean;
 }
 
@@ -45,8 +45,10 @@ export function oddsEntry(sel: SelectionOut, typed: TypedOdds): OddsEntry {
 export function priceOf(sel: SelectionOut, typed: TypedOdds): Price {
   const own = oddsEntry(sel, typed).odds;
   const odds = own ?? sel.bookmaker_odds;
-  const value = odds !== null && sel.market_probability !== null ? sel.probability * odds - 1 : null;
-  return { odds, isEplay24: own !== null, value, checkOdds: value !== null && value > CHECK_ODDS_ABOVE };
+  const source = own !== null ? "ePlay24" : sel.bookmaker_name;
+  const real = source !== "stimata" && sel.market_probability !== null;
+  const value = real ? sel.probability * odds - 1 : null;
+  return { odds, source, value, checkOdds: value !== null && value > CHECK_ODDS_ABOVE };
 }
 
 // "2,10" and "2.10" are the same price. Same limits as the API.

@@ -153,18 +153,9 @@ def test_batch_analyze_reports_error_for_unknown_match_id_without_failing_batch(
     assert error_item["status"] == "error"
 
 
-def test_match_detail_exposes_nd_estimates_for_markets_without_a_quote(db_session):
-    """API-level check of the "n/d" shape once a Prediction has no real quote:
-    a MATCH_RESULT/TOTAL_GOALS outcome without a quote now shows up inside
-    `risk_levels` itself (bookmaker_odds/value = None, no alert), since those
-    two markets always enter the ladder — `additional_estimates` is reserved
-    for outcomes never part of the ladder at all (CORNERS/CARDS). Sets up the
-    analysis directly via run_analysis_for_match (never through the HTTP
-    /analyze endpoint, which would default to the real Betfair provider chain
-    and attempt a live network call this test suite must never make) — only
-    the read path (`GET /matches/{id}`) goes through the actual FastAPI
-    router/serialization.
-    """
+def test_match_detail_has_ten_bands_and_only_real_prices_have_a_value(db_session):
+    """The analysis is run directly, never through the HTTP endpoint, which would
+    try the real odds providers."""
     from datetime import timedelta
 
     from app.engine.decision.analysis_runner import run_analysis_for_match
@@ -214,26 +205,17 @@ def test_match_detail_exposes_nd_estimates_for_markets_without_a_quote(db_sessio
     assert resp.status_code == 200
     body = resp.json()
 
-    assert len(body["risk_levels"]) == 10  # MATCH_RESULT candidates fill the whole ladder
-
-    # TOTAL_GOALS (no quote from _FakeProvider) now enters the ladder itself as
-    # n/d Candidates rather than only `additional_estimates` — collect every
-    # selection (main + alternatives) across all 10 levels to find them.
-    all_selections = [lvl["main"] for lvl in body["risk_levels"]] + [
-        alt for lvl in body["risk_levels"] for alt in lvl["alternatives"]
-    ]
-    total_goals_selections = [s for s in all_selections if s["market_category"] == "TOTAL_GOALS"]
-    assert total_goals_selections  # actually picked somewhere, not just permitted to be
-    for sel in total_goals_selections:
-        assert sel["bookmaker_odds"] is None
-        assert sel["value"] is None
-        assert sel["probability"] > 0
-        assert sel["fair_odds"] > 0
-        assert sel["alert"] is None  # no discrepancy computable without a real quote
-
-    # additional_estimates is reserved for outcomes never part of the ladder at
-    # all (CORNERS/CARDS) — since both TOTAL_GOALS outcomes are now covered by
-    # the ladder itself, there is nothing left to list here for this match.
+    levels = body["risk_levels"]
+    assert [lvl["risk_level"] for lvl in levels] == list(range(1, 11))
+    assert [lvl["max_odds"] for lvl in levels[:-1]] == [lvl["min_odds"] for lvl in levels[1:]]
+    assert (levels[0]["min_odds"], levels[-1]["max_odds"]) == (1.1, None)
+    for lvl in levels:
+        for sel in [lvl["main"], *lvl["alternatives"]] if lvl["main"] else []:
+            assert lvl["min_odds"] <= sel["bookmaker_odds"] < (lvl["max_odds"] or 1000)
+            assert sel["bookmaker_name"] == "stimata"  # Betfair alone is not the average
+            assert sel["value"] is None
+            assert sel["alert"] is None
+    # Goals markets outside the shown selections are not "additional estimates".
     assert body["additional_estimates"] == []
 
 
@@ -301,8 +283,25 @@ def test_list_matches_at_risk_level_returns_a_row_for_an_analyzed_match(db_sessi
     assert row["risk_level"] == 5
     assert row["home_team"] == "API A"
     assert row["away_team"] == "API B"
-    assert row["selection"]["market_category"] is not None
-    assert "Risk 5" in row["info"]
+    assert 1.7 <= row["selection"]["bookmaker_odds"] < 2.0
+
+
+def test_an_empty_band_is_shown_as_empty(db_session, monkeypatch):
+    from app.config import settings
+    from app.engine.decision.analysis_runner import run_analysis_for_match
+
+    # A first band so narrow that no odds can be in it.
+    monkeypatch.setattr(settings, "risk_band_starts", (1.100001, 1.100002, *settings.risk_band_starts[2:]))
+    match = _seed_matches(db_session, n_rounds=(MIN_TRAINING_MATCHES // 2) + 6)[-1]
+    run_analysis_for_match(db_session, match.id)
+    match.status = MatchStatus.SCHEDULED
+    db_session.commit()
+
+    client = _client(db_session)
+    row = next(r for r in client.get("/matches", params={"risk_level": 1}).json() if r["id"] == match.id)
+    assert row["selection"] is None
+    level = client.get(f"/matches/{match.id}").json()["risk_levels"][0]
+    assert (level["main"], level["alternatives"]) == (None, [])
 
 
 def test_get_match_detail_404_for_unknown_match(db_session):
@@ -471,7 +470,7 @@ def test_analyze_match_single_endpoint_success(db_session, monkeypatch):
     body = resp.json()
     assert body["match_id"] == future_match.id
     assert body["analysis_version_id"] is not None
-    assert body["risk_levels_computed"] == 10
+    assert 5 <= body["risk_levels_computed"] <= 10  # an empty band has no selection
 
 
 def test_analyze_match_insufficient_data_returns_422(db_session, monkeypatch):

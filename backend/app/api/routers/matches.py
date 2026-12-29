@@ -7,7 +7,8 @@ from app.engine.decision import analysis_runner
 from app.engine.decision.analysis_runner import InsufficientDataError, run_analysis_for_match
 from app.engine.decision.bet_register import last_odds
 from app.engine.decision.count_market_estimates import NO_ODDS_NOTE
-from app.models.enums import MatchStatus
+from app.engine.decision.risk_level import risk_band
+from app.models.enums import MarketCategory, MatchStatus
 from app.models.market import Market, MarketOutcome
 from app.models.match import Match
 from app.models.prediction import Alert, AnalysisVersion, Prediction, RiskSelection
@@ -49,7 +50,7 @@ def _selection_out(db: Session, prediction: Prediction, rationale: str) -> Selec
         fair_odds=prediction.fair_odds,
         model_probability=prediction.model_probability,
         market_probability=prediction.market_probability,
-        value=prediction.value if verified else None,
+        value=prediction.value,
         uncertainty=prediction.uncertainty,
         confidence=prediction.confidence,
         rationale=rationale,
@@ -66,29 +67,16 @@ def _selection_out(db: Session, prediction: Prediction, rationale: str) -> Selec
 
 
 def _no_odds_estimates_out(db: Session, analysis_version_id: int) -> list[NoOddsEstimateOut]:
-    """Every Prediction row with `bookmaker_odds=None` that is NOT already shown
-    inside the risk ladder (`RiskLevelOut`/`SelectionOut`) — today that means
-    CORNERS/CARDS only (`_persist_count_market_estimate`; no odds source
-    integrated for these markets at all, and they never enter the ladder).
-    MATCH_RESULT/TOTAL_GOALS outcomes without a quote are excluded here even
-    though they too have `bookmaker_odds=None`: since
-    `analysis_runner._build_candidates_and_predictions` now always builds a
-    Candidate for them (n/d or not — see VERIFICATION_LOG.md), they already
-    appear in `risk_levels` with `bookmaker_odds`/`value` = None, and listing
-    them again here would just duplicate the same row in two places."""
-    already_in_ladder = set(
-        db.scalars(
-            select(RiskSelection.prediction_id).where(
-                RiskSelection.analysis_version_id == analysis_version_id
-            )
-        ).all()
-    )
+    """Corners, cards and fouls: no source publishes their odds, so they have no level."""
     predictions = db.scalars(
-        select(Prediction).where(
+        select(Prediction)
+        .join(MarketOutcome, MarketOutcome.id == Prediction.market_outcome_id)
+        .join(Market, Market.id == MarketOutcome.market_id)
+        .where(
             Prediction.analysis_version_id == analysis_version_id,
-            Prediction.bookmaker_odds.is_(None),
-            Prediction.id.not_in(already_in_ladder),
+            Market.category.in_([MarketCategory.CORNERS, MarketCategory.CARDS, MarketCategory.FOULS]),
         )
+        .order_by(Prediction.id)
     ).all()
 
     out = []
@@ -153,11 +141,10 @@ def list_matches_at_risk_level(risk_level: int = 5, db: Session = Depends(get_db
                 RiskSelection.rank == 1,
             )
         )
-        if main_selection is None:
-            continue
-        prediction = db.get(Prediction, main_selection.prediction_id)
-        selection = _selection_out(db, prediction, main_selection.rationale)
-        info = f"Risk {risk_level} · {selection.market_label} {selection.outcome_label}"
+        selection = None
+        if main_selection is not None:
+            prediction = db.get(Prediction, main_selection.prediction_id)
+            selection = _selection_out(db, prediction, main_selection.rationale)
         rows.append(
             MatchTableRowOut(
                 id=match.id,
@@ -166,7 +153,6 @@ def list_matches_at_risk_level(risk_level: int = 5, db: Session = Depends(get_db
                 away_team=match.away_team.name,
                 risk_level=risk_level,
                 selection=selection,
-                info=info,
             )
         )
     return rows
@@ -224,17 +210,15 @@ def get_match_detail(match_id: int, db: Session = Depends(get_db)):
             )
             .order_by(RiskSelection.rank)
         ).all()
-        if not selections:
-            continue
-        main = next(s for s in selections if s.rank == 1)
-        alts = [s for s in selections if s.rank != 1]
+        picks = [_selection_out(db, db.get(Prediction, s.prediction_id), s.rationale) for s in selections]
+        min_odds, max_odds = risk_band(level)
         risk_levels_out.append(
             RiskLevelOut(
                 risk_level=level,
-                main=_selection_out(db, db.get(Prediction, main.prediction_id), main.rationale),
-                alternatives=[
-                    _selection_out(db, db.get(Prediction, a.prediction_id), a.rationale) for a in alts
-                ],
+                min_odds=min_odds,
+                max_odds=max_odds,
+                main=picks[0] if picks else None,
+                alternatives=picks[1:],
             )
         )
 
@@ -259,7 +243,7 @@ def analyze_match(match_id: int, db: Session = Depends(get_db)):
     return RefreshResultOut(
         match_id=match_id,
         analysis_version_id=result.analysis_version_id,
-        risk_levels_computed=len(result.risk_levels),
+        risk_levels_computed=sum(level.main is not None for level in result.risk_levels),
     )
 
 
@@ -304,7 +288,7 @@ def analyze_matches_batch(payload: BatchAnalyzeRequest, db: Session = Depends(ge
                     match_id=match_id,
                     status="ok",
                     analysis_version_id=result.analysis_version_id,
-                    risk_levels_computed=len(result.risk_levels),
+                    risk_levels_computed=sum(level.main is not None for level in result.risk_levels),
                 )
             )
         except InsufficientDataError as exc:

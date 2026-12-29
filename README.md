@@ -163,10 +163,8 @@ dell'utente per il test end-to-end reale — v. `RUNNING_LOCALLY.md`.
 
 - Non scarica le quote di ePlay24 (nessun accesso pubblico noto — v. `DATA_SOURCES.md`):
   vanno inserite a mano.
-  Le quote mostrate provengono dai dati storici ingeriti da football-data.co.uk
-  (bookmaker reali come Bet365/1XBet/Pinnacle o media di mercato) o, per
-  partite future, da Betfair Exchange quando configurato — sempre etichettate
-  con la fonte reale nell'interfaccia.
+  Senza la tua quota il sito usa la media di mercato di football-data.co.uk (1X2 e
+  over/under 2.5) o, per gli altri mercati, una quota stimata, scritta "stimata".
 - Corner/cartellini hanno un modello reale (`PoissonCountModel`, backtestato
   su dati storici reali) ma **nessuna fonte di quote li copre ancora**
   (né football-data.co.uk né Betfair, per quanto verificabile — v.
@@ -174,8 +172,7 @@ dell'utente per il test end-to-end reale — v. `RUNNING_LOCALLY.md`.
   Value/Alert restano "n/d" per questi due mercati specificamente. Falli e
   player props non hanno né modello né dati ingeriti.
 - Non ha un motore live (solo l'architettura lo prevede, per design).
-- Non promette vincite: il backtest reale su EPL/Serie A 2019-2025 mostra ROI
-  negativo su tutti i livelli di rischio con il modello attuale (v.
-  `BACKTEST_SPEC.md`) — il ranking di rischio funziona (hit rate scende
-  correttamente da livello 1 a 10), ma il modello base non batte ancora il
-  mercato. Ogni probabilità mostrata è una stima di modello, non una garanzia.
+- Non promette vincite: sulle stagioni 2017/18–2024/25 nessun livello di rischio ha un
+  guadagno dimostrato (v. `BACKTEST_SPEC.md`): le probabilità sono corrette quasi
+  ovunque, ma il modello non batte il mercato e resta il margine del bookmaker. Ogni
+  probabilità mostrata è una stima, non una garanzia.

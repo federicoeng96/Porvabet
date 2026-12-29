@@ -46,6 +46,7 @@ class MarketCategory(str, enum.Enum):
     HANDICAP = "HANDICAP"
     TOTAL_GOALS = "TOTAL_GOALS"            # Over/Under
     BOTH_TEAMS_TO_SCORE = "BOTH_TEAMS_TO_SCORE"
+    TEAM_GOALS = "TEAM_GOALS"              # goals of one team, Over/Under
     CORNERS = "CORNERS"
     CARDS = "CARDS"
     FOULS = "FOULS"

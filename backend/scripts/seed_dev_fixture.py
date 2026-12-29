@@ -100,7 +100,7 @@ def main() -> None:
                 print(
                     f"Analyzed match {match.id} ({match.home_team.name} vs "
                     f"{match.away_team.name}): analysis_version={result.analysis_version_id}, "
-                    f"risk levels computed={len(result.risk_levels)}"
+                    f"risk levels with a selection={sum(level.main is not None for level in result.risk_levels)}"
                 )
                 analyzed += 1
             except InsufficientDataError as exc:

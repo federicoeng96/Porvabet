@@ -42,6 +42,11 @@ from app.models.enums import AlertLevel
 ALERT_THRESHOLD_INTERESTING = 0.10
 ALERT_THRESHOLD_STRONG = 0.20
 
+# Above this a price is usually a typo or out of date. In the simulation with Bet365
+# (28,141 prices) only one was above. Such prices are saved but not counted as bets:
+# one wrong digit would be worth more than months of real results.
+MAX_PLAUSIBLE_VALUE = 0.15
+
 
 def expected_value(probability: float, bookmaker_odds: float) -> float:
     return probability * bookmaker_odds - 1.0

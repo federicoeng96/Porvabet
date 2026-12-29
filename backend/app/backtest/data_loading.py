@@ -1,15 +1,10 @@
 """Loads real historical match data (matches + closing odds) from the dev DB
 into the DTOs `app.backtest.runner` expects.
 
-Shared between `scripts/persist_backtest_results.py` and
-`scripts/calibrate_risk_weights.py` (previously duplicated only in the
-former) — kept here rather than in either script because a plain script
-cannot import from another script (`python scripts/foo.py` puts the
-script's own directory, not the project root, on `sys.path`), and because
-this is genuinely reusable data-loading logic rather than one-off CLI glue.
+Shared by the live analysis and by the backtest scripts.
 """
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.core import Competition, Season
@@ -50,7 +45,10 @@ def load_quotes_by_match(
         .join(OddsQuote, OddsQuote.market_outcome_id == MarketOutcome.id)
         .where(
             Market.match_id.in_(match_ids),
-            Market.category.in_([MarketCategory.MATCH_RESULT, MarketCategory.TOTAL_GOALS]),
+            or_(
+                Market.category == MarketCategory.MATCH_RESULT,
+                and_(Market.category == MarketCategory.TOTAL_GOALS, Market.line == 2.5),
+            ),
         )
         .order_by(Market.id, MarketOutcome.id, OddsQuote.id)
     )

@@ -1,4 +1,4 @@
-import { outcomeName, percent } from "../lib/format";
+import { outcomeName, percent, sourceName } from "../lib/format";
 import { priceOf, type TypedOdds } from "../lib/odds";
 import type { MatchDetailOut, SelectionOut } from "../lib/types";
 
@@ -10,12 +10,12 @@ export interface BetSlipItem {
 
 export default function BetSlip({ items, typed }: { items: BetSlipItem[]; typed: TypedOdds }) {
   // One selection per match, so the outcomes are independent: odds and
-  // probabilities multiply. page.tsx leaves out selections without any price.
+  // probabilities multiply.
   const legs = items.map((item) => ({ ...item, price: priceOf(item.selection, typed) }));
-  const totalOdds = legs.reduce((acc, leg) => acc * (leg.price.odds ?? 1), 1);
+  const totalOdds = legs.reduce((acc, leg) => acc * leg.price.odds, 1);
   const probability = legs.reduce((acc, leg) => acc * leg.selection.probability, 1);
   const verified = legs.every((leg) => leg.selection.market_probability !== null);
-  const missing = legs.filter((leg) => !leg.price.isEplay24).length;
+  const missing = legs.filter((leg) => leg.price.source !== "ePlay24").length;
   const suspicious = legs.some((leg) => leg.price.checkOdds);
   return (
     <aside className="betslip">
@@ -30,8 +30,7 @@ export default function BetSlip({ items, typed }: { items: BetSlipItem[]; typed:
             Risk {leg.riskLevel} · {leg.selection.market_label} · {outcomeName(leg.selection.outcome_label)}
           </div>
           <div>
-            Quota: {leg.price.odds !== null ? leg.price.odds.toFixed(2) : "n/d"}{" "}
-            <span className="muted">({leg.price.isEplay24 ? "ePlay24" : leg.selection.bookmaker_name})</span>
+            Quota: {leg.price.odds.toFixed(2)} <span className="muted">({sourceName(leg.price.source)})</span>
             {leg.price.checkOdds && <span className="odds-error"> controlla la quota</span>}
           </div>
         </div>

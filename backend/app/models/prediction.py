@@ -62,7 +62,8 @@ class Prediction(Base, TimestampMixin):
     # Fair market probability. None = no reference odds, so nothing to verify against.
     market_probability: Mapped[float | None] = mapped_column(Float, nullable=True)
     fair_odds: Mapped[float] = mapped_column(Float)  # 1 / probability
-    bookmaker_odds: Mapped[float | None] = mapped_column(Float, nullable=True)  # best available at compute time
+    bookmaker_odds: Mapped[float | None] = mapped_column(Float, nullable=True)  # used for the level: see bookmaker_name
+    # "ePlay24", "Market Average" or "stimata" (risk_level.py). None: no odds (corners, cards, fouls).
     bookmaker_name: Mapped[str | None] = mapped_column(String(64), nullable=True)
     value: Mapped[float | None] = mapped_column(Float, nullable=True)  # EV = p * odds - 1
     uncertainty: Mapped[float] = mapped_column(Float)  # 0..1, higher = less confident
@@ -70,11 +71,11 @@ class Prediction(Base, TimestampMixin):
 
 
 class RiskSelection(Base, TimestampMixin):
-    """The precomputed main pick (+2 alternatives) for one risk level (1-10) on one match.
+    """The precomputed main pick (rank 1) and up to 2 alternatives (rank 2, 3) for one
+    risk level (1-10) on one match.
 
-    Exactly one row with rank=1 (main) and two with rank in {2,3} (alternatives) per
-    (analysis_version, risk_level). Changing the displayed risk level in the UI only
-    changes which RiskSelection rows are shown — it never triggers recomputation.
+    A level has no rows when no selection has odds in its band. Changing the displayed
+    risk level in the UI only changes which rows are shown, it never recomputes them.
     """
 
     __tablename__ = "risk_selections"
@@ -84,7 +85,6 @@ class RiskSelection(Base, TimestampMixin):
     risk_level: Mapped[int] = mapped_column(Integer, index=True)  # 1..10
     rank: Mapped[int] = mapped_column(Integer)  # 1 = main selection, 2/3 = alternatives
     prediction_id: Mapped[int] = mapped_column(ForeignKey("predictions.id"))
-    risk_score_raw: Mapped[float] = mapped_column(Float)  # continuous score before bucketing to 1..10
     rationale: Mapped[str] = mapped_column(Text)  # human-readable "why" shown in the UI
 
 

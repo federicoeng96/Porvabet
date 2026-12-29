@@ -8,7 +8,7 @@ import OddsField from "../../components/OddsField";
 import RiskPill from "../../components/RiskPill";
 import ValueCell from "../../components/ValueCell";
 import { analyzeMatch, getMatchDetail } from "../../lib/api";
-import { oddsSource, outcomeName, percent } from "../../lib/format";
+import { bandText, EMPTY_BAND, outcomeName, percent, sourceName } from "../../lib/format";
 import { useTypedOdds } from "../../lib/odds";
 import type { MatchDetailOut, SelectionOut } from "../../lib/types";
 
@@ -65,8 +65,7 @@ export default function MatchDetailPage() {
           )}
         </div>
         <div>
-          Quota ({oddsSource(sel)}):{" "}
-          <strong>{sel.bookmaker_odds !== null ? sel.bookmaker_odds.toFixed(2) : "n/d"}</strong>
+          Quota ({sourceName(sel.bookmaker_name)}): <strong>{sel.bookmaker_odds.toFixed(2)}</strong>
         </div>
         <div>Quota equa: {sel.fair_odds.toFixed(2)}</div>
         <div className="field-row">
@@ -116,7 +115,10 @@ export default function MatchDetailPage() {
       </p>
 
       <div className="controls" style={{ marginBottom: 16 }}>
-        <label>Risk: {riskLevel}</label>
+        <label>
+          Risk: {riskLevel}
+          {current && ` (${bandText(current)})`}
+        </label>
         <input
           className="risk-slider"
           type="range"
@@ -128,8 +130,9 @@ export default function MatchDetailPage() {
         <RiskPill level={riskLevel} />
       </div>
 
-      {!current && <p>Nessuna selezione disponibile per questo livello di rischio.</p>}
-      {current && (
+      {!current && <p>Nessuna analisi: premi AGGIORNA ANALISI.</p>}
+      {current?.main === null && <p>{EMPTY_BAND}</p>}
+      {current?.main && (
         <>
           {renderSelection(current.main, "main", "Selezione principale")}
           {current.alternatives.map((alt, i) => renderSelection(alt, `alt-${i}`, `Alternativa ${i + 1}`))}

@@ -1,9 +1,8 @@
 """Walk-forward backtest report on the real data in the DB (BACKTEST_SPEC.md
 "Risultati attuali"): model vs closing market, and ROI by model value.
 
-Every outcome is counted once. Aggregates over the 10-level risk ladder are
-deliberately not reported: with 5 priced outcomes per match each one fills
-exactly 2 levels, so they only measure the bookmaker's margin.
+Every outcome is counted once. The risk levels have their own report,
+`risk_level_report.py`.
 
 Usage (about 5 minutes per competition; one BLAS thread is ~2x faster here):
     OMP_NUM_THREADS=1 python scripts/backtest_report.py --competitions EPL --since 2025-07-01

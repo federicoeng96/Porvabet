@@ -22,6 +22,8 @@ from app.models.match import Match
 from app.models.stats import TeamMatchStats
 from app.providers.base.dto import HistoricalMatchRecord, OddsQuoteRecord, UpcomingFixtureRecord
 
+OVER_UNDER_LABEL = "Over/Under 2.5 gol"
+
 # outcome_code -> (market category, market label, outcome label) for the live
 # markets an OddsProvider (e.g. BetfairExchangeOddsProvider) can return today —
 # see `ingest_live_odds_quotes` below. CORNERS/CARDS are deliberately absent:
@@ -31,8 +33,8 @@ LIVE_ODDS_OUTCOME_META: dict[str, tuple[MarketCategory, str, str]] = {
     "HOME": (MarketCategory.MATCH_RESULT, "1X2", "Home win"),
     "DRAW": (MarketCategory.MATCH_RESULT, "1X2", "Draw"),
     "AWAY": (MarketCategory.MATCH_RESULT, "1X2", "Away win"),
-    "OVER": (MarketCategory.TOTAL_GOALS, "Over/Under 2.5 goals", "Over 2.5"),
-    "UNDER": (MarketCategory.TOTAL_GOALS, "Over/Under 2.5 goals", "Under 2.5"),
+    "OVER": (MarketCategory.TOTAL_GOALS, OVER_UNDER_LABEL, "Over 2.5"),
+    "UNDER": (MarketCategory.TOTAL_GOALS, OVER_UNDER_LABEL, "Under 2.5"),
 }
 
 COMPETITION_META = {
@@ -345,18 +347,32 @@ def _ingest_team_stats(
     db.add(TeamMatchStats(match_id=match.id, team_id=team.id, is_home=is_home, **values))
 
 
-def _get_or_create_market(db: Session, match: Match, category: MarketCategory, label: str) -> Market:
+def get_or_create_market(
+    db: Session,
+    match: Match,
+    category: MarketCategory,
+    label: str,
+    line: float | None = None,
+    team_id: int | None = None,
+) -> Market:
+    """One market per line and team: over/under 1.5 and 2.5 are different markets."""
     market = db.scalar(
-        select(Market).where(Market.match_id == match.id, Market.category == category)
+        select(Market).where(
+            Market.match_id == match.id,
+            Market.category == category,
+            Market.line.is_not_distinct_from(line),
+            Market.team_id.is_not_distinct_from(team_id),
+        )
     )
     if market is None:
-        market = Market(match_id=match.id, category=category, label=label)
+        market = Market(match_id=match.id, category=category, line=line, team_id=team_id, label=label)
         db.add(market)
         db.flush()
+    market.label = label
     return market
 
 
-def _get_or_create_outcome(db: Session, market: Market, code: str, label: str) -> MarketOutcome:
+def get_or_create_outcome(db: Session, market: Market, code: str, label: str) -> MarketOutcome:
     outcome = db.scalar(
         select(MarketOutcome).where(MarketOutcome.market_id == market.id, MarketOutcome.code == code)
     )
@@ -375,11 +391,11 @@ def _ingest_1x2_odds(
 ) -> None:
     if not odds_by_bookmaker:
         return
-    market = _get_or_create_market(db, match, MarketCategory.MATCH_RESULT, "1X2")
+    market = get_or_create_market(db, match, MarketCategory.MATCH_RESULT, "1X2")
     outcomes = {
-        "HOME": _get_or_create_outcome(db, market, "HOME", "Home win"),
-        "DRAW": _get_or_create_outcome(db, market, "DRAW", "Draw"),
-        "AWAY": _get_or_create_outcome(db, market, "AWAY", "Away win"),
+        "HOME": get_or_create_outcome(db, market, "HOME", "Home win"),
+        "DRAW": get_or_create_outcome(db, market, "DRAW", "Draw"),
+        "AWAY": get_or_create_outcome(db, market, "AWAY", "Away win"),
     }
     code_map = {"H": "HOME", "D": "DRAW", "A": "AWAY"}
     for bookmaker, prices in odds_by_bookmaker.items():
@@ -396,11 +412,10 @@ def _ingest_ou25_odds(
 ) -> None:
     if not odds_by_bookmaker:
         return
-    market = _get_or_create_market(db, match, MarketCategory.TOTAL_GOALS, "Over/Under 2.5 goals")
-    market.line = 2.5
+    market = get_or_create_market(db, match, MarketCategory.TOTAL_GOALS, OVER_UNDER_LABEL, line=2.5)
     outcomes = {
-        "OVER": _get_or_create_outcome(db, market, "OVER", "Over 2.5"),
-        "UNDER": _get_or_create_outcome(db, market, "UNDER", "Under 2.5"),
+        "OVER": get_or_create_outcome(db, market, "OVER", "Over 2.5"),
+        "UNDER": get_or_create_outcome(db, market, "UNDER", "Under 2.5"),
     }
     for bookmaker, prices in odds_by_bookmaker.items():
         for code, decimal_odds in prices.items():
@@ -465,10 +480,9 @@ def ingest_live_odds_quotes(
         if meta is None:
             continue
         category, market_label, outcome_label = meta
-        market = _get_or_create_market(db, match, category, market_label)
-        if category == MarketCategory.TOTAL_GOALS:
-            market.line = 2.5
-        outcome = _get_or_create_outcome(db, market, record.outcome_code, outcome_label)
+        line = 2.5 if category == MarketCategory.TOTAL_GOALS else None
+        market = get_or_create_market(db, match, category, market_label, line=line)
+        outcome = get_or_create_outcome(db, market, record.outcome_code, outcome_label)
         db.add(
             OddsQuote(
                 market_outcome_id=outcome.id,

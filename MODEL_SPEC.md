@@ -146,26 +146,10 @@ escluse per motivi diversi, non per la stessa causa. Di conseguenza:
 - Ma **non esiste un prezzo di mercato con cui calcolare value/edge** per
   questi due mercati in nessuna fonte dati oggi integrata.
 - Queste stime (`app/engine/decision/count_market_estimates.py`) sono quindi
-  **volutamente escluse dalla risk ladder** (che richiede sempre probabilità
-  + quota reale) e esposte separatamente via API (`additional_estimates`) e
+  **volutamente escluse dai livelli di rischio** (senza una quota non c'è fascia) e esposte separatamente via API (`additional_estimates`) e
   frontend, etichettate esplicitamente come "stima statistica, nessuna quota
   di mercato disponibile" — mai presentate come una selezione scommettibile
   con value calcolato.
-- **Lo stesso principio è stato generalizzato ulteriormente** (v. ROADMAP.md
-  e VERIFICATION_LOG.md) a MATCH_RESULT/TOTAL_GOALS, in due passi. Primo:
-  quando un mercato ha una quota Betfair liquida entra normalmente nella
-  risk ladder; quando non ce l'ha ancora (comune per una partita lontana dal
-  kickoff) il modello mostra comunque probabilità/quota-fair. Secondo (dopo
-  che un vero giro end-to-end su una fixture reale ha mostrato che il caso
-  limite "NESSUN mercato ha una quota da nessuna fonte" interrompeva
-  l'intera analisi con un errore): questi due mercati **entrano sempre nella
-  risk ladder stessa**, priced o no — un `Candidate` senza quota reale vi
-  partecipa con `bookmaker_odds=None`/Value "n/d", ranked solo su
-  probabilità/incertezza/affidabilità (mai un prezzo sostitutivo inventato,
-  v. `risk_score.compute_risk_raw`). `additional_estimates`
-  (`NoOddsEstimateOut`) resta quindi riservato a mercati mai parte del
-  meccanismo ladder — oggi CORNERS/CARDS/FOULS, che restano "volutamente
-  esclusi dalla risk ladder" come descritto sopra.
 - Le linee usate (9.5 corner, 3.5 cartellini, 24.5 falli) sono le **linee
   convenzionali note nel mercato delle scommesse sportive** (dominio
   pubblico, non il prezzo proprietario di un bookmaker — 24.5 è inoltre
@@ -216,9 +200,19 @@ non affrontata. V. BACKTEST_SPEC.md per la tabella completa.
 - **Senza quota media di riferimento** (corner, cartellini, falli; 1X2 e O/U di
   partite non ancora pubblicate): solo probabilità e quota equa del modello, niente
   value né allarme, scritta "non verificato".
-- **Quota confrontata**: Bet365, al posto di ePlay24; se manca, l'ultima quota in
-  tempo reale di Betfair o The Odds API. Mai le medie di mercato o le quote di
-  chiusura, che non si possono giocare.
+- **Quota usata** (per il livello di rischio e per il value): quella di ePlay24 se
+  inserita, altrimenti la media di mercato, altrimenti una stima, scritta "stimata"
+  (v. "Rischio 1–10"). Le quote di un solo operatore (Betfair, The Odds API, Bet365)
+  restano salvate ma non si usano qui; quelle di chiusura mai.
+- **Gli altri mercati dei gol** (doppia chance, over/under da 0,5 a 5,5, goal/no goal,
+  gol di squadra a 0,5, 1,5 e 2,5) si leggono tutti dalla stessa tabella dei punteggi
+  esatti, `app/engine/statistical/coherent_scores.py`: si parte dai punteggi di
+  Poisson più vicini e si ritoccano il meno possibile finché 1X2 e over/under 2.5
+  coincidono con le probabilità finali. Così 1X è sempre 1 più X, e l'over 1.5 non è
+  mai meno probabile dell'over 2.5.
+- **Punteggi alti**: Poisson dà troppo ai punteggi con molti gol di una squadra; una
+  correzione fissa (0,03) li abbassa un po'. Scelta sul 2017/18–2024/25, guadagno
+  piccolo (v. `BACKTEST_SPEC.md`).
 - **Calibrazione post-hoc (Platt/isotonica) — testata, non attivata.**
   `app/engine/decision/calibration.py` implementa entrambe
   (`PlattCalibrator`, `IsotonicCalibrator` via PAVA) e sono state
@@ -237,7 +231,8 @@ non affrontata. V. BACKTEST_SPEC.md per la tabella completa.
   prova indiretta ma convergente che il problema è nella struttura media
   (feature mancanti), non nella forma della distribuzione o in una
   trasformazione scalare post-hoc.
-- `value = probabilità finale * quota - 1` (EV per unità puntata) — scelta
+- `value = probabilità finale * quota - 1` (EV per unità puntata), solo con una quota
+  vera: una quota stimata nasce dalla probabilità stessa e non direbbe niente — scelta
   sugli altri possibili indicatori (es. rapporto tra quote) perché è la
   grandezza che ROI/yield del backtest già usano nativamente: un'unica
   definizione di "quanto vale una scommessa" attraversa tutto il sistema.
@@ -260,7 +255,9 @@ non affrontata. V. BACKTEST_SPEC.md per la tabella completa.
 - Esito dal risultato della partita; CLV = quota × probabilità di chiusura − 1, con
   la quota media di chiusura senza margine. Intervalli al 95% da 30 giocate in poi.
 - Queste quote non entrano mai nella tabella `odds`: né il modello né i backtest
-  possono vederle.
+  possono vederle. Decidono solo la fascia di rischio e il value, dalla prima
+  AGGIORNA ANALISI dopo l'inserimento.
+- Per i mercati senza quota di chiusura (tutti tranne 1X2 e O/U 2.5) il CLV è "–".
 
 ## Alert: soglie (calibrate sul backtest reale, non più provvisorie)
 
@@ -276,93 +273,47 @@ opportunità/mispricing" (l'assunzione implicita del brief), ma un segnale di
 cautela — storicamente, quando questo modello si discosta molto dal
 mercato, ha più spesso torto, non ragione.
 
-## Incertezza, qualità dati, affidabilità modello
+## Rischio 1–10: la fascia della quota
 
-`RiskFactors` (`app/engine/decision/risk_score.py`) raccoglie 7 segnali:
-probabilità, quota, incertezza, qualità dati, affidabilità modello, stabilità
-predizione, dipendenza da formazioni non ufficiali. Nel vertical slice:
-- **incertezza**: derivata dalla dimensione del campione di allenamento
-  disponibile (`max(0, 1 − min(train_n, 300)/300)`) — più storia, meno
-  incertezza; è un proxy dichiarato, non una vera quantificazione bayesiana
-  della varianza posteriore (che richiederebbe un modello gerarchico/bayesiano,
-  v. ROADMAP per PyMC).
-- **qualità dati**: fissa a 1.0 quando la quota di chiusura è presente (dati
-  completi); scenderebbe con dati mancanti/proiettati.
-- **affidabilità modello**: **non più un placeholder**. `app/engine/decision/
-  reliability.py` (`model_reliability_for`) legge la riga `Backtest` più
-  recente per (model_family, market_category, competition) — le stesse righe
-  reali persistite da `scripts/persist_backtest_results.py` (v. ROADMAP.md
-  punto 1) — e ne deriva l'affidabilità dal **gap di calibrazione**
-  (`|predicted_mean − observed_frequency|` nel bin della curva di calibrazione
-  in cui cade la probabilità del candidato corrente), non da Brier
-  score/log loss/hit rate: questi ultimi mescolano discriminazione e
-  calibrazione, mentre "l'affidabilità di questa probabilità specifica" è
-  esattamente ciò che il gap di calibrazione misura — ed è precisamente il
-  problema che BACKTEST_SPEC.md documenta (overconfidence concentrata nelle
-  fasce alte). Se il bin specifico ha troppe poche osservazioni
-  (`MIN_BIN_COUNT=30`), la stima ricade su una media pesata dei bin del
-  segmento con dati sufficienti; se **nessun** bin del segmento ne ha
-  abbastanza, la funzione ritorna esplicitamente "non stimabile" invece di
-  forzare un numero — nel qual caso `analysis_runner.py` applica **0.0** (il
-  caso peggiore, non 0.5 neutro): il mercato resta comunque visibile
-  all'utente (ha comunque una quota reale e un EV), ma penalizzato al massimo
-  su questo fattore del rischio — fail-conservative, non un'esclusione
-  silenziosa. Se in futuro esistono più `ModelVersion` per lo stesso segmento,
-  viene sempre usata la riga `Backtest` più recente (`run_at` più alto).
-- **stabilità predizione**: confronto tra `AnalysisVersion` consecutive per la
-  stessa partita — nel vertical slice è 1.0 alla prima analisi (nessun confronto
-  possibile) e andrebbe popolato reale al secondo "AGGIORNA ANALISI".
-- **dipendenza da formazioni**: 0 per i mercati di squadra (1X2/O-U/BTTS) che
-  non dipendono da chi gioca titolare; diventa rilevante per i player props.
+Deciso dall'utente il 29/12/2026: il livello dipende **solo dalla quota del
+bookmaker**. Il vecchio punteggio a sette pesi è stato tolto.
 
-## Rischio 1–10: combinazione dinamica, non soglia di probabilità
+| Livello | Quota | Livello | Quota |
+|---|---|---|---|
+| 1 | da 1,10 a 1,15 | 6 | da 2,00 a 2,40 |
+| 2 | da 1,15 a 1,30 | 7 | da 2,40 a 3,00 |
+| 3 | da 1,30 a 1,50 | 8 | da 3,00 a 4,00 |
+| 4 | da 1,50 a 1,70 | 9 | da 4,00 a 6,00 |
+| 5 | da 1,70 a 2,00 | 10 | da 6,00 in su |
 
-`compute_risk_raw` (pesi documentati in `risk_score.py`) combina tutti i
-segnali sopra in un unico punteggio continuo 0–1; `build_risk_ladder`
-(`app/engine/decision/selection.py`) lo trasforma in un livello 1–10 per
-**ranking relativo tra i candidati della stessa partita**, non per soglia
-assoluta su una singola variabile — esattamente il vincolo del brief.
+- Le fasce sono scritte in un solo punto, `risk_band_starts` in
+  `backend/app/config.py`; il sito le riceve dall'API. Un valore al confine va nel
+  livello più alto. Sotto 1,10 non c'è livello.
+- **Quota stimata**: quota equa ridotta del margine tipico, 6,7% (`typical_margin`,
+  misurato sulle quote medie over/under 2.5 del 2025/26 e 2026/27). Come fanno i
+  bookmaker, toglie di più alle quote alte. Quanto somigli alle quote vere di ePlay24
+  su questi mercati non è verificabile: conta solo per scegliere la fascia.
+- **Scelta nella fascia** (`app/engine/decision/selection.py`): vince il rendimento
+  atteso più alto, calcolato dopo aver tolto alla probabilità l'errore tipico del
+  mercato (`TYPICAL_ERROR`: 0,3 punti per l'over/under, 0,8 per 1X2 e doppia chance,
+  1,0 per i gol di squadra, 1,4 per goal/no goal). Una quota da controllare (value
+  oltre il 15%) passa in fondo.
+- **Alternative**: fino a due, una per famiglia di mercato. 1X2 e doppia chance sono
+  la stessa famiglia, come tutte le linee dell'over/under: 1 e 1X non compaiono mai
+  insieme.
+- **Fascia vuota**: "nessuna selezione in questa fascia". Non si prende mai dalla
+  fascia vicina.
+- Quanto i livelli mantengono quello che dicono: `BACKTEST_SPEC.md`, "Livelli di
+  rischio: verifica sulle stagioni passate".
 
-**Ricalibrazione di `WEIGHTS` sui dati reali — tentata, esito: nessuna
-modifica.** V. BACKTEST_SPEC.md "Calibrazione risk_score.WEIGHTS su dati
-reali" per il dettaglio completo; in sintesi: 5 dei 7 pesi (`uncertainty`,
-`data_quality`, `model_reliability`, `prediction_stability`,
-`lineup_dependency`) sono identici tra tutti i candidati della stessa
-partita nel backtest walk-forward attuale (per design, non per svista) —
-dato che il ranking è sempre relativo a candidati della stessa partita, un
-termine costante non può mai cambiarlo, quindi questi 5 pesi sono
-strutturalmente non identificabili dal backtest disponibile (verificato con
-un test dedicato, non solo argomentato). Il solo grado di libertà restante
-(lo split `improbability`/`odds_magnitude`) è stato testato su una griglia
-reale (EPL+Serie A): la separazione hit-rate tra livelli migliora
-leggermente spostando peso verso `odds_magnitude`, ma solo perché le quote
-di chiusura reali predicono l'esito meglio di questo Dixon-Coles
-"povero di feature" — spostare il peso in quella direzione renderebbe
-`risk_raw` via via più ridondante con la sola quota di mercato (a parità di
-quota, `value = probability * odds - 1` cresce con la probabilità del modello,
-che `odds_magnitude` non vede e `improbability` sì), penalizzando come "alto rischio" proprio le
-value bet genuine che il progetto esiste per individuare. **`WEIGHTS` resta
-quindi invariato** (0.30/0.10 sullo split, gli altri 5 pesi ai valori
-originali) — una decisione presa sui numeri e su questo vincolo, non
-un'omissione.
-
-## Limite onesto sul numero di mercati nel vertical slice
-
-Con solo 1X2 + O/U 2.5 + BTTS implementati, una partita ha tipicamente ~7
-candidati — non i 30 slot distinti che 10 livelli × 3 selezioni
-richiederebbero senza alcun riuso. `build_risk_ladder` gestisce questo caso
-esplicitamente (preferendo mercati non ancora usati come "principale" per un
-altro livello, quando possibile) invece di fingere un'indipendenza che i dati
-non supportano ancora. Aggiungere corner/cartellini/player props (v. ROADMAP)
-risolve strutturalmente questo limite.
+**Incertezza** mostrata nella pagina della partita: `max(0, 1 − min(partite, 300)/300)`,
+cioè quante partite passate ha visto il modello. Non entra nel livello.
 
 ## Formazioni e player props — gestione conflitto
 
 `app/engine/decision/lineup_reconciliation.py` implementa esattamente la
 regola del brief: formazione ufficiale → confidence 1.0; due fonti probabili
 concordi → confidence 0.85; fonti in conflitto → confidence 0.35 e
-`is_conflicting=True`. `Candidate.lineup_conflict=True` impedisce a un mercato
-player-dependent di diventare la selezione principale di un livello quando
-esiste un'alternativa non-player idonea (`selection.py::is_eligible_main` +
-fallback a ricerca globale, testato in
-`tests/test_decision_layer.py::test_player_market_with_lineup_conflict_never_main_when_alternative_exists`).
+`is_conflicting=True`. Oggi nessun mercato giocatori entra nei livelli di rischio;
+quando succederà, una formazione in conflitto non dovrà mai essere la selezione
+principale.

@@ -1,8 +1,6 @@
 """Run the real walk-forward backtests (goals/1X2/O-U and corners/cards)
 against ALL available real data and persist each segment as a `ModelVersion` +
-`Backtest` row (ROADMAP.md item 1) — the source of truth `model_reliability`
-in the live analysis endpoint reads from (see `app/engine/decision/reliability.py`),
-replacing the previous fixed 0.5 placeholder.
+`Backtest` row (ROADMAP.md item 1). A record only: the live analysis does not read it.
 
 Goals markets (MATCH_RESULT/TOTAL_GOALS): `run_walk_forward_backtest` at its
 own default `refit_batch_days` (7 — see `app/backtest/runner.py`), over ALL 10
@@ -26,8 +24,7 @@ widened to all 10 seasons for the same reason as goals markets above.
 
 Run against the dev DB already populated by `scripts/ingest_football_data.py`.
 Re-running this script does not delete previous rows — it inserts a fresh
-`ModelVersion`/`Backtest` pair with a new `run_at`; `reliability.py` always
-reads the most recent one per (family, market_category, competition).
+`ModelVersion`/`Backtest` pair with a new `run_at`.
 """
 
 from datetime import date
@@ -118,7 +115,13 @@ def persist_goal_markets(db, competition_code: str) -> None:
         if not segment:
             continue
         bets = [
-            BetRecord(r.probability, r.bookmaker_odds, r.won, r.risk_level, r.market_category, r.is_home_selection)
+            BetRecord(
+                r.probability,
+                r.bookmaker_odds,
+                r.won,
+                market_category=r.market_category,
+                is_home_selection=r.is_home_selection,
+            )
             for r in segment
         ]
         window_start, window_end = _window([r.match_date for r in segment])

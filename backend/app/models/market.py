@@ -21,7 +21,7 @@ class Market(Base, TimestampMixin):
     team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id"), nullable=True)
     # The market's line/handicap where applicable (e.g. 2.5 for O/U 2.5, -1 for handicap).
     line: Mapped[float | None] = mapped_column(Float, nullable=True)
-    label: Mapped[str] = mapped_column(String(128))  # human-readable, e.g. "Over/Under 2.5 goals"
+    label: Mapped[str] = mapped_column(String(128))  # human-readable, e.g. "Over/Under 2.5 gol"
 
 
 class MarketOutcome(Base, TimestampMixin):
