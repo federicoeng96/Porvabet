@@ -270,8 +270,8 @@ separazione hit-rate tra livelli di rischio migliora leggermente spostando
 peso verso `odds_magnitude` (le quote di chiusura reali predicono l'esito
 meglio di questo Dixon-Coles senza feature tattiche attive di default), ma
 seguire quel segnale fino in fondo renderebbe `risk_raw` via via ridondante
-con la sola quota di mercato — dato che `value` è per costruzione cieco a
-`odds_magnitude` ma sensibile a `improbability`, penalizzerebbe come "alto
+con la sola quota di mercato — a parità di quota `value` cresce con la
+probabilità del modello, che `odds_magnitude` non vede: penalizzerebbe come "alto
 rischio" proprio le value bet genuine (il modello in disaccordo favorevole
 col mercato) che il progetto esiste per individuare. **Pesi non modificati**
 — decisione basata sui numeri e su questo vincolo strutturale insieme, non

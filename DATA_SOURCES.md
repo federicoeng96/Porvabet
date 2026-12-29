@@ -47,6 +47,28 @@ e `app/ingestion/source_registry.py`):
 ## Categoria A — Utilizzabili senza riserve
 
 ### football-data.co.uk — **fonte primaria di questo progetto**
+
+> **Condizioni d'uso e novità, lette il 29/12/2026.**
+> - **Solo privati.** La pagina `data.php` dichiara: "its use is intended for
+>   private individuals only, NOT commerical or data training products using
+>   automated bots/scrapers/AI". L'uso personale di questo progetto rientra
+>   nello scopo dichiarato, ma "senza riserve" non è più esatto: niente uso
+>   commerciale. `robots.txt` ammette tutti gli agenti generici ed esclude per
+>   nome i crawler AI (GPTBot, ClaudeBot, Anthropic-AI, ...). Lo script va
+>   quindi lanciato dall'utente sul proprio computer; la riclassificazione in
+>   categoria B è una decisione lasciata all'utente.
+> - **Pinnacle non più affidabile.** Dal 23/07/2025 le sue quote sono
+>   "systematically out of date", apertura e chiusura, e da inizio 2026 non sono
+>   più pubblicate. Il backtest le ignora da quella data
+>   (`PINNACLE_UNRELIABLE_SINCE` in `app/backtest/runner.py`).
+> - **Quote Over/Under fino al 2018/19** pubblicate come `BbAv>2.5`/`BbMx>2.5`
+>   (fonte Betbrain): il parser non le leggeva, ora sì.
+> - Il dominio `www.` rimanda a `football-data.co.uk` (il client segue il
+>   redirect).
+> - **Ingestione attuale: 8.690 partite**, 2015/16–2025/26 complete più la
+>   2026/27 in corso (170 Premier League fino al 27/12, 160 Serie A fino al
+>   20/12), 70 squadre, 443.608 quote, 1X2 e O/U presenti in ogni partita.
+
 - **Cosa offre**: CSV storici risultati + quote di più bookmaker.
 - **URL**: `https://www.football-data.co.uk/mmz4281/<YYZZ>/<div>.csv` (es. `2425/E0.csv`
   per Premier League 2024/25, `2425/I1.csv` per Serie A). Nessuna chiave/login.
@@ -244,6 +266,11 @@ e `app/ingestion/source_registry.py`):
   registry con `is_implemented=False` e la motivazione sopra).
 
 ### AIA-FIGC (designazioni arbitrali) e Premier League/PGMOL
+- **Cambiato, 29/12/2026**: `pgmol.com` ora risponde e rimanda al nuovo sito
+  `www.proref.co.uk` ("Pro Ref"), che ha una sezione "Appointments" e un
+  `robots.txt` permissivo. Per la Premier League il blocco di rete descritto
+  sotto non vale più: resta da fare un audit dei termini e del formato prima di
+  usarla. `aia-figc.it` è ancora dietro la sfida Cloudflare.
 - **Cosa offre**: designazioni arbitrali per giornata, come pagine HTML pubbliche
   (non API) — confermato che entrambe pubblicano contenuti per la stagione
   corrente (2025/26).
@@ -378,6 +405,13 @@ l'affidabilità pur senza un fetch diretto della pagina live.
   invariata.
 
 ### understat.com — **riclassificato da A a B in questa sessione**
+
+> **Offline, verificato il 29/12/2026.** Ogni pagina, `robots.txt` compreso,
+> restituisce "We will come back soon" (pagina datata 03/11/2026). Le 106.400
+> righe xG/PPDA descritte sotto stavano in un database locale non più
+> disponibile e oggi non si possono riscaricare. Nessun impatto sulle analisi:
+> le correzioni xG e corner sono state testate e mai attivate.
+
 
 - **Cosa offre**: xG/xGA/npxG/PPDA/deep completions per team e per partita,
   Premier League e Serie A dal 2014/15 — verificato essere, per fonti
@@ -1294,6 +1328,12 @@ oddspapi.io. Il provider aggiunge una cache di 10 minuti per campionato
 20 partite in una sola richiesta `analyze-batch` consumi 4 crediti per
 partita invece di 4 crediti totali.
 
+> **Correzione, 29/12/2026.** Fino a questa data la cache non aveva effetto: la
+> catena di provider veniva ricreata per ogni partita, quindi un giro da 20
+> partite sarebbe costato circa 60 crediti (~8 giri al mese, non 125). Ora
+> `analyze-batch` usa una sola catena per tutto il batch. L'analisi di una
+> singola partita dalla sua pagina costa 2-4 crediti.
+
 **Copertura EPL/Serie A**: chiavi di sport dedicate e documentate
 (`soccer_epl`, `soccer_italy_serie_a`), non un generico "soccer" da
 filtrare a mano. Mercati **1X2 (`h2h`, include il pareggio per il calcio) e
@@ -1305,10 +1345,11 @@ compaiono nell'elenco bookmaker pubblico senza l'annotazione "Only available
 on paid subscriptions" che invece compare esplicitamente per altri
 bookmaker (es. Caesars, Fanatics) — indizio concreto (non una garanzia
 assoluta, la pagina non lo dichiara esplicitamente per ogni singolo
-bookmaker) che sia incluso anche sul piano gratuito. Il provider preferisce
-sempre Betfair Exchange quando presente nella risposta, poi Pinnacle
-(stessa preferenza già stabilita per il backtest, v. `BOOKMAKER_PREFERENCE`
-in `app/backtest/runner.py`), poi un paio di bookmaker generici di riserva —
+bookmaker) che sia incluso anche sul piano gratuito. Il provider chiede solo la
+regione `uk` (ogni regione in più raddoppia il costo) e preferisce Betfair
+Exchange, poi Smarkets, Matchbook, William Hill e Unibet. Una versione
+precedente indicava Pinnacle e Bet365 come riserve, ma nell'elenco ufficiale
+Pinnacle è nella regione `eu` e Bet365 non è disponibile per il calcio —
 **mai confuso con una quota Betfair diretta**: `bookmaker_name` include
 sempre "via The Odds API (non diretto)" quando la fonte scelta è Betfair,
 o il nome del bookmaker effettivo altrimenti — non c'è mai un'etichetta
@@ -1318,8 +1359,10 @@ prodotto il numero, esattamente perché i due possono differire leggermente
 
 **Bonus reale, non atteso: mercati corner/cartellini esistono**
 (`alternate_totals_corners`, `alternate_totals_cards`,
-`alternate_spreads_corners`, `alternate_spreads_cards`, `corners_1x2`),
-stesso costo in crediti dei mercati principali — qualcosa che Betfair
+`alternate_spreads_corners`, `alternate_spreads_cards`, `corners_1x2`), ma solo
+con l'endpoint per singolo evento (`/events/{eventId}/odds`): una richiesta per
+partita, quindi fino a 20 crediti per mercato a ogni giro, non lo stesso costo
+dei mercati principali come scritto in precedenza — qualcosa che Betfair
 Exchange non ha mai potuto confermare da questa sandbox (bloccata di rete).
 **Non implementato in questo giro**, perché la stessa documentazione
 ammette onestamente: "coverage of non-featured markets is currently limited
@@ -1368,7 +1411,8 @@ nome-squadra è un confronto case-insensitive per sottostringa, non una
 mappa di alias verificata come `UNDERSTAT_TEAM_NAME_ALIASES` (nessuna
 risposta reale osservata in questa sessione da cui costruirne una) —
 segnalato esplicitamente nel docstring del provider come punto da rivedere
-con dati reali.
+con dati reali. Una partita è accettata solo se anche l'orario coincide (±12
+ore), perché "Milan" per sottostringa corrisponde anche a "Inter Milan".
 
 **Stato nel codice**: `TheOddsApiOddsProvider`
 (`app/providers/the_odds_api/provider.py`), categoria
@@ -1389,16 +1433,16 @@ l'assenza degrada correttamente, non fabbrica quote.
 
 | Fonte | Categoria | Implementata | Note |
 |---|---|---|---|
-| football-data.co.uk | A | ✅ | Fonte primaria di questo slice |
-| football-data.org | A | ✅ | Fixture/calendario (prossima giornata) — richiede chiave gratuita propria, non ancora testata dal vivo (nessuna chiave disponibile), rete non bloccata da qui |
+| football-data.co.uk | A | ✅ | Fonte primaria. Solo uso privato (v. nota del 29/12/2026) |
+| football-data.org | A | ✅ | Fixture/calendario (prossima giornata) — chiave gratuita propria, verificata dal vivo (29/12/2026: 20 partite) |
 | API-Football | A | ✅ | Richiede chiave propria |
 | Open-Meteo | A | ✅ | Meteo |
 | RSS/Atom generico | A | ✅ | News, URL da configurazione |
 | fbref.com | A | ❌ | Bloccato da Cloudflare — decisione utente: non aggirare |
 | StatsBomb Open Data | A | ❌ | Non copre stagioni correnti |
-| AIA-FIGC / PGMOL | A | ❌ | Bloccati a livello di rete da questa sandbox (verificato, non solo "parser non scritto") |
+| AIA-FIGC / PGMOL | A | ❌ | AIA bloccata da Cloudflare; PGMOL ora raggiungibile su proref.co.uk (29/12/2026), audit da fare |
 | Transfermarkt | A | ❌ | ToS non verificato a fondo |
-| understat.com | B | ✅ | Riclassificato da A: robots.txt disallow-all. Riparato (nuovo endpoint), flag richiesto |
+| understat.com | B | ⚠️ | **Sito offline** (verificato 29/12/2026). Provider implementato ma senza dati; flag richiesto |
 | WhoScored | B | ❌ | Flag di conferma richiesto, scraping non implementato |
 | SofaScore | B | ❌ | Flag di conferma richiesto, scraping non implementato |
 | SOS Fanta | C | ❌ | Affiliata RCS (Gazzanet) + contenuto prosa non strutturato — non perseguita |

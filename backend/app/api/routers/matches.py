@@ -3,6 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
+from app.engine.decision import analysis_runner
 from app.engine.decision.analysis_runner import InsufficientDataError, run_analysis_for_match
 from app.engine.decision.count_market_estimates import NO_ODDS_NOTE
 from app.models.enums import MatchStatus
@@ -276,10 +277,16 @@ def analyze_matches_batch(payload: BatchAnalyzeRequest, db: Session = Depends(ge
     # Independent of, and unaffected by, the per-match db.rollback() below —
     # fitted models live in this plain dict, not in the DB session.
     model_fit_cache: dict = {}
+    # Same reason: the providers keep per-instance state (Betfair's login
+    # session, The Odds API's per-league cache) that is lost, and paid for
+    # again in requests, if every match builds its own chain.
+    odds_provider = analysis_runner.build_default_odds_provider_chain()
 
     for match_id in match_ids:
         try:
-            result = run_analysis_for_match(db, match_id, model_fit_cache=model_fit_cache)
+            result = run_analysis_for_match(
+                db, match_id, odds_provider=odds_provider, model_fit_cache=model_fit_cache
+            )
             db.commit()
             succeeded += 1
             results.append(

@@ -42,32 +42,21 @@ a single batch analysis (many matches, one HTTP request) inside that ~4
 credit budget instead of re-fetching once per match.
 
 **Bookmaker selection within a match — preference order, not "whichever
-appears first".** A single response can list several bookmakers per
-fixture; this provider prefers, in order: `betfair_ex_uk`/`betfair_ex_eu`
-(Betfair Exchange — the same *kind* of instrument this project already
-trusts and labels distinctly everywhere else, see
-`app/providers/betfair/provider.py`), then `pinnacle` (this project's own
-established sharp-book preference for backtesting, see
-`BOOKMAKER_PREFERENCE` in `app/backtest/runner.py`), then a couple of major
-soft books as a last resort. **Whichever one was actually used is recorded
-in the returned `bookmaker_name`, distinctly labelled "via The Odds API"
-so it is never mistaken for a direct `BetfairExchangeOddsProvider` quote —
-the two can differ slightly (different capture time, this provider's own
-polling/caching latency added on top of Betfair's already-delayed feed)**,
-exactly the labelling discipline the rest of this project already applies.
+appears first".** Only the `uk` region is requested (one more region would
+double the cost), so only bookmakers The Odds API lists under `uk` can ever
+appear: Betfair Exchange first, then the other two exchanges, then two large
+bookmakers. Pinnacle is listed under `eu` and Bet365 is not offered for
+football at all, so neither can be used here. **Whichever one was actually
+used is recorded in the returned `bookmaker`, always labelled "via The Odds
+API" so it is never mistaken for a direct `BetfairExchangeOddsProvider`
+quote** — the two can differ slightly (different capture time).
 
-**Corners/cards — a real capability this project did not have from any
-other source, but coverage is NOT independently verified live in this
-session.** The Odds API documents dedicated soccer markets
-(`alternate_totals_corners`, `alternate_totals_cards`,
-`alternate_spreads_corners`, `alternate_spreads_cards`, `corners_1x2`) at
-the same credit cost as core markets — but its own docs also say
-"coverage of non-featured markets is currently limited to selected
-bookmakers and sports, and expanding over time", so this provider does NOT
-request them yet: wiring them in needs one real response confirming actual
-EPL/Serie A coverage (not assumed from the market existing in general),
-same rigor already applied to Betfair's own corners/cards audit. Left as a
-documented next step (see DATA_SOURCES.md), not implemented blind.
+**Corners/cards exist but are not requested.** Markets such as
+`alternate_totals_corners` and `alternate_totals_cards` are documented, but
+only through the per-event endpoint (`/events/{eventId}/odds`), i.e. one
+request per fixture instead of one per league, and the docs warn that
+coverage is "limited to selected bookmakers and sports". Real EPL/Serie A
+coverage has to be seen with a key before wiring them in.
 
 **Not tested against the live API in this session.** This sandbox CAN
 reach `the-odds-api.com` (unlike Betfair, verified — see DATA_SOURCES.md),
@@ -84,19 +73,17 @@ from a machine that can reach `the-odds-api.com` — this sandbox can, so
 this one (unlike Betfair) could in principle also be verified from here
 once a key exists, not only from the user's own computer.
 
-**Team-name matching is a best-effort substring match, not a verified alias
-map.** Unlike `UNDERSTAT_TEAM_NAME_ALIASES`/`FOOTBALL_DATA_ORG_TEAM_NAME_ALIASES`
-(`app/ingestion/match_ingestion.py`), there is no real observed The Odds API
-response in this session to build a hand-curated alias table from — team
-names returned by a live call may not match this project's canonical names
-exactly for every club. A future session with a real key should compare
-actual responses against `Team.name` and extend an alias map the same way,
-rather than this best-effort matching silently staying wrong.
+**Team-name matching is best-effort, guarded by the kickoff time.** No real
+response has been observed yet, so the few aliases below are the unabbreviated
+forms of this project's own short names, not observed values. A fixture is
+accepted only if both names match and the kickoff is within
+`_KICKOFF_TOLERANCE`: without that check "Milan" would also match "Inter
+Milan" in another round, attaching a different match's odds.
 """
 
 import logging
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import httpx
 
@@ -120,18 +107,21 @@ TOTALS_MARKET_KEY = "totals"
 TOTALS_MARKET_LABEL = "Over/Under 2.5 (The Odds API)"
 TOTAL_GOALS_LINE = 2.5
 MARKETS_PARAM = f"{H2H_MARKET_KEY},{TOTALS_MARKET_KEY}"
-REGIONS_PARAM = "uk"  # betfair_ex_uk/pinnacle/bet365 all live in this region
+REGIONS_PARAM = "uk"
 
 # See module docstring "Bookmaker selection within a match". Order matters.
-BOOKMAKER_KEY_PREFERENCE = ["betfair_ex_uk", "betfair_ex_eu", "pinnacle", "bet365", "unibet"]
+BOOKMAKER_KEY_PREFERENCE = ["betfair_ex_uk", "smarkets", "matchbook", "williamhill", "unibet_uk"]
 
-BOOKMAKER_LABELS = {
-    "betfair_ex_uk": "Betfair Exchange via The Odds API (non diretto, v. DATA_SOURCES.md)",
-    "betfair_ex_eu": "Betfair Exchange via The Odds API (non diretto, v. DATA_SOURCES.md)",
-    "pinnacle": "Pinnacle via The Odds API",
-    "bet365": "Bet365 via The Odds API",
-    "unibet": "Unibet via The Odds API",
+BETFAIR_RELAY_LABEL = "Betfair Exchange via The Odds API (non diretto, v. DATA_SOURCES.md)"
+
+TEAM_NAME_ALIASES = {
+    "manchester united": "man united",
+    "manchester city": "man city",
+    "nottingham forest": "nott'm forest",
+    "wolverhampton wanderers": "wolves",
+    "west bromwich albion": "west brom",
 }
+_KICKOFF_TOLERANCE = timedelta(hours=12)
 
 # Conservative self-imposed pacing — no documented per-minute rate limit was
 # found in this session's research for the free tier (only the 500
@@ -181,6 +171,7 @@ class TheOddsApiOddsProvider(OddsProvider):
 
         home_lower = home_team_name.strip().lower()
         away_lower = away_team_name.strip().lower()
+        kickoff = datetime.fromisoformat(kickoff_utc_iso)
 
         for sport_key in COMPETITION_SPORT_KEYS:
             events = self._get_events(sport_key)
@@ -190,6 +181,8 @@ class TheOddsApiOddsProvider(OddsProvider):
                     for e in events
                     if _names_match(e.get("home_team", ""), home_lower)
                     and _names_match(e.get("away_team", ""), away_lower)
+                    and abs(datetime.fromisoformat(e["commence_time"]) - kickoff)
+                    <= _KICKOFF_TOLERANCE
                 ),
                 None,
             )
@@ -220,10 +213,9 @@ class TheOddsApiOddsProvider(OddsProvider):
 
 
 def _names_match(api_team_name: str, expected_lower: str) -> bool:
-    """Best-effort, case-insensitive comparison — see module docstring
-    "Team-name matching is a best-effort substring match" for why there is
-    no verified alias map yet."""
+    """See module docstring "Team-name matching is best-effort"."""
     candidate = api_team_name.strip().lower()
+    candidate = TEAM_NAME_ALIASES.get(candidate, candidate)
     return candidate == expected_lower or expected_lower in candidate or candidate in expected_lower
 
 
@@ -239,7 +231,10 @@ def _to_odds_quote_records(event: dict) -> list[OddsQuoteRecord]:
     bookmaker = _pick_bookmaker(event.get("bookmakers", []))
     if bookmaker is None:
         return []  # none of the preferred bookmakers had a price for this fixture
-    label = BOOKMAKER_LABELS.get(bookmaker.get("key"), f"{bookmaker.get('title', 'sconosciuto')} via The Odds API")
+    if bookmaker["key"] == "betfair_ex_uk":
+        label = BETFAIR_RELAY_LABEL
+    else:
+        label = f"{bookmaker['title']} via The Odds API"
     home_team = event.get("home_team", "")
     away_team = event.get("away_team", "")
     now = datetime.now(UTC)

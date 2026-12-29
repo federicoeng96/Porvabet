@@ -16,6 +16,7 @@ from app.providers.the_odds_api.provider import (
     H2H_MARKET_LABEL,
     TOTALS_MARKET_LABEL,
     TheOddsApiOddsProvider,
+    _names_match,
 )
 
 KICKOFF_ISO = "2026-09-26T14:00:00Z"
@@ -32,8 +33,8 @@ EPL_EVENTS_RESPONSE = [
         "away_team": "Chelsea",
         "bookmakers": [
             {
-                "key": "bet365",
-                "title": "Bet365",
+                "key": "williamhill",
+                "title": "William Hill (UK)",
                 "last_update": "2026-09-25T10:00:00Z",
                 "markets": [
                     {
@@ -96,8 +97,8 @@ SERIE_A_EVENTS_RESPONSE = [
         "away_team": "Bologna",
         "bookmakers": [
             {
-                "key": "pinnacle",
-                "title": "Pinnacle",
+                "key": "smarkets",
+                "title": "Smarkets",
                 "last_update": "2026-09-25T10:00:00Z",
                 "markets": [
                     {
@@ -142,7 +143,7 @@ def test_is_available_false_without_api_key():
 
 
 def test_prefers_betfair_exchange_over_other_bookmakers():
-    """Both bet365 and betfair_ex_uk have prices for Arsenal v Chelsea —
+    """Both williamhill and betfair_ex_uk have prices for Arsenal v Chelsea —
     the preference order must pick Betfair Exchange, labelled distinctly
     from a direct BetfairExchangeOddsProvider quote."""
     provider = TheOddsApiOddsProvider(api_key="real-test-key", http_client=_fake_client())
@@ -153,7 +154,7 @@ def test_prefers_betfair_exchange_over_other_bookmakers():
     assert "diretto" in records[0].bookmaker  # must not be confused with a direct Betfair quote
 
     home = next(r for r in records if r.market_label == H2H_MARKET_LABEL and r.outcome_code == "HOME")
-    assert home.decimal_odds == 1.92  # the betfair_ex_uk price, not bet365's 1.9
+    assert home.decimal_odds == 1.92  # the betfair_ex_uk price, not williamhill's 1.9
     draw = next(r for r in records if r.market_label == H2H_MARKET_LABEL and r.outcome_code == "DRAW")
     assert draw.decimal_odds == 3.65
     away = next(r for r in records if r.market_label == H2H_MARKET_LABEL and r.outcome_code == "AWAY")
@@ -166,13 +167,13 @@ def test_prefers_betfair_exchange_over_other_bookmakers():
 
 
 def test_falls_back_to_next_preferred_bookmaker_when_betfair_absent():
-    """Napoli v Bologna only has Pinnacle in the fake response — must use it
+    """Napoli v Bologna only has Smarkets in the fake response — must use it
     and label it as such, not silently claim it's Betfair."""
     provider = TheOddsApiOddsProvider(api_key="real-test-key", http_client=_fake_client())
     records = provider.get_odds_for_match("Napoli", "Bologna", "2026-09-28T18:45:00Z")
 
     assert records
-    assert all(r.bookmaker == "Pinnacle via The Odds API" for r in records)
+    assert all(r.bookmaker == "Smarkets via The Odds API" for r in records)
     home = next(r for r in records if r.outcome_code == "HOME")
     assert home.decimal_odds == 1.75
 
@@ -212,3 +213,17 @@ def test_checks_serie_a_only_after_epl_miss():
     provider = TheOddsApiOddsProvider(api_key="real-test-key", http_client=_fake_client())
     records = provider.get_odds_for_match("Napoli", "Bologna", "2026-09-28T18:45:00Z")
     assert records
+
+
+def test_rejects_same_teams_at_a_different_kickoff():
+    """Names are matched by substring, so "Milan" also matches "Inter Milan":
+    the kickoff is what stops another match's odds from being attached."""
+    provider = TheOddsApiOddsProvider(api_key="real-test-key", http_client=_fake_client())
+    assert provider.get_odds_for_match("Arsenal", "Chelsea", "2026-10-26T14:00:00Z") == []
+
+
+def test_matches_abbreviated_club_names():
+    assert _names_match("Manchester United", "man united")
+    assert _names_match("Nottingham Forest", "nott'm forest")
+    assert _names_match("Tottenham Hotspur", "tottenham")
+    assert not _names_match("Manchester City", "man united")

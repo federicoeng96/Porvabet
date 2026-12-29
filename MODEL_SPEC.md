@@ -285,9 +285,9 @@ reale (EPL+Serie A): la separazione hit-rate tra livelli migliora
 leggermente spostando peso verso `odds_magnitude`, ma solo perché le quote
 di chiusura reali predicono l'esito meglio di questo Dixon-Coles
 "povero di feature" — spostare il peso in quella direzione renderebbe
-`risk_raw` via via più ridondante con la sola quota di mercato (`value =
-probability * odds - 1` è per costruzione cieco a `odds_magnitude` ma
-sensibile a `improbability`), penalizzando come "alto rischio" proprio le
+`risk_raw` via via più ridondante con la sola quota di mercato (a parità di
+quota, `value = probability * odds - 1` cresce con la probabilità del modello,
+che `odds_magnitude` non vede e `improbability` sì), penalizzando come "alto rischio" proprio le
 value bet genuine che il progetto esiste per individuare. **`WEIGHTS` resta
 quindi invariato** (0.30/0.10 sullo split, gli altri 5 pesi ai valori
 originali) — una decisione presa sui numeri e su questo vincolo, non

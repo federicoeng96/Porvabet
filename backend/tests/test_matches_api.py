@@ -17,6 +17,7 @@ from app.api.deps import get_db
 from app.engine.decision.analysis_runner import MIN_TRAINING_MATCHES
 from app.ingestion.match_ingestion import ingest_historical_match
 from app.main import app
+from app.models.enums import MatchStatus
 from app.providers.base.dto import HistoricalMatchRecord
 
 SYNTHETIC_TEAMS = ["API A", "API B", "API C", "API D"]
@@ -628,3 +629,29 @@ def test_match_detail_includes_corners_cards_and_fouls_additional_estimates(db_s
         assert estimate["note"] == NO_ODDS_NOTE
         assert estimate["probability"] > 0
         assert estimate["fair_odds"] > 0
+
+
+def test_batch_analyze_shares_one_odds_provider_chain(db_session, monkeypatch):
+    """Per-match chains threw away The Odds API's per-league cache and
+    Betfair's login session: every match cost its own requests."""
+    import app.engine.decision.analysis_runner as analysis_runner_module
+
+    built = []
+
+    def _build():
+        built.append(1)
+        return _NoOpOddsProvider()
+
+    monkeypatch.setattr(analysis_runner_module, "build_default_odds_provider_chain", _build)
+    matches = _seed_matches(db_session, n_rounds=(MIN_TRAINING_MATCHES // 2) + 6)
+    upcoming = matches[-3:]
+    for match in upcoming:
+        match.status = MatchStatus.SCHEDULED
+    db_session.commit()
+
+    resp = _client(db_session).post(
+        "/matches/analyze-batch", json={"match_ids": [m.id for m in upcoming]}
+    )
+
+    assert resp.json()["succeeded"] == 3
+    assert len(built) == 1
