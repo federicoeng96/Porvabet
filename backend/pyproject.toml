@@ -18,6 +18,11 @@ dependencies = [
     "lxml>=5.3.0",
     "python-dateutil>=2.9.0",
     "betfairlightweight>=2.24.0",
+    # Not imported directly (they come with httpx/betfairlightweight): these
+    # minimums only force the security fixes PYSEC-2026-4320 and
+    # PYSEC-2026-4175/4176/4177 on environments installed before them.
+    "certifi>=2026.10.18",
+    "urllib3>=2.8.0",
 ]
 
 [project.optional-dependencies]

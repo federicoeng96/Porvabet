@@ -45,7 +45,12 @@ class Settings(BaseSettings):
     # TheOddsApiOddsProvider.is_available() returns False.
     the_odds_api_key: str | None = None
 
-    cors_allow_origins: list[str] = ["http://localhost:3000"]
+    cors_allow_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
+
+    # The API has no login: it must only answer this PC. start.ps1/start.sh bind
+    # it to 127.0.0.1; this is the second lock, rejecting any request addressed
+    # to another host name (LAN address, or a web page abusing DNS rebinding).
+    allowed_hosts: list[str] = ["127.0.0.1", "localhost"]
 
     env: str = "development"
 

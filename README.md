@@ -121,7 +121,7 @@ python scripts/ingest_football_data.py --competitions EPL SERIE_A --seasons 2015
 # senza bisogno di rete — non usare per un'analisi reale):
 python scripts/seed_dev_fixture.py
 
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 Test:

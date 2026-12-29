@@ -92,7 +92,7 @@ def _seed_matches(db_session, n_rounds: int) -> list:
 
 def _client(db_session) -> TestClient:
     app.dependency_overrides[get_db] = lambda: db_session
-    return TestClient(app)
+    return TestClient(app, base_url="http://127.0.0.1:8000")
 
 
 def test_batch_analyze_all_matches_defaults_to_every_match(db_session):

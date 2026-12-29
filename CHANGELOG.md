@@ -912,3 +912,13 @@ completi — è un indice.
     livelli misurano solo il margine del bookmaker.
   Fonti riverificate: understat offline, PGMOL raggiungibile su `proref.co.uk`,
   football-data.co.uk riservato a uso privato. 271 test passano, lint pulito.
+- **29/12/2026 — sicurezza: aggiornamenti e accesso solo da questo PC.**
+  - Next.js 15.5.25 → 15.5.31 (chiude una vulnerabilità critica e altre minori);
+    `postcss` e `source-map-js` forzati alle versioni corrette, perché Next.js 15
+    ne blocca una vulnerabile. `npm audit`: 0 vulnerabilità.
+  - Librerie Python: `certifi` e `urllib3` di settembre avevano 4 vulnerabilità
+    note. Versioni minime alzate in `pyproject.toml`: rilanciando `setup.ps1`
+    si aggiornano da sole. `pip-audit`: 0 vulnerabilità.
+  - Il sito era raggiungibile da tutta la rete locale (`next dev` ascolta ovunque
+    se non gli si dice altro): ora sito e API ascoltano solo su 127.0.0.1, e l'API
+    rifiuta richieste con un altro nome host. Verificato dal vivo.

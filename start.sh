@@ -78,7 +78,7 @@ step "Avvio il backend (FastAPI)"
 if port_open 8000; then
     warn "La porta 8000 e' gia' occupata — presumo che il backend sia gia' avviato, non ne apro un altro."
 else
-    open_terminal_window "Porvabet backend" "cd '$ROOT/backend' && .venv/bin/uvicorn app.main:app --reload --port 8000"
+    open_terminal_window "Porvabet backend" "cd '$ROOT/backend' && .venv/bin/uvicorn app.main:app --reload --host 127.0.0.1 --port 8000"
     echo "    Finestra del backend aperta. Attendo che sia pronto..."
     if ! wait_for_port 8000 "Backend"; then
         echo "    Guarda la finestra/il log del backend per l'errore esatto."

@@ -83,7 +83,7 @@ if (Test-Port 8000) {
     # corrente. Chiamare python.exe direttamente evita del tutto il problema.
     Start-Process powershell -ArgumentList @(
         "-NoExit", "-Command",
-        "cd '$root\backend'; & '.venv\Scripts\python.exe' -m uvicorn app.main:app --reload --port 8000"
+        "cd '$root\backend'; & '.venv\Scripts\python.exe' -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000"
     )
     Write-Host "    Finestra del backend aperta. Attendo che sia pronto..."
     if (-not (Wait-ForPort 8000 "Backend")) {
