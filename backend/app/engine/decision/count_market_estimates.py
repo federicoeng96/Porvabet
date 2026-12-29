@@ -46,9 +46,8 @@ MIN_TRAINING_MATCHES = 40
 STANDARD_LINES = {"CORNERS": 9.5, "CARDS": 3.5, "FOULS": 24.5}
 
 NO_ODDS_NOTE = (
-    "Stima statistica del modello — nessuna quota di mercato disponibile per "
-    "questo mercato nelle fonti dati attualmente integrate (v. DATA_SOURCES.md). "
-    "Value/risk non calcolabili senza un prezzo di mercato reale."
+    "Non verificato: nessuna fonte pubblica le quote di questo mercato, quindi la "
+    "stima del modello non si può confrontare con niente. Niente value né allarme."
 )
 
 

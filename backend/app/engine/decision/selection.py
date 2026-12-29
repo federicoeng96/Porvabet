@@ -40,13 +40,14 @@ class Candidate:
     risk_factors: RiskFactors
     is_player_market: bool = False
     lineup_conflict: bool = False
+    verified: bool = True  # False: no market reference, so no value (final_probability.py)
 
 
 @dataclass(frozen=True)
 class ScoredCandidate:
     candidate: Candidate
     risk_raw: float
-    value: float | None  # None exactly when candidate.bookmaker_odds is None
+    value: float | None  # None without a price, or without a market reference
 
 
 @dataclass(frozen=True)
@@ -66,7 +67,7 @@ def score_candidates(
             risk_raw=compute_risk_raw(c.risk_factors, weights=weights),
             value=(
                 expected_value(c.probability, c.bookmaker_odds)
-                if c.bookmaker_odds is not None
+                if c.bookmaker_odds is not None and c.verified
                 else None
             ),
         )
@@ -187,10 +188,16 @@ def _pick_alternatives(
     return tuple(picked[:2])
 
 
+def value_text(item: ScoredCandidate) -> str:
+    if not item.candidate.verified:
+        return "valore non verificato"
+    return f"valore atteso {item.value:+.1%}" if item.value is not None else "valore atteso n/d"
+
+
 def _rationale(item: ScoredCandidate) -> str:
     c = item.candidate
     odds_part = f"quota {c.bookmaker_odds:.2f}" if c.bookmaker_odds is not None else "quota n/d"
-    value_part = f"valore atteso {item.value:+.1%}" if item.value is not None else "valore atteso n/d"
+    value_part = value_text(item)
     return (
         f"{c.market_label} — {c.outcome_label}: probabilità stimata {c.probability:.1%}, "
         f"{odds_part}, {value_part}, "

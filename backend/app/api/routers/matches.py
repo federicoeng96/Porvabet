@@ -32,6 +32,8 @@ def _selection_out(db: Session, prediction: Prediction, rationale: str) -> Selec
     market = db.get(Market, outcome.market_id)
     alert = db.scalar(select(Alert).where(Alert.prediction_id == prediction.id))
     category = market.category.value if hasattr(market.category, "value") else market.category
+    # Analyses made before the market reference existed have none: nothing to verify.
+    verified = prediction.market_probability is not None
     return SelectionOut(
         market_category=category,
         market_label=market.label,
@@ -40,7 +42,9 @@ def _selection_out(db: Session, prediction: Prediction, rationale: str) -> Selec
         bookmaker_odds=prediction.bookmaker_odds,
         bookmaker_name=prediction.bookmaker_name,
         fair_odds=prediction.fair_odds,
-        value=prediction.value,
+        model_probability=prediction.model_probability,
+        market_probability=prediction.market_probability,
+        value=prediction.value if verified else None,
         uncertainty=prediction.uncertainty,
         confidence=prediction.confidence,
         rationale=rationale,
@@ -50,7 +54,7 @@ def _selection_out(db: Session, prediction: Prediction, rationale: str) -> Selec
                 discrepancy_pct=alert.discrepancy_pct,
                 explanation=alert.explanation,
             )
-            if alert
+            if alert and verified
             else None
         ),
     )

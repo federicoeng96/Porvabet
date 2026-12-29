@@ -7,6 +7,7 @@ import BetSlip, { type BetSlipItem } from "./components/BetSlip";
 import DataStatus from "./components/DataStatus";
 import RiskPill from "./components/RiskPill";
 import { analyzeMatchesBatch, getMatchDetail, listFixtures, listMatchesAtRiskLevel } from "./lib/api";
+import { oddsSource, percent, valueText } from "./lib/format";
 import type { MatchDetailOut } from "./lib/types";
 
 export default function HomePage() {
@@ -127,7 +128,7 @@ export default function HomePage() {
                 <th>Selezione</th>
                 <th>Quota</th>
                 <th>Probabilità</th>
-                <th>Quota Modello</th>
+                <th>Quota equa</th>
                 <th>Info</th>
                 <th>Value</th>
                 <th>🚨</th>
@@ -177,14 +178,14 @@ export default function HomePage() {
                     <td>
                       <span className="odds-cell">
                         {sel.bookmaker_odds !== null ? sel.bookmaker_odds.toFixed(2) : "n/d"}
-                        <span className="odds-source">{sel.bookmaker_name ?? "n/d"}</span>
+                        <span className="odds-source">{oddsSource(sel)}</span>
                       </span>
                     </td>
-                    <td>{(sel.probability * 100).toFixed(1)}%</td>
+                    <td>{percent(sel.probability)}</td>
                     <td>{sel.fair_odds.toFixed(2)}</td>
                     <td className="muted">{riskLevelData.risk_level ? sel.rationale.split(":")[0] : ""}</td>
                     <td className={sel.value === null ? "muted" : sel.value >= 0 ? "value-positive" : "value-negative"}>
-                      {sel.value !== null ? `${(sel.value * 100).toFixed(1)}%` : "n/d"}
+                      {valueText(sel)}
                     </td>
                     <td style={{ position: "relative" }} onClick={(e) => e.stopPropagation()}>
                       {sel.alert && sel.alert.level !== "NONE" && (

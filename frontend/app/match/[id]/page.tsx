@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import AlertPopover from "../../components/AlertPopover";
 import RiskPill from "../../components/RiskPill";
 import { analyzeMatch, getMatchDetail } from "../../lib/api";
+import { oddsSource, percent, valueText } from "../../lib/format";
 import type { MatchDetailOut, SelectionOut } from "../../lib/types";
 
 export default function MatchDetailPage() {
@@ -50,15 +51,23 @@ export default function MatchDetailPage() {
         <div style={{ fontSize: 16, fontWeight: 700, margin: "4px 0" }}>
           {sel.market_label} — {sel.outcome_label}
         </div>
-        <div>Probabilità modello: {(sel.probability * 100).toFixed(1)}%</div>
         <div>
-          Quota bookmaker ({sel.bookmaker_name ?? "n/d"}):{" "}
+          Probabilità finale: <strong>{percent(sel.probability)}</strong>
+          {sel.model_probability !== null && sel.market_probability !== null && (
+            <span className="muted">
+              {" "}
+              (modello {percent(sel.model_probability)}, mercato {percent(sel.market_probability)})
+            </span>
+          )}
+        </div>
+        <div>
+          Quota ({oddsSource(sel)}):{" "}
           <strong>{sel.bookmaker_odds !== null ? sel.bookmaker_odds.toFixed(2) : "n/d"}</strong>
         </div>
-        <div>Quota fair stimata: {sel.fair_odds.toFixed(2)}</div>
-        <div>Valore/edge stimato: {sel.value !== null ? `${(sel.value * 100).toFixed(1)}%` : "n/d"}</div>
+        <div>Quota equa: {sel.fair_odds.toFixed(2)}</div>
+        <div>Value: {valueText(sel)}</div>
         <div className="muted">Incertezza: {(sel.uncertainty * 100).toFixed(0)}%</div>
-        <div className="muted">Confidence: {(sel.confidence * 100).toFixed(0)}%</div>
+        <div className="muted">Fiducia nei dati: {(sel.confidence * 100).toFixed(0)}%</div>
         <p className="muted">{sel.rationale}</p>
         {sel.alert && sel.alert.level !== "NONE" && (
           <div style={{ position: "relative" }}>
@@ -115,7 +124,7 @@ export default function MatchDetailPage() {
 
       {match.additional_estimates.length > 0 && (
         <>
-          <h2 style={{ fontSize: 14, marginTop: 24 }}>Stime senza quota reale (Value/Alert: n/d)</h2>
+          <h2 style={{ fontSize: 14, marginTop: 24 }}>Corner, cartellini e falli: non verificato</h2>
           {Object.entries(
             match.additional_estimates.reduce<Record<string, typeof match.additional_estimates>>(
               (acc, est) => {
@@ -133,8 +142,8 @@ export default function MatchDetailPage() {
               </div>
               {ests.map((est) => (
                 <div key={est.outcome_label}>
-                  {est.outcome_label}: {(est.probability * 100).toFixed(1)}% (quota fair{" "}
-                  {est.fair_odds.toFixed(2)}) — Value/Alert: <strong>n/d</strong>
+                  {est.outcome_label}: {percent(est.probability)} · quota equa {est.fair_odds.toFixed(2)} ·{" "}
+                  <strong>non verificato</strong>
                 </div>
               ))}
               <p className="muted" style={{ fontStyle: "italic" }}>

@@ -17,7 +17,10 @@ export interface SelectionOut {
   market_category: string;
   market_label: string;
   outcome_label: string;
-  probability: number;
+  probability: number; // final: model and market blended
+  model_probability: number | null;
+  // Fair market probability. null = no reference odds: "non verificato", no value, no alert.
+  market_probability: number | null;
   // null ("n/d") when no market anywhere has a real quote for this outcome —
   // the risk ladder still shows the row (probability/fair_odds always
   // present), it just never fabricates a price. See VERIFICATION_LOG.md.

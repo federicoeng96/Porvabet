@@ -207,8 +207,18 @@ non affrontata. V. BACKTEST_SPEC.md per la tabella completa.
 ## Probabilità → quota fair → value
 
 - `fair_odds = 1 / probability` (`app/engine/decision/fair_odds.py`) — formula
-  pura, nessun aggiustamento nascosto. Un blend con la probabilità implicita
-  di mercato resta un passo esplicito e separato, non ancora implementato.
+  pura, nessun aggiustamento nascosto.
+- **Probabilità finale = 15% modello + 85% mercato** (dal 29/12/2026,
+  `app/engine/decision/final_probability.py`). Il mercato è la quota media
+  pre-partita di football-data.co.uk senza margine, tolto col metodo della potenza.
+  Il peso è scelto sul 2017/18–2024/25; il suo vantaggio sul solo mercato non è
+  distinguibile da zero (v. `BACKTEST_SPEC.md`).
+- **Senza quota media di riferimento** (corner, cartellini, falli; 1X2 e O/U di
+  partite non ancora pubblicate): solo probabilità e quota equa del modello, niente
+  value né allarme, scritta "non verificato".
+- **Quota confrontata**: Bet365, al posto di ePlay24; se manca, l'ultima quota in
+  tempo reale di Betfair o The Odds API. Mai le medie di mercato o le quote di
+  chiusura, che non si possono giocare.
 - **Calibrazione post-hoc (Platt/isotonica) — testata, non attivata.**
   `app/engine/decision/calibration.py` implementa entrambe
   (`PlattCalibrator`, `IsotonicCalibrator` via PAVA) e sono state
@@ -227,12 +237,12 @@ non affrontata. V. BACKTEST_SPEC.md per la tabella completa.
   prova indiretta ma convergente che il problema è nella struttura media
   (feature mancanti), non nella forma della distribuzione o in una
   trasformazione scalare post-hoc.
-- `value = probability * bookmaker_odds - 1` (EV per unità puntata) — scelta
+- `value = probabilità finale * quota - 1` (EV per unità puntata) — scelta
   sugli altri possibili indicatori (es. rapporto tra quote) perché è la
   grandezza che ROI/yield del backtest già usano nativamente: un'unica
   definizione di "quanto vale una scommessa" attraversa tutto il sistema.
-- `discrepancy_pct = (probabilità modello − probabilità implicita mercato) /
-  probabilità implicita mercato` — usata per la soglia di alert, espressa in
+- `discrepancy_pct = (probabilità modello − probabilità di mercato) /
+  probabilità di mercato`, quella di mercato senza margine — usata per la soglia di alert, espressa in
   termini relativi apposta (un divario di 5 punti percentuali non è la stessa
   cosa a probabilità 90% o 20%).
 

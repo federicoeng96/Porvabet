@@ -13,7 +13,11 @@ class SelectionOut(BaseModel):
     market_category: str
     market_label: str
     outcome_label: str
-    probability: float
+    probability: float  # final: model and market blended
+    model_probability: float | None = None
+    # Fair market probability; None = no reference odds, shown as "non verificato"
+    # with no value and no alert.
+    market_probability: float | None = None
     # None ("n/d") when no market anywhere has a real quote for this outcome —
     # the risk ladder is still built (probability/fair_odds always present), just
     # never with a fabricated price. See VERIFICATION_LOG.md.

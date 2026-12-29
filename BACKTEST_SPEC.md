@@ -152,6 +152,58 @@ Nessuno migliora in modo misurabile, quindi **il modello non usa l'xG**. Il moti
 l'xG sposta le previsioni di pochi centesimi di punto. I dati restano salvati: con
 una o due stagioni intere si può rifare la prova.
 
+## Miscela modello-mercato e simulazione con Bet365
+
+Riproducibile con `scripts/blend_and_simulate.py`; regole scritte nello script prima
+di vedere i risultati.
+
+**Peso del modello: 15%, ma il vantaggio sul solo mercato non è dimostrato.**
+Probabilità finale = 15% modello + 85% mercato (quote medie pre-partita senza
+margine). Il peso è quello con il log loss 1X2 + O/U più basso sul 2017/18–2024/25,
+uno solo per campionati e mercati, provato da 0 a 1 a passi di 0,05.
+
+| Log loss 1X2 + O/U per partita | Solo mercato | Miscela 15% | Solo modello | Miscela − mercato (IC95%) |
+|---|---|---|---|---|
+| 2017/18–2024/25 (6.055 partite, scelta del peso) | 1.6259 | **1.6257** | 1.6311 | −0.00014 (−0.00060, +0.00032) |
+| 2025/26–2026/27 (1.088, già viste) | 1.6827 | 1.6823 | 1.6854 | −0.00041 (−0.00154, +0.00065) |
+
+La differenza col solo mercato è minuscola e compatibile con zero: in pratica **il
+modello aggiunge quasi nulla**. Inoltre i suoi parametri erano stati scelti sulle
+stesse stagioni, il che lo favorisce un po'. Contro il solo modello la miscela è
+invece migliore (−0.0054, IC95% −0.0080, −0.0028).
+
+**Bet365 al posto di ePlay24.** Un'unità su ogni esito (1X2 e O/U 2.5) la cui quota
+Bet365 pre-partita supera il prezzo equo. CLV contro la quota media di chiusura senza
+margine, che esiste dal 2019/20.
+
+| 2019/20–2024/25 | Giocate | ROI (IC95%) | CLV (IC95%) |
+|---|---|---|---|
+| Tutti gli esiti | 22.701 | −5,9% (−6,7, −4,9) | −5,8% (−5,9, −5,7) |
+| Quota sopra il prezzo equo di mercato | 67 | +36,6% (−6,5, +82,2) | +2,7% (+0,4, +5,1) |
+| Quota sopra il prezzo equo finale (miscela) | 255 | +12,3% (−11,3, +36,7) | −0,0% (−1,7, +1,7) |
+
+| 2025/26–2026/27 (già viste: non è una prova nuova) | Giocate | ROI (IC95%) | CLV (IC95%) |
+|---|---|---|---|
+| Tutti gli esiti | 5.440 | −4,8% (−6,4, −3,1) | −5,8% (−5,9, −5,7) |
+| Quota sopra il prezzo equo di mercato | 21 | −3,1% (−62,0, +61,2) | −2,3% (−6,1, +1,3) |
+| Quota sopra il prezzo equo finale (miscela) | 76 | +23,3% (−7,5, +55,5) | −2,8% (−4,8, −1,0) |
+
+Differenza rispetto a tutti gli esiti, 2019/20–2024/25: CLV +8,6 punti (+6,2, +11,0)
+col prezzo di mercato, +5,8 (+4,1, +7,5) con la miscela. ROI: +42,5 (−1,8, +88,8) e
++18,2 (−5,3, +43,2).
+
+Come leggerla:
+- Selezionare **evita quasi tutto il margine** del bookmaker: questo è solido, si
+  vede nel CLV in entrambi i periodi.
+- **Non dimostra un guadagno**: gli intervalli del ROI comprendono lo zero e il CLV
+  della miscela è circa zero nel primo periodo e negativo nel secondo. I ROI alti
+  vengono da poche giocate a quota media 4.
+- Le occasioni sono rare: 1,1% degli esiti con la miscela, circa 42 l'anno in due
+  campionati; 0,3% col solo prezzo di mercato.
+- Il CLV positivo del prezzo di mercato (67 giocate in sei stagioni) non si ripete
+  nel secondo periodo (21 giocate).
+- Bet365 è un sostituto: le quote vere di ePlay24 possono essere migliori o peggiori.
+
 ## Risultati del modello solo gol — 12 stagioni, fino al 27/12/2026
 
 Modello usato fino al 29/12/2026: si riproduce con `MARKET_RATINGS_ENABLED=false`.

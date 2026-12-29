@@ -946,3 +946,15 @@ completi — è un indice.
     Linux, guasti compresi; non su Windows.
   - Corretto: gli orari di football-data.co.uk sono del Regno Unito, erano salvati
     come UTC. La migrazione corregge anche le partite già presenti.
+- **29/12/2026 — value più credibile: miscela modello-mercato.**
+  - Probabilità finale = 15% modello + 85% mercato (quote medie pre-partita senza
+    margine). Peso scelto sul 2017/18–2024/25; vantaggio sul solo mercato −0.00014
+    di log loss (IC95% −0.00060, +0.00032): non dimostrato.
+  - Simulazione con Bet365, 2019/20–2024/25: 255 giocate su 22.701 possibili, ROI
+    +12,3% (−11,3, +36,7), CLV −0,0% (−1,7, +1,7); puntando su tutto ROI −5,9% e CLV
+    −5,8%. Evita il margine, non dimostra un guadagno.
+  - Value calcolato sulla quota Bet365, al posto di ePlay24. Allarme sul divario tra
+    modello e mercato, non più tra modello e quota col margine.
+  - Senza quote di riferimento (corner, cartellini, falli): "non verificato", niente
+    value né allarme.
+  - Nuovo `scripts/blend_and_simulate.py`.

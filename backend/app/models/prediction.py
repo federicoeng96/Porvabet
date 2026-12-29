@@ -57,8 +57,11 @@ class Prediction(Base, TimestampMixin):
     market_outcome_id: Mapped[int] = mapped_column(ForeignKey("market_outcomes.id"), index=True)
     model_version_id: Mapped[int] = mapped_column(ForeignKey("model_versions.id"), index=True)
 
-    probability: Mapped[float] = mapped_column(Float)
-    fair_odds: Mapped[float] = mapped_column(Float)  # 1 / probability (refined later with margin/calibration)
+    probability: Mapped[float] = mapped_column(Float)  # final: model and market blended
+    model_probability: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Fair market probability. None = no reference odds, so nothing to verify against.
+    market_probability: Mapped[float | None] = mapped_column(Float, nullable=True)
+    fair_odds: Mapped[float] = mapped_column(Float)  # 1 / probability
     bookmaker_odds: Mapped[float | None] = mapped_column(Float, nullable=True)  # best available at compute time
     bookmaker_name: Mapped[str | None] = mapped_column(String(64), nullable=True)
     value: Mapped[float | None] = mapped_column(Float, nullable=True)  # EV = p * odds - 1

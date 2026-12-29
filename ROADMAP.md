@@ -14,8 +14,9 @@ cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
   quote 1X2 e Over/Under e statistiche in ogni partita.
 - Modello gol: dal 29/12/2026 usa anche le quote di chiusura delle partite passate.
   Più preciso di prima sulla verifica finale, vicino alle quote pre-partita, ma
-  **non batte il mercato**: le selezioni con valore > 0 continuano a perdere. La
-  colonna "Value" non va letta come un vantaggio dimostrato (v. `BACKTEST_SPEC.md`).
+  **non batte il mercato**. Per questo la probabilità mostrata è per l'85% quella del
+  mercato, e la colonna "Value" non va letta come un vantaggio dimostrato (v.
+  `BACKTEST_SPEC.md`).
 - Prossimo turno reale: 20 partite su 20 analizzate, dopo aver completato gli alias
   di 21 squadre che prima non si agganciavano allo storico.
 - Fonti: understat offline; sito PGMOL di nuovo raggiungibile (`proref.co.uk`), da
@@ -25,7 +26,10 @@ cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
 - 3. ✅ Dati: xG e prossime partite con quote da football-data.co.uk, data
   dell'ultimo aggiornamento nel sito, avvio con doppio clic su Windows
   (`Porvabet.cmd`). L'xG è salvato ma **non** entra nel modello: non lo migliora.
-- 4. Value più credibile: prezzo equo di mercato e miscela modello-mercato.
+- 4. ✅ Value più credibile: probabilità finale = 15% modello + 85% mercato. Il 15%
+  non è un vantaggio dimostrato: la differenza col solo mercato è dentro il caso.
+  Simulazione con Bet365: selezionare evita il margine, ma non dimostra un guadagno
+  (v. `BACKTEST_SPEC.md`).
 - 5. Quote ePlay24 inserite a mano, registro di giocate simulate.
 - 6. Schedina: numero di partite a scelta, selezioni della stessa partita.
 - Fonti escluse dall'utente: BSD, FotMob, Understat, OddsPapi.

@@ -28,9 +28,15 @@ from app.engine.decision.count_market_estimates import (
     CountMarketEstimate,
     compute_count_market_estimates,
 )
+from app.engine.decision.final_probability import (
+    EPLAY24_STAND_IN,
+    REFERENCE_BOOKMAKER,
+    final_probability,
+    market_fair_probabilities,
+)
 from app.engine.decision.reliability import model_reliability_for
 from app.engine.decision.risk_score import RiskFactors
-from app.engine.decision.selection import Candidate, build_risk_ladder
+from app.engine.decision.selection import Candidate, build_risk_ladder, value_text
 from app.engine.decision.value import classify_alert, discrepancy_pct, expected_value
 from app.engine.statistical.dixon_coles import DixonColesModel, GoalMatchInput
 from app.engine.statistical.market_ratings import (
@@ -342,6 +348,7 @@ def _persist_count_market_estimate(
                 market_outcome_id=outcomes[code].id,
                 model_version_id=model_version.id,
                 probability=probability,
+                model_probability=probability,
                 fair_odds=1.0 / probability,
                 bookmaker_odds=None,
                 bookmaker_name=None,
@@ -426,6 +433,23 @@ def _get_or_create_model_version(db: Session, match: Match, model: DixonColesMod
     return mv
 
 
+def _latest_quotes(db: Session, outcome: MarketOutcome) -> dict[str, OddsQuote]:
+    """Most recent odds of each bookmaker for one outcome."""
+    quotes = db.scalars(
+        select(OddsQuote).where(OddsQuote.market_outcome_id == outcome.id).order_by(OddsQuote.captured_at)
+    )
+    return {q.bookmaker: q for q in quotes}
+
+
+def _bettable_quote(quotes: dict[str, OddsQuote]) -> OddsQuote | None:
+    """The price to compare with the fair one: ePlay24's stand-in, else the latest
+    real bookmaker or exchange. Market averages and closing odds can't be bet on."""
+    if EPLAY24_STAND_IN in quotes:
+        return quotes[EPLAY24_STAND_IN]
+    real = [q for name, q in quotes.items() if not name.startswith("Market ") and "(closing)" not in name]
+    return max(real, key=lambda q: q.captured_at, default=None)
+
+
 def _build_candidates_and_predictions(
     db: Session,
     match: Match,
@@ -436,15 +460,11 @@ def _build_candidates_and_predictions(
     competition_id: int,
 ) -> tuple[list[Candidate], dict[str, Prediction]]:
     home_name, away_name = match.home_team.name, match.away_team.name
-    result_probs = model.match_result_probabilities(home_name, away_name)
-    total_goals_probs = model.total_goals_probabilities(home_name, away_name, line=2.5)
-    prob_by_category_code = {
-        ("MATCH_RESULT", "HOME"): result_probs["HOME"],
-        ("MATCH_RESULT", "DRAW"): result_probs["DRAW"],
-        ("MATCH_RESULT", "AWAY"): result_probs["AWAY"],
-        ("TOTAL_GOALS", "OVER"): total_goals_probs["OVER"],
-        ("TOTAL_GOALS", "UNDER"): total_goals_probs["UNDER"],
+    model_probabilities = {
+        "MATCH_RESULT": model.match_result_probabilities(home_name, away_name),
+        "TOTAL_GOALS": model.total_goals_probabilities(home_name, away_name, line=2.5),
     }
+    outcome_codes = {"MATCH_RESULT": ("HOME", "DRAW", "AWAY"), "TOTAL_GOALS": ("OVER", "UNDER")}
 
     candidates: list[Candidate] = []
     predictions: dict[str, Prediction] = {}
@@ -464,22 +484,43 @@ def _build_candidates_and_predictions(
         ),
     }
 
-    for (category, code), probability in prob_by_category_code.items():
-        market = market_by_category[category]
-        outcome = _get_or_create_outcome(db, market, code, OUTCOME_LABELS[(category, code)])
+    rows = []
+    for category, codes in outcome_codes.items():
+        outcomes = {
+            code: _get_or_create_outcome(db, market_by_category[category], code, OUTCOME_LABELS[(category, code)])
+            for code in codes
+        }
+        quotes = {code: _latest_quotes(db, outcome) for code, outcome in outcomes.items()}
+        reference = {
+            code: q[REFERENCE_BOOKMAKER].decimal_odds for code, q in quotes.items() if REFERENCE_BOOKMAKER in q
+        }
+        market_probabilities = market_fair_probabilities(reference, codes) or {}
+        rows += [
+            (
+                category,
+                code,
+                outcomes[code],
+                model_probabilities[category][code],
+                market_probabilities.get(code),
+                _bettable_quote(quotes[code]),
+            )
+            for code in codes
+        ]
 
+    for category, code, outcome, model_probability, market_probability, odds_quote in rows:
+        probability = final_probability(model_probability, market_probability)
         fair = 1.0 / probability
-        odds_quote = db.scalar(
-            select(OddsQuote)
-            .where(OddsQuote.market_outcome_id == outcome.id)
-            .order_by(OddsQuote.captured_at.desc())
-        )
         bookmaker_odds = odds_quote.decimal_odds if odds_quote is not None else None
+        value = (
+            expected_value(probability, bookmaker_odds)
+            if bookmaker_odds is not None and market_probability is not None
+            else None
+        )
 
         # model_reliability never depends on whether a quote exists — it reads the
         # real backtest calibration curve for this market/competition regardless.
         reliability_estimate = model_reliability_for(
-            db, ModelFamily.DIXON_COLES_POISSON, category, competition_id, probability
+            db, ModelFamily.DIXON_COLES_POISSON, category, competition_id, model_probability
         )
         # Fail-conservative when the backtest evidence doesn't support a
         # confident estimate (see reliability.py docstring): 0.0 is the
@@ -520,6 +561,7 @@ def _build_candidates_and_predictions(
             bookmaker_odds=bookmaker_odds,
             fair_odds_value=fair,
             risk_factors=factors,
+            verified=market_probability is not None,
         )
         candidates.append(candidate)
 
@@ -528,12 +570,12 @@ def _build_candidates_and_predictions(
             market_outcome_id=outcome.id,
             model_version_id=model_version.id,
             probability=probability,
+            model_probability=model_probability,
+            market_probability=market_probability,
             fair_odds=fair,
             bookmaker_odds=bookmaker_odds,
             bookmaker_name=odds_quote.bookmaker if odds_quote is not None else None,
-            value=(
-                expected_value(probability, bookmaker_odds) if bookmaker_odds is not None else None
-            ),
+            value=value,
             uncertainty=uncertainty,
             confidence=1.0 - uncertainty,
         )
@@ -541,8 +583,8 @@ def _build_candidates_and_predictions(
         db.flush()
         predictions[candidate.market_outcome_key] = prediction
 
-        if odds_quote is not None:
-            disc = discrepancy_pct(probability, odds_quote.decimal_odds)
+        if market_probability is not None:
+            disc = discrepancy_pct(model_probability, 1.0 / market_probability)
             alert_level = classify_alert(disc)
             if alert_level != AlertLevel.NONE:
                 db.add(
@@ -551,9 +593,8 @@ def _build_candidates_and_predictions(
                         level=alert_level,
                         discrepancy_pct=disc,
                         explanation=(
-                            f"{MARKET_LABELS.get(category, category)} {code}: "
-                            f"probabilità modello {probability:.1%} vs probabilità "
-                            f"implicita mercato {1 / odds_quote.decimal_odds:.1%}."
+                            f"{MARKET_LABELS.get(category, category)} {code}: per il modello "
+                            f"{model_probability:.1%}, per il mercato senza margine {market_probability:.1%}."
                         ),
                     )
                 )
@@ -564,8 +605,7 @@ def _build_candidates_and_predictions(
 def _alt_rationale(item) -> str:
     c = item.candidate
     odds_part = f"quota {c.bookmaker_odds:.2f}" if c.bookmaker_odds is not None else "quota n/d"
-    value_part = f"valore atteso {item.value:+.1%}" if item.value is not None else "valore atteso n/d"
-    return f"Alternativa — {c.market_label} {c.outcome_label}: probabilità {c.probability:.1%}, {odds_part}, {value_part}."
+    return f"Alternativa — {c.market_label} {c.outcome_label}: probabilità {c.probability:.1%}, {odds_part}, {value_text(item)}."
 
 
 def _mark_previous_versions_superseded(db: Session, match_id: int) -> None:
