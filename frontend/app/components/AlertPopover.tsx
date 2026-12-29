@@ -1,5 +1,6 @@
 "use client";
 
+import { outcomeName } from "../lib/format";
 import type { AlertOut, SelectionOut } from "../lib/types";
 
 // The gap is between the model and the market. In the 10-season backtest a bigger
@@ -24,7 +25,7 @@ export default function AlertPopover({
     <div className="popover" onClick={(e) => e.stopPropagation()}>
       <div className="popover-title">{LEVEL_LABEL[alert.level]}</div>
       <div>
-        <strong>{selection.market_label}</strong> — {selection.outcome_label}
+        <strong>{selection.market_label}</strong> — {outcomeName(selection.outcome_label)}
       </div>
       <p style={{ marginTop: 8 }}>{alert.explanation}</p>
       <p className="muted" style={{ fontStyle: "italic" }}>

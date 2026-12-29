@@ -1,0 +1,188 @@
+"""ePlay24 prices typed in by the user, and the register of simulated bets.
+
+No money, no choice to make: every price is recorded, and the rule decides. A
+simulated bet of one unit is placed when the last price entered before kickoff has
+a value above zero. Results and CLV are read from the matches once they are played,
+so the register is a check on matches nobody had seen when the price was entered.
+"""
+
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+import numpy as np
+from sqlalchemy import select
+from sqlalchemy.orm import Session, joinedload
+
+from app.backtest.metrics import weekly_interval
+from app.engine.decision.final_probability import REFERENCE_BOOKMAKER, market_fair_probabilities
+from app.engine.decision.value import expected_value
+from app.models.enums import MarketCategory
+from app.models.eplay24 import EPlay24Odds
+from app.models.market import Market, MarketOutcome, OddsQuote
+from app.models.match import Match
+from app.models.prediction import AnalysisVersion, Prediction
+
+# Above this a price is usually a typo or out of date. In the simulation with Bet365
+# (28,141 prices) only one was above. Such prices are saved but not counted as bets:
+# one wrong digit would be worth more than months of real results.
+MAX_PLAUSIBLE_VALUE = 0.15
+
+CLOSING_REFERENCE = f"{REFERENCE_BOOKMAKER} (closing)"
+MIN_BETS_FOR_INTERVAL = 30
+
+
+class OddsNotAccepted(ValueError):
+    """Why a price can't be recorded, ready to be shown."""
+
+
+def save_odds(db: Session, market_outcome_id: int, odds: float | None, now: datetime | None = None) -> EPlay24Odds:
+    now = now or datetime.now(UTC)
+    row = db.execute(
+        select(Prediction, Match)
+        .join(AnalysisVersion, AnalysisVersion.id == Prediction.analysis_version_id)
+        .join(Match, Match.id == AnalysisVersion.match_id)
+        .where(Prediction.market_outcome_id == market_outcome_id, AnalysisVersion.is_current)
+    ).first()
+    if row is None:
+        raise OddsNotAccepted("Questa selezione non ha un'analisi: premi AGGIORNA ANALISI e riprova.")
+    prediction, match = row
+    if match.kickoff_utc <= now:
+        raise OddsNotAccepted("La partita è già iniziata: la quota non si può più inserire.")
+    entry = EPlay24Odds(
+        market_outcome_id=market_outcome_id,
+        decimal_odds=odds,
+        entered_at=now,
+        final_probability=prediction.probability,
+        market_probability=prediction.market_probability,
+    )
+    db.add(entry)
+    db.flush()
+    return entry
+
+
+def last_odds(db: Session, market_outcome_ids: list[int]) -> dict[int, EPlay24Odds]:
+    """The price in force for each outcome. Removed prices are left out."""
+    rows = db.scalars(
+        select(EPlay24Odds)
+        .where(EPlay24Odds.market_outcome_id.in_(market_outcome_ids))
+        .order_by(EPlay24Odds.id)
+    )
+    return {k: v for k, v in {r.market_outcome_id: r for r in rows}.items() if v.decimal_odds is not None}
+
+
+@dataclass(frozen=True)
+class RegisterRow:
+    match_id: int
+    home_team: str
+    away_team: str
+    kickoff_utc: datetime
+    market_label: str
+    outcome_label: str
+    entered_at: datetime
+    odds: float
+    probability: float
+    value: float | None  # None = not verified
+    check_odds: bool
+    is_bet: bool
+    won: bool | None  # None = not played yet
+    clv: float | None
+
+
+@dataclass(frozen=True)
+class RegisterSummary:
+    count: int
+    settled: int
+    profit: float
+    roi: float | None
+    roi_interval: tuple[float, float] | None  # 95%, None while the bets are too few
+    clv: float | None
+    clv_interval: tuple[float, float] | None
+
+
+def register(db: Session) -> list[RegisterRow]:
+    """One row per selection with a price in force, latest matches first."""
+    outcome_ids = list(db.scalars(select(EPlay24Odds.market_outcome_id).distinct()))
+    entries = last_odds(db, outcome_ids)
+    found = db.execute(
+        select(MarketOutcome, Market, Match)
+        .join(Market, Market.id == MarketOutcome.market_id)
+        .join(Match, Match.id == Market.match_id)
+        .options(joinedload(Match.home_team), joinedload(Match.away_team))
+        .where(MarketOutcome.id.in_(entries))
+        .order_by(Match.kickoff_utc.desc(), MarketOutcome.id)
+    ).all()
+    closing = _closing_probabilities(db, {market.id for _, market, _ in found})
+    rows = []
+    for outcome, market, match in found:
+        entry = entries[outcome.id]
+        value = (
+            expected_value(entry.final_probability, entry.decimal_odds)
+            if entry.market_probability is not None
+            else None
+        )
+        check = value is not None and value > MAX_PLAUSIBLE_VALUE
+        played = match.home_goals_ft is not None and match.away_goals_ft is not None
+        fair_closing = closing.get(outcome.id) if played else None
+        rows.append(
+            RegisterRow(
+                match_id=match.id,
+                home_team=match.home_team.name,
+                away_team=match.away_team.name,
+                kickoff_utc=match.kickoff_utc,
+                market_label=market.label,
+                outcome_label=outcome.code,
+                entered_at=entry.entered_at,
+                odds=entry.decimal_odds,
+                probability=entry.final_probability,
+                value=value,
+                check_odds=check,
+                is_bet=value is not None and value > 0 and not check,
+                won=_won(market, outcome.code, match) if played else None,
+                clv=expected_value(fair_closing, entry.decimal_odds) if fair_closing is not None else None,
+            )
+        )
+    return rows
+
+
+def _won(market: Market, code: str, match: Match) -> bool:
+    home, away = match.home_goals_ft, match.away_goals_ft
+    if market.category == MarketCategory.MATCH_RESULT:
+        return code == ("HOME" if home > away else "AWAY" if away > home else "DRAW")
+    return (home + away > (market.line or 2.5)) == (code == "OVER")
+
+
+def _closing_probabilities(db: Session, market_ids: set[int]) -> dict[int, float]:
+    """Fair closing probability by outcome id, from the average closing odds."""
+    query = (
+        select(MarketOutcome, OddsQuote.decimal_odds)
+        .join(OddsQuote, OddsQuote.market_outcome_id == MarketOutcome.id)
+        .where(MarketOutcome.market_id.in_(market_ids), OddsQuote.bookmaker == CLOSING_REFERENCE)
+    )
+    markets: dict[int, dict[str, tuple[int, float]]] = {}
+    for outcome, odds in db.execute(query):
+        markets.setdefault(outcome.market_id, {})[outcome.code] = (outcome.id, odds)
+    out = {}
+    for prices in markets.values():
+        codes = ("OVER", "UNDER") if "OVER" in prices or "UNDER" in prices else ("HOME", "DRAW", "AWAY")
+        fair = market_fair_probabilities({code: odds for code, (_, odds) in prices.items()}, codes)
+        out.update({prices[code][0]: p for code, p in (fair or {}).items()})
+    return out
+
+
+def summarize(rows: list[RegisterRow]) -> RegisterSummary:
+    settled = [r for r in rows if r.won is not None]
+    priced = [r for r in settled if r.clv is not None]
+    profits = [r.odds * r.won - 1 for r in settled]
+    roi, roi_interval = _mean(profits, settled)
+    clv, clv_interval = _mean([r.clv for r in priced], priced)
+    return RegisterSummary(len(rows), len(settled), sum(profits), roi, roi_interval, clv, clv_interval)
+
+
+def _mean(values: list[float], rows: list[RegisterRow]) -> tuple[float | None, tuple[float, float] | None]:
+    if not values:
+        return None, None
+    weeks = np.array([f"{r.kickoff_utc:%G%V}" for r in rows])
+    if len(values) < MIN_BETS_FOR_INTERVAL or len(set(weeks)) < 2:
+        return float(np.mean(values)), None
+    mean, low, high = weekly_interval(np.array(values), weeks)
+    return float(mean), (float(low), float(high))

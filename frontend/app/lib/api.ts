@@ -1,10 +1,12 @@
 import type {
   BatchRefreshResultOut,
   DataStatusOut,
+  Eplay24OddsOut,
   MatchDetailOut,
   MatchSummaryOut,
   MatchTableRowOut,
   RefreshResultOut,
+  RegisterOut,
 } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -12,8 +14,9 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, { cache: "no-store", ...init });
   if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    throw new Error(`API ${path} failed: ${res.status} ${body}`);
+    // Errors meant for the user arrive as {"detail": "..."}.
+    const body = await res.json().catch(() => null);
+    throw new Error(typeof body?.detail === "string" ? body.detail : `errore ${res.status} su ${path}`);
   }
   return res.json() as Promise<T>;
 }
@@ -48,4 +51,17 @@ export function analyzeMatchesBatch(matchIds: number[]): Promise<BatchRefreshRes
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ match_ids: matchIds }),
   });
+}
+
+// `odds: null` removes the price.
+export function saveEplay24Odds(marketOutcomeId: number, odds: number | null): Promise<Eplay24OddsOut> {
+  return getJson("/eplay24/odds", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ market_outcome_id: marketOutcomeId, odds }),
+  });
+}
+
+export function getRegister(): Promise<RegisterOut> {
+  return getJson("/eplay24/register");
 }

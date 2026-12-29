@@ -962,3 +962,12 @@ completi — è un indice.
   volta per campionato invece che per ogni orario di partita: 20 partite in 18
   secondi invece di 170. Stesse probabilità (differenza massima 0,05 punti
   percentuali, la tolleranza del calcolo).
+- **29/12/2026 — quote ePlay24 a mano e registro delle giocate simulate.**
+  - Campo quota per ogni selezione, in tabella e nella pagina della partita: value e
+    schedina ricalcolati subito, "controlla la quota" oltre il 15%.
+  - Ogni quota salvata con data e ora (tabella `eplay24_odds`), separata dalle quote
+    usate da modello e backtest. Rifiutata dopo il calcio d'inizio.
+  - Pagina `/registro`: selezione, quota, esito, CLV, totali delle giocate simulate
+    e di tutte le quote inserite.
+  - La tabella mostra solo partite non ancora iniziate; esiti scritti 1, X, 2.
+  - La schedina mostra anche probabilità e value totali.

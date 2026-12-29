@@ -5,9 +5,12 @@ import { useEffect, useMemo, useState } from "react";
 import AlertPopover from "./components/AlertPopover";
 import BetSlip, { type BetSlipItem } from "./components/BetSlip";
 import DataStatus from "./components/DataStatus";
+import OddsField from "./components/OddsField";
 import RiskPill from "./components/RiskPill";
+import ValueCell from "./components/ValueCell";
 import { analyzeMatchesBatch, getMatchDetail, listFixtures, listMatchesAtRiskLevel } from "./lib/api";
-import { oddsSource, percent, valueText } from "./lib/format";
+import { oddsSource, outcomeName, percent } from "./lib/format";
+import { priceOf, useTypedOdds } from "./lib/odds";
 import type { MatchDetailOut } from "./lib/types";
 
 export default function HomePage() {
@@ -17,6 +20,7 @@ export default function HomePage() {
   const [groupRisk, setGroupRisk] = useState(5);
   const [perMatchRisk, setPerMatchRisk] = useState<Record<number, number>>({});
   const [refreshing, setRefreshing] = useState(false);
+  const [typedOdds, changeOdds] = useTypedOdds();
   const [openAlertFor, setOpenAlertFor] = useState<number | null>(null);
 
   async function loadAll() {
@@ -26,7 +30,8 @@ export default function HomePage() {
       const summaries = await listMatchesAtRiskLevel(1);
       const details = await Promise.all(summaries.map((s) => getMatchDetail(s.id)));
       details.sort((a, b) => a.kickoff_utc.localeCompare(b.kickoff_utc));
-      setMatches(details);
+      // Pre-match only: a match under way is no longer something to bet on.
+      setMatches(details.filter((d) => new Date(d.kickoff_utc).getTime() > Date.now()));
     } catch (e) {
       setError(
         `Il motore di Porvabet non risponde (${(e as Error).message}). Chiudi il sito e riavvialo ` +
@@ -78,25 +83,28 @@ export default function HomePage() {
         .map((m) => {
           const level = effectiveRisk(m.id);
           const riskLevelData = m.risk_levels.find((rl) => rl.risk_level === level);
-          // A main selection with no real quote ("n/d") has no real price to
-          // stake against — excluded from the automatic bet slip (whose total
-          // quote is a real product of real odds), even though it's still
-          // shown, navigable, in the main table above.
-          if (!riskLevelData || riskLevelData.main.bookmaker_odds === null) return null;
+          // Without any price there is nothing to multiply: left out of the slip,
+          // still shown in the table.
+          if (!riskLevelData || priceOf(riskLevelData.main, typedOdds).odds === null) return null;
           return { match: m, riskLevel: level, selection: riskLevelData.main };
         })
         .filter((x): x is BetSlipItem => x !== null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [matches, perMatchRisk, groupRisk]
+    [matches, perMatchRisk, groupRisk, typedOdds]
   );
 
   return (
     <div className="container">
       <div className="header">
         <h1>Porvabet — Analisi pre-match</h1>
-        <button className="refresh-btn" onClick={handleRefreshAll} disabled={refreshing}>
-          {refreshing ? "Aggiornamento in corso…" : "AGGIORNA ANALISI"}
-        </button>
+        <div className="header-actions">
+          <Link className="link-back" href="/registro">
+            Registro giocate simulate
+          </Link>
+          <button className="refresh-btn" onClick={handleRefreshAll} disabled={refreshing}>
+            {refreshing ? "Aggiornamento in corso…" : "AGGIORNA ANALISI"}
+          </button>
+        </div>
       </div>
 
       <DataStatus />
@@ -119,96 +127,105 @@ export default function HomePage() {
 
       {!loading && !error && (
         <div className="layout">
-          <table>
-            <thead>
-              <tr>
-                <th>Data/Ora</th>
-                <th>Partita</th>
-                <th>Risk</th>
-                <th>Selezione</th>
-                <th>Quota</th>
-                <th>Probabilità</th>
-                <th>Quota equa</th>
-                <th>Info</th>
-                <th>Value</th>
-                <th>🚨</th>
-              </tr>
-            </thead>
-            <tbody>
-              {matches.map((m) => {
-                const level = effectiveRisk(m.id);
-                const riskLevelData = m.risk_levels.find((rl) => rl.risk_level === level);
-                if (!riskLevelData) return null;
-                const sel = riskLevelData.main;
-                return (
-                  <tr key={m.id}>
-                    <td>
-                      <Link className="link-back" href={`/match/${m.id}`}>
-                        {new Date(m.kickoff_utc).toLocaleString("it-IT", {
-                          day: "2-digit",
-                          month: "2-digit",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </Link>
-                    </td>
-                    <td>
-                      <Link className="link-back" href={`/match/${m.id}`}>
-                        {m.home_team} – {m.away_team}
-                      </Link>
-                    </td>
-                    <td onClick={(e) => e.stopPropagation()}>
-                      <input
-                        type="number"
-                        min={1}
-                        max={10}
-                        className="risk-input-small"
-                        value={level}
-                        onChange={(e) => handleMatchRiskChange(m.id, Number(e.target.value))}
-                      />
-                      <div style={{ marginTop: 4 }}>
-                        <RiskPill level={level} />
-                      </div>
-                    </td>
-                    <td>
-                      {sel.market_label}
-                      <br />
-                      <strong>{sel.outcome_label}</strong>
-                    </td>
-                    <td>
-                      <span className="odds-cell">
-                        {sel.bookmaker_odds !== null ? sel.bookmaker_odds.toFixed(2) : "n/d"}
-                        <span className="odds-source">{oddsSource(sel)}</span>
-                      </span>
-                    </td>
-                    <td>{percent(sel.probability)}</td>
-                    <td>{sel.fair_odds.toFixed(2)}</td>
-                    <td className="muted">{riskLevelData.risk_level ? sel.rationale.split(":")[0] : ""}</td>
-                    <td className={sel.value === null ? "muted" : sel.value >= 0 ? "value-positive" : "value-negative"}>
-                      {valueText(sel)}
-                    </td>
-                    <td style={{ position: "relative" }} onClick={(e) => e.stopPropagation()}>
-                      {sel.alert && sel.alert.level !== "NONE" && (
-                        <>
-                          <button
-                            className="alert-btn"
-                            onClick={() => setOpenAlertFor(openAlertFor === m.id ? null : m.id)}
-                          >
-                            🚨
-                          </button>
-                          {openAlertFor === m.id && (
-                            <AlertPopover selection={sel} onClose={() => setOpenAlertFor(null)} />
-                          )}
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Data/Ora</th>
+                  <th>Partita</th>
+                  <th>Risk</th>
+                  <th>Selezione</th>
+                  <th>Probabilità</th>
+                  <th>Quota equa</th>
+                  <th>Quota</th>
+                  <th>Quota ePlay24</th>
+                  <th>Value</th>
+                  <th>🚨</th>
+                </tr>
+              </thead>
+              <tbody>
+                {matches.map((m) => {
+                  const level = effectiveRisk(m.id);
+                  const riskLevelData = m.risk_levels.find((rl) => rl.risk_level === level);
+                  if (!riskLevelData) return null;
+                  const sel = riskLevelData.main;
+                  return (
+                    <tr key={m.id}>
+                      <td>
+                        <Link className="link-back" href={`/match/${m.id}`}>
+                          {new Date(m.kickoff_utc).toLocaleString("it-IT", {
+                            day: "2-digit",
+                            month: "2-digit",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </Link>
+                      </td>
+                      <td>
+                        <Link className="link-back" href={`/match/${m.id}`}>
+                          {m.home_team} – {m.away_team}
+                        </Link>
+                      </td>
+                      <td onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="number"
+                          min={1}
+                          max={10}
+                          className="risk-input-small"
+                          value={level}
+                          onChange={(e) => handleMatchRiskChange(m.id, Number(e.target.value))}
+                        />
+                        <div style={{ marginTop: 4 }}>
+                          <RiskPill level={level} />
+                        </div>
+                      </td>
+                      <td>
+                        {sel.market_label}
+                        <br />
+                        <strong>{outcomeName(sel.outcome_label)}</strong>
+                      </td>
+                      <td>{percent(sel.probability)}</td>
+                      <td>{sel.fair_odds.toFixed(2)}</td>
+                      <td>
+                        <span className="odds-cell">
+                          {sel.bookmaker_odds !== null ? sel.bookmaker_odds.toFixed(2) : "n/d"}
+                          <span className="odds-source">{oddsSource(sel)}</span>
+                        </span>
+                      </td>
+                      <td>
+                        <OddsField
+                          key={sel.market_outcome_id}
+                          selection={sel}
+                          typed={typedOdds}
+                          onChange={changeOdds}
+                        />
+                      </td>
+                      <td>
+                        <ValueCell selection={sel} typed={typedOdds} />
+                      </td>
+                      <td style={{ position: "relative" }} onClick={(e) => e.stopPropagation()}>
+                        {sel.alert && sel.alert.level !== "NONE" && (
+                          <>
+                            <button
+                              className="alert-btn"
+                              onClick={() => setOpenAlertFor(openAlertFor === m.id ? null : m.id)}
+                            >
+                              🚨
+                            </button>
+                            {openAlertFor === m.id && (
+                              <AlertPopover selection={sel} onClose={() => setOpenAlertFor(null)} />
+                            )}
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
-          <BetSlip items={betSlipItems} />
+          <BetSlip items={betSlipItems} typed={typedOdds} />
         </div>
       )}
     </div>

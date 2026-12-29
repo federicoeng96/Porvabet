@@ -8,6 +8,7 @@ from app.models.enums import (
     MatchStatus,
     ModelFamily,
 )
+from app.models.eplay24 import EPlay24Odds
 from app.models.market import Market, MarketOutcome, OddsQuote
 from app.models.match import Injury, Lineup, Match, Transfer
 from app.models.prediction import Alert, AnalysisVersion, ModelVersion, Prediction, RiskSelection
@@ -28,6 +29,7 @@ __all__ = [
     "Competition",
     "DataSourceCategory",
     "DataUpdate",
+    "EPlay24Odds",
     "Injury",
     "Lineup",
     "LineupConfidence",

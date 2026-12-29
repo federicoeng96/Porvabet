@@ -176,8 +176,40 @@ tbody tr:hover {
   font-weight: 400;
 }
 
+.odds-input {
+  width: 72px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--odds-border);
+  border-radius: 4px;
+  padding: 5px 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.odds-error {
+  color: var(--alert-interesting);
+}
+
+.header-actions,
+.field-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.field-row {
+  gap: 8px;
+  margin: 4px 0;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
 .alert-btn {
   background: none;
+  color: var(--text);
   border: none;
   cursor: pointer;
   font-size: 16px;
@@ -238,6 +270,12 @@ tbody tr:hover {
   display: flex;
   justify-content: space-between;
   font-weight: 700;
+}
+
+.betslip-row {
+  margin-top: 6px;
+  display: flex;
+  justify-content: space-between;
 }
 
 .popover {

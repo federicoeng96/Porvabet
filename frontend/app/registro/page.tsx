@@ -1,0 +1,115 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { getRegister } from "../lib/api";
+import { formatDateTime, outcomeName, percent } from "../lib/format";
+import type { RegisterOut, RegisterRowOut, RegisterSummaryOut } from "../lib/types";
+
+function withInterval(value: number | null, interval: [number, number] | null): string {
+  if (value === null) return "–";
+  return interval ? `${percent(value)} (da ${percent(interval[0])} a ${percent(interval[1])})` : percent(value);
+}
+
+function SummaryRow({ label, summary }: { label: string; summary: RegisterSummaryOut }) {
+  return (
+    <tr>
+      <td>{label}</td>
+      <td>{summary.count}</td>
+      <td>{summary.settled}</td>
+      <td>{summary.profit.toFixed(2)}</td>
+      <td>{withInterval(summary.roi, summary.roi_interval)}</td>
+      <td>{withInterval(summary.clv, summary.clv_interval)}</td>
+    </tr>
+  );
+}
+
+function rowKind(row: RegisterRowOut): string {
+  if (row.check_odds) return "controlla la quota";
+  if (row.value === null) return "non verificato";
+  return row.is_bet ? "giocata" : "non giocata";
+}
+
+export default function RegisterPage() {
+  const [data, setData] = useState<RegisterOut | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    getRegister().then(setData, (e: Error) => setError(e.message));
+  }, []);
+
+  return (
+    <div className="container">
+      <Link className="link-back" href="/">
+        ← Torna alla tabella
+      </Link>
+      <h1 style={{ fontSize: 20 }}>Registro delle giocate simulate</h1>
+      <p className="muted">
+        Nessun soldo: ogni quota ePlay24 che inserisci finisce qui. Conta come giocata da 1 unità quando il
+        value è sopra zero, con l&apos;ultima quota inserita prima dell&apos;inizio. Le quote da controllare
+        (value oltre il 15%) restano fuori dai totali. Esito e CLV arrivano da soli con i risultati.
+      </p>
+      {error && <p className="odds-error">Registro non disponibile: {error}</p>}
+      {data && (
+        <>
+          <table style={{ marginBottom: 20 }}>
+            <thead>
+              <tr>
+                <th></th>
+                <th>Quote</th>
+                <th>Concluse</th>
+                <th>Profitto (unità)</th>
+                <th>ROI</th>
+                <th>CLV</th>
+              </tr>
+            </thead>
+            <tbody>
+              <SummaryRow label="Giocate (value sopra zero)" summary={data.bets} />
+              <SummaryRow label="Tutte le quote inserite, per confronto" summary={data.everything} />
+            </tbody>
+          </table>
+          <p className="muted">
+            L&apos;intervallo al 95% compare da 30 giocate concluse in poi: prima, ROI e CLV dicono poco.
+          </p>
+          {data.rows.length === 0 ? (
+            <p>Ancora nessuna quota: inseriscile nella tabella delle partite.</p>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th>Partita</th>
+                  <th>Selezione</th>
+                  <th>Quota ePlay24</th>
+                  <th>Inserita</th>
+                  <th>Value</th>
+                  <th></th>
+                  <th>Esito</th>
+                  <th>CLV</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.rows.map((r) => (
+                  <tr key={`${r.match_id}:${r.market_label}:${r.outcome_label}`}>
+                    <td>
+                      {r.home_team} – {r.away_team}
+                      <span className="odds-source">{formatDateTime(r.kickoff_utc)}</span>
+                    </td>
+                    <td>
+                      {r.market_label} · <strong>{outcomeName(r.outcome_label)}</strong>
+                    </td>
+                    <td>{r.odds.toFixed(2)}</td>
+                    <td>{formatDateTime(r.entered_at)}</td>
+                    <td>{r.value !== null ? percent(r.value) : "non verificato"}</td>
+                    <td className={r.check_odds ? "odds-error" : "muted"}>{rowKind(r)}</td>
+                    <td>{r.won === null ? "in attesa" : r.won ? "vinta" : "persa"}</td>
+                    <td>{r.clv !== null ? percent(r.clv) : "–"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

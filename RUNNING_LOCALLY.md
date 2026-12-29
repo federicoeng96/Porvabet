@@ -31,6 +31,30 @@ Nel sito premi **AGGIORNA ANALISI** per ricalcolare con i dati nuovi. In alto
 vedi quando sono stati aggiornati risultati e quote: se sono vecchi il riquadro
 diventa arancione e dice cosa fare.
 
+### Le quote ePlay24
+
+1. Nella tabella, colonna **Quota ePlay24**, scrivi la quota che vedi su ePlay24
+   per quella selezione (`2.10` o `2,10`). Value e schedina cambiano subito; la
+   quota si salva quando premi Invio o esci dal campo, con data e ora.
+2. **Value** = probabilità finale × quota − 1. Finché non inserisci la tua quota è
+   calcolato con quella di Bet365, ed è scritto sotto.
+3. **"Controlla la quota"** (value oltre il 15%): di solito è un errore di
+   battitura o una quota vecchia. Correggila: conta sempre l'ultima.
+4. Per togliere una quota svuota il campo. Dopo il calcio d'inizio non si può più
+   inserire nulla.
+5. Le altre selezioni di una partita, con lo stesso campo, sono nella sua pagina
+   (clic sul nome) o cambiando il rischio.
+
+**Registro giocate simulate** (in alto a destra): nessun soldo. Ogni quota che
+inserisci finisce lì, e conta come giocata quando il value è tra 0 e 15%. Esito e
+CLV compaiono dopo la partita, quando `Porvabet.cmd` scarica i risultati. Inserisci
+anche le quote senza value: servono per il confronto.
+
+"Non verificato" vuol dire che manca una quota media di mercato con cui
+confrontare il modello: niente value.
+
+### Spegnere
+
 Le due finestre vanno lasciate aperte. Per spegnere Porvabet, chiudile.
 
 Se un aggiornamento non riesce (internet assente, sito dei dati fermo), lo script
@@ -103,7 +127,8 @@ blocca la rete da cui il progetto viene sviluppato:
 
 1. Apri una partita nella tabella (click sulla riga) e controlla che la
    colonna "Quota" mostri un numero reale con `Betfair (exchange, dati
-   ritardati 1-180s)` invece di "n/d".
+   ritardati 1-180s)` invece di "n/d". Guarda una partita senza quota Bet365:
+   quando c'è, il sito mostra quella.
 2. Prova un paio di partite diverse (Premier League e Serie A, alcune più
    vicine al kickoff, altre più lontane) — è normale che alcune abbiano
    quota e altre ancora "n/d" (Betfair non apre tutti i mercati subito).

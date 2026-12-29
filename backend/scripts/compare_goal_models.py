@@ -26,6 +26,7 @@ from functools import partial
 import numpy as np
 
 from app.backtest.data_loading import load_goal_records, load_season_matches
+from app.backtest.metrics import weekly_interval as interval
 from app.backtest.runner import generate_match_candidates
 from app.db.session import SessionLocal
 from app.engine.statistical.dixon_coles import DixonColesModel
@@ -78,18 +79,6 @@ def has_all_odds(match) -> bool:
         for book in ("Market Average", "Market Average (closing)")
         for odds in (match.closing_odds_1x2, match.closing_odds_over_under_2_5)
     )
-
-
-def interval(
-    values: np.ndarray, weeks: np.ndarray, sizes: np.ndarray | None = None, level: float = 0.95
-) -> tuple:
-    """Mean of `values` (or sum(values) / sum(sizes)) and its bootstrap interval."""
-    sizes = np.ones(len(values)) if sizes is None else sizes
-    _, cluster = np.unique(weeks, return_inverse=True)
-    totals, counts = np.bincount(cluster, values), np.bincount(cluster, sizes)
-    draws = np.random.default_rng(0).integers(0, len(totals), (10_000, len(totals)))
-    means = totals[draws].sum(1) / counts[draws].sum(1)
-    return totals.sum() / counts.sum(), *np.percentile(means, [50 - 50 * level, 50 + 50 * level])
 
 
 # --- tune ---------------------------------------------------------------------

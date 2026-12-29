@@ -30,7 +30,9 @@ cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
   non è un vantaggio dimostrato: la differenza col solo mercato è dentro il caso.
   Simulazione con Bet365: selezionare evita il margine, ma non dimostra un guadagno
   (v. `BACKTEST_SPEC.md`).
-- 5. Quote ePlay24 inserite a mano, registro di giocate simulate.
+- 5. ✅ Quote ePlay24 inserite a mano, con value e schedina ricalcolati subito, e
+  registro di giocate simulate. È la verifica su partite future: serve tempo, con
+  meno di 30 giocate concluse i numeri dicono poco.
 - 6. Schedina: numero di partite a scelta, selezioni della stessa partita.
 - Fonti escluse dall'utente: BSD, FotMob, Understat, OddsPapi.
 

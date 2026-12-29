@@ -51,8 +51,9 @@ funzionanti in questo progetto:
 
 Il frontend mostra sempre la quota del bookmaker realmente presente nei dati
 ingeriti (es. "Bet365", "1XBet", "Market Average" da football-data.co.uk, o
-"Betfair" per una partita futura con quota Exchange live) — mai ePlay24, per
-cui non esiste accesso automatico noto (v. `DATA_SOURCES.md`).
+"Betfair" per una partita futura con quota Exchange live). Le quote ePlay24, per
+cui non esiste accesso automatico noto (v. `DATA_SOURCES.md`), si inseriscono a
+mano nel sito.
 
 ## ⚠️ Rischi legali noti
 
@@ -160,7 +161,8 @@ dell'utente per il test end-to-end reale — v. `RUNNING_LOCALLY.md`.
 
 ## Cosa NON fa (onestamente, oggi)
 
-- Non mostra quote reali di ePlay24 (nessun accesso pubblico noto — v. `DATA_SOURCES.md`).
+- Non scarica le quote di ePlay24 (nessun accesso pubblico noto — v. `DATA_SOURCES.md`):
+  vanno inserite a mano.
   Le quote mostrate provengono dai dati storici ingeriti da football-data.co.uk
   (bookmaker reali come Bet365/1XBet/Pinnacle o media di mercato) o, per
   partite future, da Betfair Exchange quando configurato — sempre etichettate

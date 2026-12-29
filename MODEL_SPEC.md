@@ -246,6 +246,22 @@ non affrontata. V. BACKTEST_SPEC.md per la tabella completa.
   termini relativi apposta (un divario di 5 punti percentuali non è la stessa
   cosa a probabilità 90% o 20%).
 
+## Quote ePlay24 a mano e registro delle giocate simulate
+
+`app/engine/decision/bet_register.py`, tabella `eplay24_odds`.
+
+- Ogni quota inserita è una riga nuova con data e ora, mai sovrascritta. Conta
+  l'ultima inserita prima del calcio d'inizio; dopo, l'inserimento è rifiutato.
+- Con la quota si salva la probabilità finale di quel momento: un'analisi
+  successiva non cambia il value registrato.
+- È una giocata simulata (1 unità) se il value è sopra zero e non oltre il 15%.
+  Oltre il 15% il sito scrive "controlla la quota" e la riga resta fuori dai
+  totali: nella simulazione con Bet365 è successo una volta su oltre 28.000 quote.
+- Esito dal risultato della partita; CLV = quota × probabilità di chiusura − 1, con
+  la quota media di chiusura senza margine. Intervalli al 95% da 30 giocate in poi.
+- Queste quote non entrano mai nella tabella `odds`: né il modello né i backtest
+  possono vederle.
+
 ## Alert: soglie (calibrate sul backtest reale, non più provvisorie)
 
 `<10%` nessun alert, `10–20%` interessante, `>20%` forte

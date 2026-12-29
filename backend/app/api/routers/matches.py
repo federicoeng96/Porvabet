@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_db
 from app.engine.decision import analysis_runner
 from app.engine.decision.analysis_runner import InsufficientDataError, run_analysis_for_match
+from app.engine.decision.bet_register import last_odds
 from app.engine.decision.count_market_estimates import NO_ODDS_NOTE
 from app.models.enums import MatchStatus
 from app.models.market import Market, MarketOutcome
@@ -34,7 +35,11 @@ def _selection_out(db: Session, prediction: Prediction, rationale: str) -> Selec
     category = market.category.value if hasattr(market.category, "value") else market.category
     # Analyses made before the market reference existed have none: nothing to verify.
     verified = prediction.market_probability is not None
+    eplay24 = last_odds(db, [outcome.id]).get(outcome.id)
     return SelectionOut(
+        market_outcome_id=outcome.id,
+        eplay24_odds=eplay24.decimal_odds if eplay24 else None,
+        eplay24_entered_at=eplay24.entered_at if eplay24 else None,
         market_category=category,
         market_label=market.label,
         outcome_label=outcome.code,
@@ -136,7 +141,8 @@ def list_matches_at_risk_level(risk_level: int = 5, db: Session = Depends(get_db
     matches_with_analysis = db.execute(
         select(Match, AnalysisVersion)
         .join(AnalysisVersion, AnalysisVersion.match_id == Match.id)
-        .where(AnalysisVersion.is_current.is_(True))
+        # A played match is no longer something to bet on.
+        .where(AnalysisVersion.is_current.is_(True), Match.status != MatchStatus.FINISHED)
         .order_by(Match.kickoff_utc)
     ).all()
     for match, analysis_version in matches_with_analysis:

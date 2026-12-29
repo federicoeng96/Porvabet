@@ -14,6 +14,9 @@ export interface AlertOut {
 }
 
 export interface SelectionOut {
+  market_outcome_id: number;
+  eplay24_odds: number | null; // last price typed in by the user
+  eplay24_entered_at: string | null;
   market_category: string;
   market_label: string;
   outcome_label: string;
@@ -97,4 +100,42 @@ export interface BatchRefreshResultOut {
   insufficient_data: number;
   failed: number;
   results: BatchRefreshItemOut[];
+}
+
+export interface Eplay24OddsOut {
+  odds: number | null;
+  entered_at: string;
+}
+
+export interface RegisterRowOut {
+  match_id: number;
+  home_team: string;
+  away_team: string;
+  kickoff_utc: string;
+  market_label: string;
+  outcome_label: string;
+  entered_at: string;
+  odds: number;
+  probability: number;
+  value: number | null; // null = not verified
+  check_odds: boolean;
+  is_bet: boolean;
+  won: boolean | null; // null = not played yet
+  clv: number | null;
+}
+
+export interface RegisterSummaryOut {
+  count: number;
+  settled: number;
+  profit: number;
+  roi: number | null;
+  roi_interval: [number, number] | null;
+  clv: number | null;
+  clv_interval: [number, number] | null;
+}
+
+export interface RegisterOut {
+  rows: RegisterRowOut[];
+  bets: RegisterSummaryOut;
+  everything: RegisterSummaryOut;
 }

@@ -19,11 +19,12 @@ from datetime import date
 import numpy as np
 from sqlalchemy import select
 
+from app.backtest.metrics import weekly_interval as interval
 from app.db.session import SessionLocal
 from app.engine.statistical.market_ratings import MarketRatingsModel
 from app.models.match import Match
 from app.models.stats import TeamMatchStats
-from scripts.compare_goal_models import LEAGUES, MARKETS, interval, load, log_losses, predict
+from scripts.compare_goal_models import LEAGUES, MARKETS, load, log_losses, predict
 
 START = date(2026, 7, 1)
 VARIANTS = {"model in use": None, "xG": (1.0, 1), "half and half": (0.5, 1), "xG x10": (1.0, 10)}

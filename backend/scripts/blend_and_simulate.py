@@ -25,6 +25,7 @@ from datetime import date
 
 import numpy as np
 
+from app.backtest.metrics import weekly_interval as interval
 from app.engine.statistical.market_ratings import MarketRatingsModel, remove_margin
 from scripts.compare_goal_models import (
     FINAL_FROM,
@@ -32,7 +33,6 @@ from scripts.compare_goal_models import (
     MARKETS,
     TUNE_FROM,
     has_all_odds,
-    interval,
     load,
     odds_of,
     predict,

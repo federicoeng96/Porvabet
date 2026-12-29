@@ -4,9 +4,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import AlertPopover from "../../components/AlertPopover";
+import OddsField from "../../components/OddsField";
 import RiskPill from "../../components/RiskPill";
+import ValueCell from "../../components/ValueCell";
 import { analyzeMatch, getMatchDetail } from "../../lib/api";
-import { oddsSource, percent, valueText } from "../../lib/format";
+import { oddsSource, outcomeName, percent } from "../../lib/format";
+import { useTypedOdds } from "../../lib/odds";
 import type { MatchDetailOut, SelectionOut } from "../../lib/types";
 
 export default function MatchDetailPage() {
@@ -16,6 +19,7 @@ export default function MatchDetailPage() {
   const [riskLevel, setRiskLevel] = useState(5);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [typedOdds, changeOdds] = useTypedOdds();
   const [openAlert, setOpenAlert] = useState<string | null>(null);
 
   async function load() {
@@ -49,7 +53,7 @@ export default function MatchDetailPage() {
       <div className="detail-card" key={keySuffix}>
         <div className="muted">{label}</div>
         <div style={{ fontSize: 16, fontWeight: 700, margin: "4px 0" }}>
-          {sel.market_label} — {sel.outcome_label}
+          {sel.market_label} — {outcomeName(sel.outcome_label)}
         </div>
         <div>
           Probabilità finale: <strong>{percent(sel.probability)}</strong>
@@ -65,10 +69,20 @@ export default function MatchDetailPage() {
           <strong>{sel.bookmaker_odds !== null ? sel.bookmaker_odds.toFixed(2) : "n/d"}</strong>
         </div>
         <div>Quota equa: {sel.fair_odds.toFixed(2)}</div>
-        <div>Value: {valueText(sel)}</div>
+        <div className="field-row">
+          Quota ePlay24:{" "}
+          <OddsField
+            key={sel.market_outcome_id}
+            selection={sel}
+            typed={typedOdds}
+            onChange={changeOdds}
+          />
+        </div>
+        <div className="field-row">
+          Value: <ValueCell selection={sel} typed={typedOdds} />
+        </div>
         <div className="muted">Incertezza: {(sel.uncertainty * 100).toFixed(0)}%</div>
         <div className="muted">Fiducia nei dati: {(sel.confidence * 100).toFixed(0)}%</div>
-        <p className="muted">{sel.rationale}</p>
         {sel.alert && sel.alert.level !== "NONE" && (
           <div style={{ position: "relative" }}>
             <button className="alert-btn" onClick={() => setOpenAlert(openAlert === keySuffix ? null : keySuffix)}>
@@ -142,7 +156,7 @@ export default function MatchDetailPage() {
               </div>
               {ests.map((est) => (
                 <div key={est.outcome_label}>
-                  {est.outcome_label}: {percent(est.probability)} · quota equa {est.fair_odds.toFixed(2)} ·{" "}
+                  {outcomeName(est.outcome_label)}: {percent(est.probability)} · quota equa {est.fair_odds.toFixed(2)} ·{" "}
                   <strong>non verificato</strong>
                 </div>
               ))}

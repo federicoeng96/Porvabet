@@ -9,6 +9,8 @@ market, home/away, per value bucket).
 import math
 from dataclasses import dataclass
 
+import numpy as np
+
 
 @dataclass(frozen=True)
 class BetRecord:
@@ -130,3 +132,16 @@ def value_bucket_label(value: float) -> str:
     if value < 0.15:
         return "positive"
     return "high"
+
+
+def weekly_interval(
+    values: np.ndarray, weeks: np.ndarray, sizes: np.ndarray | None = None, level: float = 0.95
+) -> tuple:
+    """Mean of `values` (or sum(values) / sum(sizes)) and its bootstrap interval.
+    Resamples whole weeks: bets of the same week are not independent."""
+    sizes = np.ones(len(values)) if sizes is None else sizes
+    _, cluster = np.unique(weeks, return_inverse=True)
+    totals, counts = np.bincount(cluster, values), np.bincount(cluster, sizes)
+    draws = np.random.default_rng(0).integers(0, len(totals), (10_000, len(totals)))
+    means = totals[draws].sum(1) / counts[draws].sum(1)
+    return totals.sum() / counts.sum(), *np.percentile(means, [50 - 50 * level, 50 + 50 * level])

@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
-from app.api.routers import data_status, matches
+from app.api.routers import data_status, eplay24, matches
 from app.config import settings
 
 app = FastAPI(
@@ -21,6 +21,7 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
 
 app.include_router(matches.router)
 app.include_router(data_status.router)
+app.include_router(eplay24.router)
 
 
 @app.get("/health")

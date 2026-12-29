@@ -10,6 +10,10 @@ class AlertOut(BaseModel):
 
 
 class SelectionOut(BaseModel):
+    market_outcome_id: int
+    # Last ePlay24 price typed in by the user, if any (see bet_register.py).
+    eplay24_odds: float | None = None
+    eplay24_entered_at: datetime | None = None
     market_category: str
     market_label: str
     outcome_label: str
