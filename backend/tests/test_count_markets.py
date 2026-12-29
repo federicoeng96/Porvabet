@@ -1,5 +1,6 @@
 """Corners, cards, fouls and shots: loading the past matches and predicting the lines."""
 
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 
 import numpy as np
@@ -8,6 +9,7 @@ from sqlalchemy import event
 
 from app.engine.decision.count_markets import (
     COUNTED_COLUMNS,
+    SHOT_COUNTS,
     UNRELIABLE_MARKETS,
     CountPredictor,
     line_probabilities,
@@ -57,6 +59,37 @@ def test_only_the_matches_before_the_kickoff_are_loaded_oldest_first(db_session)
 def test_a_match_without_a_count_is_left_out_of_that_count_only(db_session):
     epl = _seed(db_session, 3, home_corners=None)
     assert all(MarketCategory.CORNERS not in m.counts and MarketCategory.FOULS in m.counts for m in load_played(db_session, epl))
+
+
+def test_serie_a_shots_counted_in_another_way_are_never_used(db_session):
+    """From August 2018 to August 2021 the source counted 10 shots per team, not 13."""
+    before, during, after = (datetime(year, 9, 5, 15, tzinfo=UTC) for year in (2017, 2019, 2021))
+    for start in (before, during, after):
+        serie_a = _seed(db_session, 2, "SERIE_A", start)
+        epl = _seed(db_session, 2, "EPL", start)
+    for m in load_played(db_session, serie_a):
+        for category in SHOT_COUNTS:
+            assert (category in m.counts) == (m.day.year != 2019)
+        assert MarketCategory.CORNERS in m.counts
+    assert all(set(SHOT_COUNTS) <= set(m.counts) for m in load_played(db_session, epl))
+
+
+def test_a_stronger_opponent_leaves_fewer_shots(db_session):
+    """TEAMS[0] always takes many shots, TEAMS[1] few: playing one or the other changes
+    what a third team is expected to do only through what they concede."""
+    played = load_played(db_session, _seed(db_session, 60))
+    generous = [
+        replace(m, counts=m.counts | {MarketCategory.SHOTS: (m.counts[MarketCategory.SHOTS][0], 20)})
+        if m.home_team == TEAMS[0]
+        else m
+        for m in played
+    ]
+    market = next(m for m in COUNT_MARKETS if (m.category, m.line, m.team) == (MarketCategory.SHOTS, 11.5, "AWAY"))
+    as_of = date(2024, 10, 1)
+    against_generous, against_other = (
+        CountPredictor(generous, as_of).predict(home, TEAMS[2])[market, "OVER"].probability for home in TEAMS[:2]
+    )
+    assert against_generous > against_other + 0.1
 
 
 def test_loading_takes_the_same_queries_however_many_the_matches(db_session):

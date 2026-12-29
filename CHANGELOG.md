@@ -1009,3 +1009,9 @@ completi — è un indice.
   - Nuovo modello per corner, cartellini e falli (`count_ratings.py`): avversario,
     casa/trasferta, livello del campionato e dispersione misurata.
   - Migrazione: le analisi vecchie non si vedono più, serve AGGIORNA ANALISI.
+- **29/12/2026 — tiri e tiri in porta.**
+  - Totali e per squadra, con i dati di football-data.co.uk già in database: stesso
+    modello di corner, cartellini e falli (avversario, casa/trasferta, solo partite
+    precedenti). Parametri scelti sul 2017/18–2024/25.
+  - Escluse tre stagioni di Serie A (2018/19–2020/21) in cui la fonte contava i tiri in
+    un altro modo.

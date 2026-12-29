@@ -42,6 +42,7 @@ cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
   selezioni della stessa partita (non sono indipendenti) e il salvataggio della schedina.
 - 8. ✅ Scelta più varia (29/12/2026): principale e alternative da famiglie diverse,
   filtro per tipo di mercato, pagina della partita con tutti i mercati.
+- 9. ✅ Tiri e tiri in porta, totali e per squadra (29/12/2026).
 - Fonti escluse dall'utente: BSD, FotMob, Understat, OddsPapi.
 
 **✅ Verificato end-to-end con dati reali** (non solo unit test/mock):

@@ -1,4 +1,4 @@
-"""Corners, cards and fouls: the probability of every line of every match.
+"""Corners, cards, fouls and shots: the probability of every line of every match.
 
 No source publishes the bookmakers' odds for these markets, so nothing can confirm the
 model: they are shown as "non verificato", with no alert and only an indicative value.
@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session, aliased
 from app.engine.decision.markets import COUNT_MARKETS, MatchMarket, Outcome
 from app.engine.decision.selection import Usual, pairings
 from app.engine.statistical.count_ratings import SIDES, CountRatings, fit_count_ratings
-from app.models.core import Season, Team
+from app.models.core import Competition, Season, Team
 from app.models.enums import MarketCategory, MatchStatus
 from app.models.match import Match
 from app.models.stats import TeamMatchStats
@@ -30,13 +30,21 @@ COUNTED_COLUMNS = {
     MarketCategory.CORNERS: ("corners",),
     MarketCategory.CARDS: ("yellow_cards", "red_cards"),
     MarketCategory.FOULS: ("fouls_committed",),
+    MarketCategory.SHOTS: ("shots",),
+    MarketCategory.SHOTS_ON_TARGET: ("shots_on_target",),
 }
 
 # See `total_damping` in count_ratings.py. Cards and fouls don't need it.
 TOTAL_DAMPING = {
     MarketCategory.CORNERS: 0.8,
+    MarketCategory.SHOTS: 0.8,
+    MarketCategory.SHOTS_ON_TARGET: 0.8,
 }
 
+# In these seasons the source counted Serie A shots in another way: 10 per team instead
+# of 13, and one in two on target instead of one in three. Never used.
+SHOT_COUNTS = (MarketCategory.SHOTS, MarketCategory.SHOTS_ON_TARGET)
+SERIE_A_SHOTS_BREAK = (date(2018, 7, 1), date(2021, 9, 1))
 
 # Lines whose past probabilities missed by 3 points or more somewhere, beyond chance
 # (`scripts/count_line_report.py`, seasons up to 2024/25): never chosen automatically.
@@ -73,11 +81,15 @@ def load_played(db: Session, competition_id: int, before: datetime | None = None
     )
     if before is not None:
         query = query.where(Match.kickoff_utc < before)
+    is_serie_a = db.get(Competition, competition_id).code == "SERIE_A"
     played = []
     for match_id, kickoff, home_name, away_name, home_stats, away_stats in db.execute(query):
         day = kickoff.date()
+        shots_differ = is_serie_a and SERIE_A_SHOTS_BREAK[0] <= day < SERIE_A_SHOTS_BREAK[1]
         counts = {}
         for category in COUNTED_COLUMNS:
+            if shots_differ and category in SHOT_COUNTS:
+                continue
             pair = count_of(home_stats, category), count_of(away_stats, category)
             if None not in pair:
                 counts[category] = pair

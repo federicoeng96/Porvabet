@@ -39,14 +39,14 @@ fascia e, sotto, due alternative ("oppure…") di tipo diverso quando esistono. 
 nulla leggi "nessuna selezione in questa fascia".
 
 Con i pulsanti in alto scegli il **tipo di mercato**: Tutti, Risultato, Gol, Corner,
-Cartellini, Falli. Selezione, alternative e schedina vengono solo da lì.
+Cartellini, Falli, Tiri. Selezione, alternative e schedina vengono solo da lì.
 
 Quando manca una quota vera, la selezione è quella che distingue di più la partita dalle
 altre: se di solito un esito capita il 45% delle volte e qui il 70%, viene prima. Non
 vuol dire che convenga: vuol dire che qui è più probabile del solito.
 
 La quota usata è quella di ePlay24 se l'hai inserita, altrimenti la media di mercato,
-altrimenti una "stimata" (di doppia chance, goal/no goal, corner, cartellini, falli e
+altrimenti una "stimata" (di doppia chance, goal/no goal, corner, cartellini, falli, tiri e
 delle altre linee nessuno pubblica la media).
 
 Vuoi cambiare le fasce? Sono in un solo punto: `risk_band_starts` in

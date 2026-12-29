@@ -8,7 +8,7 @@
 | Over/Under gol | Stessa distribuzione di punteggio del modello Dixon-Coles, sommata sulla matrice di score | Nessun motivo di usare un modello diverso: O/U è una proiezione della stessa distribuzione congiunta dei gol. | **Implementato** |
 | Both Teams To Score | Idem, proiezione della stessa matrice | Idem | **Implementato** |
 | Handicap asiatico | Stessa matrice di score, soglia sulla differenza gol | Stessa distribuzione, cambia solo l'evento aggregato | Non ancora esposto nel Decision Layer (v. ROADMAP) |
-| Corner, cartellini, falli | Forza di ogni squadra nel produrre e nel concedere l'evento, livello del campionato, vantaggio casa, dispersione misurata (v. "Corner, cartellini e falli") | Stessa struttura per tutti i conteggi; un Poisson semplice sbagliava la dispersione. | **Implementato** (`app/engine/statistical/count_ratings.py`), dal 29/12/2026 al posto di `PoissonCountModel`. L'arbitro non è nel modello: il dato manca per la Serie A. |
+| Corner, cartellini, falli, tiri, tiri in porta | Forza di ogni squadra nel produrre e nel concedere l'evento, livello del campionato, vantaggio casa, dispersione misurata (v. "Corner, cartellini, falli e tiri") | Stessa struttura per tutti i conteggi; un Poisson semplice sbagliava la dispersione. | **Implementato** (`app/engine/statistical/count_ratings.py`), dal 29/12/2026 al posto di `PoissonCountModel`. L'arbitro non è nel modello: il dato manca per la Serie A. |
 | Player props (tiri, assist, cartellini) | Modelli specifici per giocatore (es. Poisson per tiri/gol individuali, corretto per minutaggio atteso), NON lo stesso modello di squadra applicato al singolo giocatore | Il volume di un giocatore dipende da minutaggio, ruolo, sistema di gioco — serve un layer che stimi prima il minutaggio atteso (dipendente da formazione, v. `lineup_reconciliation.py`) e poi la produzione condizionata. | Non implementato (richiede dati minutaggio/formazioni affidabili, v. ROADMAP) |
 
 Nessun "unico modello monolitico": ogni famiglia di mercato ha (o avrà) il proprio
@@ -121,7 +121,7 @@ Over/Under. Metodo adattato da Popepo-Bet (licenza MIT, v.
   collegato) — il layer quantitativo di validazione esiste ed è testato, il
   layer qualitativo che dovrebbe alimentarlo no.
 
-## Corner, cartellini e falli
+## Corner, cartellini, falli e tiri
 
 `app/engine/statistical/count_ratings.py`, attivo dal 29/12/2026. Per ogni conteggio e
 campionato:
@@ -131,14 +131,20 @@ campionato:
   recenti pesano di più (metà peso dopo 240 giorni); una squadra con poche partite resta
   vicina alla media.
 - **Casa e trasferta**: un vantaggio per campionato.
-- **Livello del campionato**: quanti cartellini o falli si vedono cambia da una stagione
+- **Livello del campionato**: quanti cartellini o tiri si vedono cambia da una stagione
   all'altra più in fretta delle squadre; ha una memoria sua, più corta (45 giorni).
 - **Dispersione** (varianza diviso media) misurata separatamente per casa, ospite e
-  totale: i corner di una squadra oscillano più di un Poisson, i cartellini meno.
-- **Totale smorzato** per i corner (0,8): le partite con molti corner attesi e quelle con
-  pochi sono meno diverse di quanto dica la somma delle due squadre.
+  totale: corner e tiri di una squadra oscillano più di un Poisson, i cartellini meno.
+- **Totale smorzato** per corner, tiri e tiri in porta (0,8): le partite con molti attesi
+  e quelle con pochi sono meno diverse di quanto dica la somma delle due squadre, perché
+  chi attacca di più lascia meno pallone all'altra.
 
-Parametri scelti solo sul 2017/18–2024/25. Il cartellino rosso conta uno, come il giallo.
+Parametri scelti solo sul 2017/18–2024/25, gli stessi per tutti i conteggi tranne lo
+smorzamento. Il cartellino rosso conta uno, come il giallo.
+
+**Tiri della Serie A.** Da agosto 2018 ad agosto 2021 la fonte li contava in un altro
+modo: circa 10 tiri e 5,5 in porta per squadra, invece di 12,9 e 4,2. Quelle tre stagioni
+non entrano nel modello dei tiri.
 
 **Nessuna quota di riferimento.** Nessuna fonte integrata pubblica quote per questi
 mercati: la quota è sempre "stimata" (o quella di ePlay24 inserita a mano), niente
@@ -157,7 +163,7 @@ dal vivo non li usa più.
   pre-partita di football-data.co.uk senza margine, tolto col metodo della potenza.
   Il peso è scelto sul 2017/18–2024/25; il suo vantaggio sul solo mercato non è
   distinguibile da zero (v. `BACKTEST_SPEC.md`).
-- **Senza quota media di riferimento** (corner, cartellini, falli; 1X2 e O/U di
+- **Senza quota media di riferimento** (corner, cartellini, falli, tiri; 1X2 e O/U di
   partite non ancora pubblicate): probabilità e quota equa del modello, niente
   value né allarme, scritta "non verificato".
 - **Quota usata** (per il livello di rischio e per il value): quella di ePlay24 se
@@ -274,7 +280,7 @@ bookmaker**. Il vecchio punteggio a sette pesi è stato tolto.
   misurato sulle quote medie over/under 2.5 del 2025/26 e 2026/27). Come fanno i
   bookmaker, toglie di più alle quote alte. Quanto somigli alle quote vere di ePlay24
   su questi mercati non è verificabile: conta solo per scegliere la fascia.
-- **Famiglie**: Risultato (1X2, doppia chance), Gol, Corner, Cartellini, Falli. Le
+- **Famiglie**: Risultato (1X2, doppia chance), Gol, Corner, Cartellini, Falli, Tiri. Le
   selezioni si calcolano con il filtro su "Tutti" e dentro ogni famiglia.
 - **Scelta nella fascia** (`app/engine/decision/selection.py`), nell'ordine:
   1. il rendimento atteso più alto con una quota vera, dopo aver tolto alla probabilità

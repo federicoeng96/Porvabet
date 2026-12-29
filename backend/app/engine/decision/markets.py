@@ -26,6 +26,8 @@ _FAMILIES = {
     MarketCategory.CORNERS: MarketFamily.CORNERS,
     MarketCategory.CARDS: MarketFamily.CARDS,
     MarketCategory.FOULS: MarketFamily.FOULS,
+    MarketCategory.SHOTS: MarketFamily.SHOTS,
+    MarketCategory.SHOTS_ON_TARGET: MarketFamily.SHOTS,
 }
 
 # What the over/under markets count.
@@ -35,6 +37,8 @@ _COUNTED = {
     MarketCategory.CORNERS: "corner",
     MarketCategory.CARDS: "cartellini",
     MarketCategory.FOULS: "falli",
+    MarketCategory.SHOTS: "tiri",
+    MarketCategory.SHOTS_ON_TARGET: "tiri in porta",
 }
 
 
@@ -98,11 +102,18 @@ GOAL_MARKETS = (
 )
 
 
-# Lines for both teams together and for each team.
+def _steps(first: float, last: float) -> tuple[float, ...]:
+    return tuple(first + i for i in range(int(last - first) + 1))
+
+
+# Lines for both teams together and for each team, from the ones that almost always
+# go over to the ones that almost never do, so that every risk level finds some.
 COUNT_LINES = {
     MarketCategory.CORNERS: ((9.5,), ()),
     MarketCategory.CARDS: ((3.5,), ()),
     MarketCategory.FOULS: ((24.5,), ()),
+    MarketCategory.SHOTS: (_steps(20.5, 30.5), _steps(8.5, 17.5)),
+    MarketCategory.SHOTS_ON_TARGET: (_steps(5.5, 11.5), _steps(2.5, 6.5)),
 }
 COUNT_MARKETS = tuple(
     MatchMarket(category, line, team)

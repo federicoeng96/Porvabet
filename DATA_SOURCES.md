@@ -117,6 +117,10 @@ e `app/ingestion/source_registry.py`):
   fixture sintetica ma con lo schema colonne reale incluse le colonne di
   chiusura) e con l'ingestione bulk reale eseguita e funzionante end-to-end
   (analisi, API, frontend, backtest — vedi sotto).
+- **Tiri (HS/AS/HST/AST), cambio di conteggio**: in Serie A, da agosto 2018 ad agosto 2021,
+  i file riportano circa 10 tiri e 5,5 in porta per squadra; prima e dopo sono circa 12,9
+  e 4,2. È un altro modo di contare, non un cambio di gioco: quelle stagioni restano in
+  database ma il modello dei tiri non le usa (`SERIE_A_SHOTS_BREAK`).
 - **Corner/cartellini/falli (HC/AC/HY/AY/HR/AR/HF/AF)**: il parser li estrae
   da sempre, ma fino a un audit dedicato in questa sessione **venivano
   scartati silenziosamente durante l'ingestione** (mai scritti nel database,

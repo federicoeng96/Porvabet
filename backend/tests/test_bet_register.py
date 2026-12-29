@@ -164,15 +164,21 @@ def test_every_goals_market_is_settled(db_session, match, category, line, home_t
     assert row.clv is None  # nobody publishes closing odds for these
 
 
-# With 7 corners to 4 and 1 card to 2.
+# With 7 corners to 4, 1 card to 2, 15 shots to 9 and 3 on target to 4.
 SETTLED = {
     "Over/Under 9.5 corner": True,
     "Over/Under 3.5 cartellini": False,
     "Over/Under 24.5 falli": None,
+    "Over/Under 23.5 tiri": True,
+    "Over/Under 24.5 tiri": False,
+    "Tiri Count A Over/Under 14.5": True,
+    "Tiri Count B Over/Under 9.5": False,
+    "Tiri in porta Count A Over/Under 3.5": False,
+    "Tiri in porta Count B Over/Under 3.5": True,
 }
 
 
-def test_corners_cards_and_fouls_are_settled_from_the_match_statistics(db_session, client):
+def test_corners_cards_fouls_and_shots_are_settled_from_the_match_statistics(db_session, client):
     _seed_matches_with_count_stats(db_session, n_rounds=26)
     fixture = UpcomingFixtureRecord("EPL", SEASON, KICKOFF, "Count A", "Count B", "count:next")
     match = ingest_upcoming_fixture(db_session, fixture)
@@ -197,6 +203,7 @@ def test_corners_cards_and_fouls_are_settled_from_the_match_statistics(db_sessio
         HistoricalMatchRecord(
             "EPL", SEASON, KICKOFF, "Count A", "Count B", 1, 0, None, None,
             home_corners=7, away_corners=4, home_yellow_cards=1, away_yellow_cards=2,
+            home_shots=15, away_shots=9, home_shots_on_target=3, away_shots_on_target=4,
             home_red_cards=0, away_red_cards=0, external_ref="count:played",
         ),
     )  # fmt: skip

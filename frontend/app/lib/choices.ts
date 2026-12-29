@@ -8,6 +8,7 @@ export const FAMILIES: { family: Family; name: string }[] = [
   { family: "CORNERS", name: "Corner" },
   { family: "CARDS", name: "Cartellini" },
   { family: "FOULS", name: "Falli" },
+  { family: "SHOTS", name: "Tiri" },
 ];
 
 export interface Choice {

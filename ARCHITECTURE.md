@@ -102,7 +102,7 @@ testare il Value Engine con dati storici, andrebbe comunque etichettato
 esplicitamente come tale (es. "TEST — quota non ePlay24"), non semplicemente
 attribuito a "quota bookmaker" generica.
 
-**Corner, cartellini e falli** hanno un limite diverso: nessuna fonte integrata pubblica
+**Corner, cartellini, falli e tiri** hanno un limite diverso: nessuna fonte integrata pubblica
 le loro quote. Entrano nelle fasce con una quota "stimata", senza value né allarme e con
 la scritta "non verificato" (v. MODEL_SPEC.md).
 
@@ -275,9 +275,9 @@ backend/
     providers/       # 5 interfacce astratte + implementazioni per categoria (v. DATA_SOURCES.md)
     ingestion/        # mapping DTO provider -> righe DB, idempotente
     engine/
-      statistical/    # gol: Dixon-Coles e forza squadre da quote passate; count_ratings.py: corner, cartellini, falli
+      statistical/    # gol: Dixon-Coles e forza squadre da quote passate; count_ratings.py: corner, cartellini, falli, tiri
       decision/       # fair odds, value, livelli di rischio, selezione, riconciliazione formazioni,
-                      # markets.py (elenco dei mercati e famiglie), count_markets.py (corner, cartellini, falli)
+                      # markets.py (elenco dei mercati e famiglie), count_markets.py (corner, cartellini, falli, tiri)
       intelligence/   # segnali qualitativi (interfaccia, non ancora popolata — v. ROADMAP)
     backtest/         # runner walk-forward + metriche (gol) + count_market_runner.py (corner/cartellini)
     api/              # FastAPI routers
