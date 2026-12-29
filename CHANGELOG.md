@@ -933,3 +933,16 @@ completi — è un indice.
     `BACKTEST_SPEC.md`.
   - Nuovo `scripts/compare_goal_models.py`; caricamento delle quote storiche in una
     sola query (stessi dati, verificato su tutte le 8.690 partite).
+- **29/12/2026 — dati: xG, prossime partite con quote, avvio con doppio clic.**
+  - Prossime partite e quote da `fixtures.csv` di football-data.co.uk, senza chiave;
+    la stessa partita da football-data.org resta una riga sola. Non scaricato dal
+    vivo da qui, solo provato su un file con le stesse colonne.
+  - Il sito mostra data e ora dell'ultimo aggiornamento e avvisa se risultati (oltre
+    3 giorni) o quote (oltre 24 ore) sono vecchi. Nuova tabella `data_updates`.
+  - xG 2026/27 salvato ma non usato: tre prove, nessun miglioramento misurabile
+    (`scripts/compare_xg.py`, `BACKTEST_SPEC.md`).
+  - `Porvabet.cmd`: un doppio clic per aggiornare programma, librerie, database e
+    dati e avviare il sito, con errori in italiano. Provato con PowerShell 7 su
+    Linux, guasti compresi; non su Windows.
+  - Corretto: gli orari di football-data.co.uk sono del Regno Unito, erano salvati
+    come UTC. La migrazione corregge anche le partite già presenti.

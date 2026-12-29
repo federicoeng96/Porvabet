@@ -1,6 +1,6 @@
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import Date, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import Date, DateTime, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
@@ -18,6 +18,18 @@ class Source(Base, TimestampMixin):
     category: Mapped[DataSourceCategory] = mapped_column(default=DataSourceCategory.C_ABSTRACT_ONLY)
     is_implemented: Mapped[bool] = mapped_column(default=False)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class DataUpdate(Base, TimestampMixin):
+    """When each dataset was last downloaded, so the site can say how old it is."""
+
+    __tablename__ = "data_updates"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    dataset: Mapped[str] = mapped_column(String(32), unique=True)  # "results:EPL", "fixtures"
+    last_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)  # None = last attempt worked
 
 
 class Competition(Base, TimestampMixin):

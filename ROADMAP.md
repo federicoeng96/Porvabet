@@ -21,12 +21,13 @@ cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
 - Fonti: understat offline; sito PGMOL di nuovo raggiungibile (`proref.co.uk`), da
   valutare per l'arbitro nel modello cartellini. Dettagli in `DATA_SOURCES.md`.
 
-**Prossimi passi, nell'ordine deciso dall'utente (nessuno iniziato)**
-- 3. xG e quote delle prossime partite da football-data.co.uk.
-- 4. Quota ePlay24 inserita a mano, con value e schedina ricalcolati subito.
-- 5. Mescolare modello e quote di mercato per il value.
-- 6. Schedina: numero di partite a scelta, selezioni della stessa partita, registro
-  delle giocate.
+**Prossimi passi, nell'ordine deciso dall'utente (cambiato il 29/12/2026)**
+- 3. ✅ Dati: xG e prossime partite con quote da football-data.co.uk, data
+  dell'ultimo aggiornamento nel sito, avvio con doppio clic su Windows
+  (`Porvabet.cmd`). L'xG è salvato ma **non** entra nel modello: non lo migliora.
+- 4. Value più credibile: prezzo equo di mercato e miscela modello-mercato.
+- 5. Quote ePlay24 inserite a mano, registro di giocate simulate.
+- 6. Schedina: numero di partite a scelta, selezioni della stessa partita.
 - Fonti escluse dall'utente: BSD, FotMob, Understat, OddsPapi.
 
 **✅ Verificato end-to-end con dati reali** (non solo unit test/mock):

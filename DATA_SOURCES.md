@@ -63,6 +63,16 @@ e `app/ingestion/source_registry.py`):
 >   (`PINNACLE_UNRELIABLE_SINCE` in `app/backtest/runner.py`).
 > - **Quote Over/Under fino al 2018/19** pubblicate come `BbAv>2.5`/`BbMx>2.5`
 >   (fonte Betbrain): il parser non le leggeva, ora sì.
+> - **xG dal 2026/27**: colonne `HxG`/`AxG`, presenti in tutte le 330 partite
+>   giocate finora. Salvato in `team_stats`; non usato dal modello perché non lo
+>   migliora (v. `BACKTEST_SPEC.md`). Nessuna stagione precedente lo ha.
+> - **Prossime partite con quote**: `fixtures.csv`, stesse colonne dei file di
+>   stagione senza i risultati, tutti i campionati insieme (colonna `Div`).
+>   Aggiornato dal sito alcune volte a settimana. **Non scaricato da qui** (il sito
+>   non ammette i crawler AI): il lettore è provato su un file costruito a mano con
+>   le stesse colonne, il primo download reale avviene sul PC dell'utente.
+> - **Orari**: sono quelli del Regno Unito, Serie A compresa. Prima venivano
+>   salvati come se fossero UTC, un'ora avanti da fine marzo a fine ottobre.
 > - Il dominio `www.` rimanda a `football-data.co.uk` (il client segue il
 >   redirect).
 > - **Ingestione attuale: 8.690 partite**, 2015/16–2025/26 complete più la
@@ -145,9 +155,13 @@ e `app/ingestion/source_registry.py`):
   `False` e il layer di ingestione deve saltare la fonte, mai inventare dati.
 
 ### football-data.org — **fonte reale di calendario/fixture future**
-- **Perché serve una fonte dedicata**: football-data.co.uk (fonte primaria di
-  questo progetto) pubblica solo CSV storici di partite già giocate — non è
-  mai stata una fonte di calendario. Verificato con una query diretta sul DB
+- **Dal 29/12/2026 è facoltativa**: il calendario, con le quote, arriva da
+  `fixtures.csv` di football-data.co.uk. Questa fonte resta utile solo per
+  vedere la giornata intera prima che l'altra la pubblichi; la stessa partita
+  dalle due fonti resta una riga sola.
+- **Perché era servita una fonte dedicata** (scritto a settembre, prima di
+  sapere di `fixtures.csv`): football-data.co.uk veniva usata solo per i CSV
+  delle partite già giocate. Verificato con una query diretta sul DB
   reale: 7.600 partite ingerite, 0 con kickoff futuro. Senza una vera fonte
   di fixture, non esiste alcuna "prossima giornata" su cui far girare
   `run_analysis_for_match` per una partita non ancora giocata.

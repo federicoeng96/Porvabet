@@ -10,7 +10,7 @@ duplicate rows, which is why every entity is looked up by a stable natural key
 
 import re
 import unicodedata
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -242,7 +242,6 @@ def ingest_historical_match(db: Session, record: HistoricalMatchRecord) -> Match
         )
         if match is not None:
             match.external_ref = record.external_ref
-            match.kickoff_utc = record.kickoff_utc
     if match is None:
         match = Match(
             season_id=season.id,
@@ -254,6 +253,7 @@ def ingest_historical_match(db: Session, record: HistoricalMatchRecord) -> Match
         db.add(match)
         db.flush()
 
+    match.kickoff_utc = record.kickoff_utc
     match.home_goals_ft = record.home_goals_ft
     match.away_goals_ft = record.away_goals_ft
     match.home_goals_ht = record.home_goals_ht
@@ -269,14 +269,11 @@ def ingest_historical_match(db: Session, record: HistoricalMatchRecord) -> Match
 
 
 def ingest_upcoming_fixture(db: Session, record: UpcomingFixtureRecord) -> Match:
-    """Persists a not-yet-played fixture (e.g. from
-    `FootballDataOrgFixtureProvider.get_next_matchday_fixtures`) as a
-    `MatchStatus.SCHEDULED` `Match` row — no goals, no odds, no stats (none
-    exist yet for a match that hasn't been played). Idempotent on
-    `external_ref`, same pattern as `ingest_historical_match`: re-running this
-    for the same fixture (e.g. a kickoff-time correction before the match is
-    played) updates the existing row rather than creating a duplicate. Never
-    overwrites a match that has since finished — see the guard below."""
+    """Persists a not-yet-played fixture as a `MatchStatus.SCHEDULED` `Match`,
+    with its current odds when the source publishes them. Idempotent: the same
+    match coming again, or from the other fixtures source (football-data.co.uk
+    and football-data.org both list it), updates one row. Never touches a match
+    that has since finished."""
     competition = get_or_create_competition(db, record.competition_code)
     season = get_or_create_season(db, competition, record.season_label)
     # football-data.org names differ from football-data.co.uk's (this
@@ -288,6 +285,15 @@ def ingest_upcoming_fixture(db: Session, record: UpcomingFixtureRecord) -> Match
 
     match = db.scalar(select(Match).where(Match.external_ref == record.external_ref))
     if match is None:
+        # A league pairing (home, away) is played once per season.
+        match = db.scalar(
+            select(Match).where(
+                Match.season_id == season.id,
+                Match.home_team_id == home_team.id,
+                Match.away_team_id == away_team.id,
+            )
+        )
+    if match is None:
         match = Match(
             season_id=season.id,
             home_team_id=home_team.id,
@@ -298,16 +304,13 @@ def ingest_upcoming_fixture(db: Session, record: UpcomingFixtureRecord) -> Match
         )
         db.add(match)
         db.flush()
-        return match
-
-    if match.status == MatchStatus.FINISHED:
-        # A later re-run of this ingestion (e.g. a stale next-matchday fetch)
-        # must never revert a since-completed match back to SCHEDULED or
-        # touch its real result — historical ingestion is the only path
-        # allowed to set FINISHED/goals for this external_ref.
+    elif match.status == MatchStatus.FINISHED:
+        # Historical ingestion is the only path allowed to write a result.
         return match
 
     match.kickoff_utc = record.kickoff_utc
+    _ingest_1x2_odds(db, match, record.odds_1x2, record.odds_captured_at)
+    _ingest_ou25_odds(db, match, record.odds_over_under_2_5, record.odds_captured_at)
     return match
 
 
@@ -332,6 +335,8 @@ def _ingest_team_stats(
         "fouls_committed": record.home_fouls if is_home else record.away_fouls,
         "yellow_cards": record.home_yellow_cards if is_home else record.away_yellow_cards,
         "red_cards": record.home_red_cards if is_home else record.away_red_cards,
+        "xg": record.home_xg if is_home else record.away_xg,
+        "xga": record.away_xg if is_home else record.home_xg,
     }
     if existing is not None:
         for field, value in values.items():
@@ -362,7 +367,12 @@ def _get_or_create_outcome(db: Session, market: Market, code: str, label: str) -
     return outcome
 
 
-def _ingest_1x2_odds(db: Session, match: Match, odds_by_bookmaker: dict[str, dict[str, float]]) -> None:
+def _ingest_1x2_odds(
+    db: Session,
+    match: Match,
+    odds_by_bookmaker: dict[str, dict[str, float]],
+    captured_at: datetime | None = None,
+) -> None:
     if not odds_by_bookmaker:
         return
     market = _get_or_create_market(db, match, MarketCategory.MATCH_RESULT, "1X2")
@@ -375,10 +385,15 @@ def _ingest_1x2_odds(db: Session, match: Match, odds_by_bookmaker: dict[str, dic
     for bookmaker, prices in odds_by_bookmaker.items():
         for raw_code, decimal_odds in prices.items():
             outcome = outcomes[code_map[raw_code]]
-            _upsert_closing_odds(db, outcome, bookmaker, decimal_odds, match.kickoff_utc)
+            _upsert_match_odds(db, outcome, bookmaker, decimal_odds, captured_at or _before(match))
 
 
-def _ingest_ou25_odds(db: Session, match: Match, odds_by_bookmaker: dict[str, dict[str, float]]) -> None:
+def _ingest_ou25_odds(
+    db: Session,
+    match: Match,
+    odds_by_bookmaker: dict[str, dict[str, float]],
+    captured_at: datetime | None = None,
+) -> None:
     if not odds_by_bookmaker:
         return
     market = _get_or_create_market(db, match, MarketCategory.TOTAL_GOALS, "Over/Under 2.5 goals")
@@ -389,12 +404,19 @@ def _ingest_ou25_odds(db: Session, match: Match, odds_by_bookmaker: dict[str, di
     }
     for bookmaker, prices in odds_by_bookmaker.items():
         for code, decimal_odds in prices.items():
-            _upsert_closing_odds(db, outcomes[code], bookmaker, decimal_odds, match.kickoff_utc)
+            _upsert_match_odds(db, outcomes[code], bookmaker, decimal_odds, captured_at or _before(match))
 
 
-def _upsert_closing_odds(
-    db: Session, outcome: MarketOutcome, bookmaker: str, decimal_odds: float, kickoff_utc
+def _before(match: Match) -> datetime:
+    """The season files don't say when a price was seen, only that it was before kickoff."""
+    return match.kickoff_utc - timedelta(hours=1)
+
+
+def _upsert_match_odds(
+    db: Session, outcome: MarketOutcome, bookmaker: str, decimal_odds: float, captured_at: datetime
 ) -> None:
+    """One row per outcome and football-data.co.uk price column: the latest value
+    seen for an upcoming match is replaced by the final one once it is played."""
     existing = db.scalar(
         select(OddsQuote).where(
             OddsQuote.market_outcome_id == outcome.id,
@@ -404,13 +426,14 @@ def _upsert_closing_odds(
     )
     if existing is not None:
         existing.decimal_odds = decimal_odds
+        existing.captured_at = captured_at
         return
     db.add(
         OddsQuote(
             market_outcome_id=outcome.id,
             bookmaker=bookmaker,
             decimal_odds=decimal_odds,
-            captured_at=kickoff_utc - timedelta(hours=1),
+            captured_at=captured_at,
             is_closing=True,
         )
     )
@@ -424,7 +447,7 @@ def ingest_live_odds_quotes(
     `Market`/`MarketOutcome` rows on demand — needed for a genuinely future
     fixture that has no historical closing-odds rows yet.
 
-    Unlike `_upsert_closing_odds` (one closing price per bookmaker, updated in
+    Unlike `_upsert_match_odds` (one closing price per bookmaker, updated in
     place), this always inserts a fresh row: a live quote is a point-in-time
     observation, and `_build_candidates_and_predictions` already picks the
     most recent `OddsQuote` per outcome, so preserving history here costs

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import AlertPopover from "./components/AlertPopover";
 import BetSlip, { type BetSlipItem } from "./components/BetSlip";
+import DataStatus from "./components/DataStatus";
 import RiskPill from "./components/RiskPill";
 import { analyzeMatchesBatch, getMatchDetail, listFixtures, listMatchesAtRiskLevel } from "./lib/api";
 import type { MatchDetailOut } from "./lib/types";
@@ -27,8 +28,8 @@ export default function HomePage() {
       setMatches(details);
     } catch (e) {
       setError(
-        `Impossibile contattare il backend (${(e as Error).message}). Verifica che l'API sia ` +
-          "avviata e che sia stato eseguito scripts/seed_dev_fixture.py o un'ingestione reale."
+        `Il motore di Porvabet non risponde (${(e as Error).message}). Chiudi il sito e riavvialo ` +
+          "con un doppio clic su Porvabet.cmd."
       );
     } finally {
       setLoading(false);
@@ -97,13 +98,7 @@ export default function HomePage() {
         </button>
       </div>
 
-      <div className="synthetic-banner">
-        I dati mostrati dipendono da cosa è stato ingerito in questo ambiente (vedi DATA_SOURCES.md).
-        Se è stato eseguito <code>scripts/seed_dev_fixture.py</code>, si tratta di dati SINTETICI di
-        test — non partite reali. La colonna quota mostra il bookmaker effettivamente disponibile nei
-        dati ingeriti (es. media di mercato storica), non necessariamente ePlay24: vedi DATA_SOURCES.md
-        per lo stato reale dell'accesso a ePlay24.
-      </div>
+      <DataStatus />
 
       <div className="controls" style={{ marginBottom: 16 }}>
         <label htmlFor="group-risk">RISCHIO GRUPPO: {groupRisk}</label>

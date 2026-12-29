@@ -2,9 +2,9 @@
 Every match/team here is fictional (SYNTHETIC), used only to verify the
 ingestion mapping logic — not real data."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.ingestion.match_ingestion import (
     FOOTBALL_DATA_ORG_TEAM_NAME_ALIASES,
@@ -395,6 +395,26 @@ def test_ingest_upcoming_fixture_never_reverts_a_finished_match(db_session):
     assert result.status == MatchStatus.FINISHED
     assert result.home_goals_ft == 2  # untouched
     assert result.kickoff_utc != datetime(2099, 1, 1, tzinfo=UTC)
+
+
+def test_the_same_fixture_from_both_sources_is_one_match(db_session):
+    """football-data.co.uk (with odds) and football-data.org name it differently."""
+    kickoff = datetime(2026, 8, 22, 14, 0, tzinfo=UTC)
+    co_uk = UpcomingFixtureRecord(
+        "EPL", "2026/2027", kickoff, "Man United", "Nott'm Forest", "football_data_co_uk:a",
+        odds_1x2={"Bet365": {"H": 1.8, "D": 3.8, "A": 4.5}}, odds_captured_at=kickoff - timedelta(days=2),
+    )  # fmt: skip
+    org = UpcomingFixtureRecord(
+        "EPL", "2026/2027", kickoff + timedelta(hours=2),
+        "Manchester United FC", "Nottingham Forest FC", "football_data_org:1",
+    )  # fmt: skip
+
+    first = ingest_upcoming_fixture(db_session, co_uk)
+    second = ingest_upcoming_fixture(db_session, org)
+
+    assert first is second
+    assert second.kickoff_utc == kickoff + timedelta(hours=2)  # latest known time wins
+    assert db_session.scalar(select(func.count()).select_from(OddsQuote)) == 3  # odds kept
 
 
 def test_historical_result_completes_the_upcoming_fixture_instead_of_duplicating(db_session):

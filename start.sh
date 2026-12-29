@@ -73,7 +73,20 @@ else
     exit 1
 fi
 
-# --- 2. Backend ------------------------------------------------------------
+# --- 2. Tabelle del database ------------------------------------------------
+step "Aggiorno le tabelle del database"
+if ! (cd "$ROOT/backend" && .venv/bin/python -m alembic upgrade head); then
+    fail "Aggiornamento delle tabelle non riuscito - vedi l'errore sopra."
+    exit 1
+fi
+
+# --- 3. Dati -------------------------------------------------------------------
+step "Scarico risultati, prossime partite e quote (circa un minuto)"
+if ! (cd "$ROOT/backend" && .venv/bin/python scripts/update_data.py); then
+    warn "Non tutti i dati sono stati scaricati: il sito usa quelli che ha gia' e dice quanto sono vecchi."
+fi
+
+# --- 4. Backend ------------------------------------------------------------
 step "Avvio il backend (FastAPI)"
 if port_open 8000; then
     warn "La porta 8000 e' gia' occupata — presumo che il backend sia gia' avviato, non ne apro un altro."
@@ -87,7 +100,7 @@ else
     ok "Backend pronto su http://localhost:8000"
 fi
 
-# --- 3. Frontend -------------------------------------------------------------
+# --- 5. Frontend -------------------------------------------------------------
 step "Avvio il frontend (Next.js)"
 if port_open 3000; then
     warn "La porta 3000 e' gia' occupata — presumo che il frontend sia gia' avviato, non ne apro un altro."
@@ -101,15 +114,7 @@ else
     ok "Frontend pronto su http://localhost:3000"
 fi
 
-# --- 4. Ingestione fixture reali ---------------------------------------------
-step "Scarico le partite reali della prossima giornata (Premier League/Serie A)"
-if grep -qE "FOOTBALL_DATA_ORG_API_KEY\s*=\s*\S|FOOTBALL_DATA_API_KEY\s*=\s*\S" "$ROOT/backend/.env"; then
-    (cd "$ROOT/backend" && .venv/bin/python scripts/ingest_upcoming_fixtures.py --competitions EPL SERIE_A)
-else
-    warn "Nessuna chiave football-data.org configurata in backend/.env — salto questo passo."
-fi
-
-# --- 5. Apri il browser -------------------------------------------------------
+# --- 6. Apri il browser -------------------------------------------------------
 step "Apro il browser"
 if command -v open >/dev/null 2>&1; then
     open "http://localhost:3000"

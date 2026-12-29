@@ -1,5 +1,6 @@
 import type {
   BatchRefreshResultOut,
+  DataStatusOut,
   MatchDetailOut,
   MatchSummaryOut,
   MatchTableRowOut,
@@ -15,6 +16,10 @@ async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error(`API ${path} failed: ${res.status} ${body}`);
   }
   return res.json() as Promise<T>;
+}
+
+export function getDataStatus(): Promise<DataStatusOut> {
+  return getJson("/data-status");
 }
 
 export function listMatchesAtRiskLevel(riskLevel: number): Promise<MatchTableRowOut[]> {

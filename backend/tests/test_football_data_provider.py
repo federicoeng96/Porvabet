@@ -55,7 +55,7 @@ def test_parse_csv_handles_kickoff_datetime():
     assert records[0].kickoff_utc.year == 2023
     assert records[0].kickoff_utc.month == 8
     assert records[0].kickoff_utc.day == 12
-    assert records[0].kickoff_utc.hour == 15
+    assert records[0].kickoff_utc.hour == 14  # the file says 15:00, UK summer time
 
 
 def test_parse_csv_skips_a_single_malformed_row_instead_of_failing_the_whole_season():

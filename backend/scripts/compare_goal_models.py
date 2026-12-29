@@ -80,14 +80,16 @@ def has_all_odds(match) -> bool:
     )
 
 
-def interval(values: np.ndarray, weeks: np.ndarray, sizes: np.ndarray | None = None) -> tuple:
-    """Mean of `values` (or sum(values) / sum(sizes)) and its 95% bootstrap interval."""
+def interval(
+    values: np.ndarray, weeks: np.ndarray, sizes: np.ndarray | None = None, level: float = 0.95
+) -> tuple:
+    """Mean of `values` (or sum(values) / sum(sizes)) and its bootstrap interval."""
     sizes = np.ones(len(values)) if sizes is None else sizes
     _, cluster = np.unique(weeks, return_inverse=True)
     totals, counts = np.bincount(cluster, values), np.bincount(cluster, sizes)
     draws = np.random.default_rng(0).integers(0, len(totals), (10_000, len(totals)))
     means = totals[draws].sum(1) / counts[draws].sum(1)
-    return totals.sum() / counts.sum(), *np.percentile(means, [2.5, 97.5])
+    return totals.sum() / counts.sum(), *np.percentile(means, [50 - 50 * level, 50 + 50 * level])
 
 
 # --- tune ---------------------------------------------------------------------

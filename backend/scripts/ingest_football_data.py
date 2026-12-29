@@ -3,7 +3,7 @@
 
 Downloads multiple seasons of Premier League and/or Serie A results + closing
 bookmaker odds and upserts them into the database via
-`app.ingestion.match_ingestion`. This is the real counterpart to
+`app.ingestion.updates`. This is the real counterpart to
 `scripts/seed_dev_fixture.py` (which is synthetic-only) — running this script
 requires actual outbound network access to football-data.co.uk.
 
@@ -26,8 +26,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.db.session import SessionLocal
-from app.ingestion.match_ingestion import ingest_historical_match
 from app.ingestion.source_registry import SOURCE_REGISTRY
+from app.ingestion.updates import update_results
 from app.models.core import Source
 from app.providers.football_data_co_uk.provider import FootballDataCoUkProvider
 
@@ -53,46 +53,17 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    labels = season_labels(*args.seasons)
     provider = FootballDataCoUkProvider()
-
-    db = SessionLocal()
-    try:
+    with SessionLocal() as db:
         _seed_sources(db)
-
-        total_ingested = 0
-        for competition in args.competitions:
-            for season_label in labels:
-                try:
-                    records = provider.get_historical_matches(competition, season_label)
-                except Exception as exc:  # noqa: BLE001 — report and continue with other seasons
-                    print(f"  [SKIP] {competition} {season_label}: {exc}")
-                    continue
-
-                ingested_this_season = 0
-                for record in records:
-                    # A SAVEPOINT per record: one malformed row must not lose every
-                    # already-ingested row from the same season (a plain db.rollback()
-                    # here would discard the whole season's uncommitted progress, not
-                    # just the bad row) — see CHANGELOG.md for how this was found.
-                    try:
-                        with db.begin_nested():
-                            ingest_historical_match(db, record)
-                    except Exception as exc:  # noqa: BLE001 — one bad row must not abort a 10-season run
-                        print(
-                            f"  [SKIP] {competition} {season_label}: malformed record "
-                            f"{record.home_team_name} vs {record.away_team_name} "
-                            f"({record.external_ref}): {exc}"
-                        )
-                        continue
-                    ingested_this_season += 1
-                db.commit()
-                total_ingested += ingested_this_season
-                print(f"  [OK]   {competition} {season_label}: {ingested_this_season} matches")
-
-        print(f"\nDone. {total_ingested} real matches ingested (source=football_data_co_uk).")
-    finally:
-        db.close()
+        outcomes = [
+            update_results(db, provider, competition, season_label)
+            for competition in args.competitions
+            for season_label in season_labels(*args.seasons)
+        ]
+    print(f"\nFine: {sum(outcomes)} file su {len(outcomes)} scaricati da football-data.co.uk.")
+    if not all(outcomes):
+        sys.exit(1)
 
 
 def _seed_sources(db) -> None:

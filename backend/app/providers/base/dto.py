@@ -37,6 +37,8 @@ class HistoricalMatchRecord:
     away_yellow_cards: int | None = None
     home_red_cards: int | None = None
     away_red_cards: int | None = None
+    home_xg: float | None = None  # football-data.co.uk publishes it since 2026/27
+    away_xg: float | None = None
 
     # Closing odds bundled with the result row (football-data.co.uk style), keyed by
     # bookmaker name -> {"H": x, "D": y, "A": z} for 1X2, plus optional totals/AH.
@@ -56,6 +58,12 @@ class UpcomingFixtureRecord:
     home_team_name: str
     away_team_name: str
     external_ref: str | None = None
+
+    # Current prices, when the source publishes them with the fixture: same shape
+    # as `HistoricalMatchRecord`, observed at `odds_captured_at`.
+    odds_1x2: dict[str, dict[str, float]] = field(default_factory=dict)
+    odds_over_under_2_5: dict[str, dict[str, float]] = field(default_factory=dict)
+    odds_captured_at: datetime | None = None
 
 
 @dataclass(frozen=True)

@@ -1,21 +1,10 @@
 # Porvabet - Setup iniziale per Windows (PowerShell)
 #
-# Esegui questo script UNA SOLA VOLTA, la prima volta che prepari il progetto
-# su questo computer. Dopo, per avviare il progetto ogni giorno, usa
-# start.ps1 (molto piu' veloce, non rifa tutto da capo).
+# NON serve aprire questo file: fai doppio clic su Porvabet.cmd, che lo esegue
+# da solo la prima volta e poi completa il resto (librerie, tabelle, dati).
 #
-# Come eseguirlo:
-#   1. Apri PowerShell nella cartella di Porvabet (tasto destro nella
-#      cartella -> "Apri in Terminale" oppure "Apri finestra PowerShell qui").
-#   2. Se e' la prima volta che esegui uno script PowerShell su questo PC,
-#      esegui prima questo comando (autorizza SOLO questa finestra, non
-#      cambia impostazioni permanenti del PC):
-#        Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-#   3. Poi esegui:
-#        .\setup.ps1
-#
-# Questo script e' pensato per essere eseguito piu' volte senza problemi
-# (non rompe nulla se lo rilanci dopo un errore, salta i passi gia' fatti).
+# Prepara: controllo dei programmi necessari, ambiente Python, database, chiavi.
+# Si puo' rieseguire senza problemi: salta i passi gia' fatti.
 
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
@@ -37,6 +26,12 @@ function Write-Fail($msg) {
     Write-Host "    ERRORE: $msg" -ForegroundColor Red
 }
 
+# In Windows PowerShell 5.1 "2>&1" con "Stop" ferma lo script al primo avviso.
+function Get-NativeOutput($command) {
+    $ErrorActionPreference = "Continue"
+    return (& $command 2>&1 | Out-String).Trim()
+}
+
 function Test-Command($name) {
     return [bool](Get-Command $name -ErrorAction SilentlyContinue)
 }
@@ -51,7 +46,7 @@ Write-Step "Controllo prerequisiti (Python, Node.js, PostgreSQL)"
 $pythonCmd = $null
 foreach ($candidate in @("python", "py")) {
     if (Test-Command $candidate) {
-        $verOutput = & $candidate --version 2>&1
+        $verOutput = Get-NativeOutput { & $candidate --version }
         if ($verOutput -match "Python (\d+)\.(\d+)") {
             $major = [int]$Matches[1]; $minor = [int]$Matches[2]
             if ($major -gt 3 -or ($major -eq 3 -and $minor -ge 11)) {
@@ -67,14 +62,14 @@ foreach ($candidate in @("python", "py")) {
 if (-not $pythonCmd) {
     Write-Fail "Python 3.11+ non trovato."
     Write-Host "    Scaricalo da https://www.python.org/downloads/ (durante l'installazione,"
-    Write-Host "    spunta 'Add python.exe to PATH'), poi riavvia PowerShell e rilancia questo script."
+    Write-Host "    spunta 'Add python.exe to PATH'), poi riavvia Porvabet."
     exit 1
 }
 
 if (-not (Test-Command "node")) {
     Write-Fail "Node.js non trovato."
     Write-Host "    Scaricalo da https://nodejs.org/ (versione LTS, va bene qualunque versione 20 o piu' recente),"
-    Write-Host "    poi riavvia PowerShell e rilancia questo script."
+    Write-Host "    poi riavvia Porvabet."
     exit 1
 } else {
     $nodeVer = (node --version) -replace "v", ""
@@ -94,14 +89,14 @@ if (-not $psqlFound) {
     Write-Host "    l'installazione ricorda la password che scegli per l'utente 'postgres'."
     Write-Host "    Se lo hai gia' installato ma 'psql' non si trova, aggiungi al PATH la cartella"
     Write-Host "    tipo 'C:\Program Files\PostgreSQL\16\bin' (Impostazioni di sistema -> Variabili"
-    Write-Host "    d'ambiente -> Path), poi riavvia PowerShell e rilancia questo script."
+    Write-Host "    d'ambiente -> Path), poi riavvia Porvabet."
     exit 1
 } else {
     Write-Ok "PostgreSQL (psql) trovato nel PATH."
 }
 
-# --- 2. Ambiente virtuale Python + dipendenze backend -------------------
-Write-Step "Preparazione ambiente Python (backend)"
+# --- 2. Ambiente virtuale Python ------------------------------------------
+Write-Step "Preparazione ambiente Python"
 Set-Location "$root\backend"
 
 if (-not (Test-Path ".venv")) {
@@ -116,20 +111,12 @@ if (-not (Test-Path $venvPython)) {
     Write-Fail "Creazione dell'ambiente virtuale fallita: $venvPython non trovato."
     exit 1
 }
-
-Write-Host "    Installo le dipendenze Python (puo' richiedere qualche minuto la prima volta)..."
-& $venvPython -m pip install --upgrade pip --quiet
-& $venvPython -m pip install -e ".[dev]" --quiet
-if ($LASTEXITCODE -ne 0) {
-    Write-Fail "Installazione delle dipendenze Python fallita - vedi l'errore sopra (spesso una connessione internet instabile: riprova)."
-    exit 1
-}
-Write-Ok "Dipendenze Python installate."
+Write-Ok "Ambiente Python pronto."
 
 # --- 3. Database PostgreSQL ---------------------------------------------
 Write-Step "Preparazione database PostgreSQL"
 Write-Host "    Ora verranno creati l'utente e i database 'porvabet'/'porvabet_test'"
-Write-Host "    (se non esistono gia' - rieseguire questo script piu' volte e' sicuro)."
+Write-Host "    (se non esistono gia')."
 Write-Host "    Se richiesto, inserisci la password dell'utente PostgreSQL 'postgres'"
 Write-Host "    (quella scelta durante l'installazione di PostgreSQL)."
 Write-Host ""
@@ -167,7 +154,7 @@ SELECT 'CREATE DATABASE porvabet_test OWNER porvabet' WHERE NOT EXISTS (SELECT F
 # il file temporaneo invece di una singola riga -c.
 $dbSetupSqlPath = Join-Path $env:TEMP "porvabet_db_setup_$PID.sql"
 Set-Content -Path $dbSetupSqlPath -Value $dbSetupSql -Encoding ASCII
-$psqlOutput = & psql -U postgres -h localhost -f $dbSetupSqlPath 2>&1
+$psqlOutput = Get-NativeOutput { & psql -U postgres -h localhost -v ON_ERROR_STOP=1 -f $dbSetupSqlPath }
 $dbOk = ($LASTEXITCODE -eq 0)
 Remove-Item $dbSetupSqlPath -ErrorAction SilentlyContinue
 
@@ -191,7 +178,7 @@ $envPath = "$root\backend\.env"
 if (-not (Test-Path $envPath)) {
     Copy-Item "$root\backend\.env.example" $envPath
     Write-Warn "Creato backend\.env da .env.example - ora si aprira' con Blocco Note."
-    Write-Host "    Compila (o lascia vuote per ora) le chiavi Betfair/football-data.org."
+    Write-Host "    Le chiavi sono tutte facoltative: puoi lasciarle vuote e chiudere."
     Write-Host "    DATABASE_URL e' gia' corretto per il database appena creato, non toccarlo."
     Write-Host ""
     Start-Process notepad.exe $envPath
@@ -200,77 +187,7 @@ if (-not (Test-Path $envPath)) {
     Write-Ok "backend\.env gia' presente - non lo tocco (per non perdere le tue chiavi)."
 }
 
-# --- 5. Migrazioni database ----------------------------------------------
-Write-Step "Applico le migrazioni del database (creazione tabelle)"
-& $venvPython -m alembic upgrade head
-if ($LASTEXITCODE -ne 0) {
-    Write-Fail "alembic upgrade head fallito - vedi l'errore sopra."
-    Write-Host "    Errore comune: se DATABASE_URL in backend\.env punta a un database diverso da"
-    Write-Host "    quello appena creato, correggilo e rilancia questo script."
-    exit 1
-}
-Write-Ok "Tabelle create/aggiornate."
-
-# --- 5bis. Storico multi-stagione (facoltativo ma consigliato) -----------
-Write-Step "Storico multi-stagione (facoltativo ma consigliato)"
-Write-Host "    Senza storico, il motore rifiuta di calcolare previsioni (servono almeno"
-Write-Host "    alcune decine di partite passate per stimare la forza delle squadre - il"
-Write-Host "    messaggio d'errore che vedresti e' proprio questo, non un bug)."
-Write-Host "    Scarica risultati, corner, cartellini, falli e quote di chiusura reali per"
-Write-Host "    Premier League e Serie A (dal 2015/16 alla stagione in corso) da"
-Write-Host "    football-data.co.uk - non serve nessuna chiave/registrazione (fonte diversa"
-Write-Host "    da football-data.org usata per le partite future), richiede una decina di"
-Write-Host "    minuti e una connessione internet. Sicuro da rilanciare piu' volte (non"
-Write-Host "    duplica le partite gia' presenti)."
-$histAnswer = Read-Host "    Scaricare lo storico ora? [S/n]"
-if ($histAnswer -eq "" -or $histAnswer -match "^[sS]") {
-    & $venvPython scripts\ingest_football_data.py
-    if ($LASTEXITCODE -ne 0) {
-        Write-Warn "Ingestione storico non completata del tutto - vedi i messaggi sopra."
-        Write-Host "    Puoi rilanciarla in qualunque momento con:"
-        Write-Host "    backend\.venv\Scripts\python.exe scripts\ingest_football_data.py"
-    } else {
-        Write-Ok "Storico multi-stagione scaricato."
-    }
-} else {
-    Write-Warn "Storico saltato - il motore non produrra' previsioni finche' non lo scarichi."
-    Write-Host "    Puoi farlo in qualunque momento (da dentro la cartella backend, con il"
-    Write-Host "    venv attivo) con:"
-    Write-Host "    .venv\Scripts\python.exe scripts\ingest_football_data.py"
-}
-
-# --- 6. Frontend ----------------------------------------------------------
-Write-Step "Preparazione frontend (Node.js)"
-Set-Location "$root\frontend"
-
-$envLocalPath = "$root\frontend\.env.local"
-if (-not (Test-Path $envLocalPath)) {
-    Copy-Item "$root\frontend\.env.local.example" $envLocalPath
-    Write-Ok "Creato frontend\.env.local (punta al backend locale, nessuna modifica necessaria)."
-} else {
-    Write-Ok "frontend\.env.local gia' presente."
-}
-
-Write-Host "    Installo le dipendenze del frontend (puo' richiedere qualche minuto)..."
-npm install --silent
-if ($LASTEXITCODE -ne 0) {
-    Write-Fail "npm install fallito - vedi l'errore sopra (spesso una connessione internet instabile: riprova)."
-    exit 1
-}
-Write-Ok "Dipendenze frontend installate."
-
 Set-Location $root
-
 Write-Host ""
-Write-Host "=================================================="
-Write-Host " Setup completato." -ForegroundColor Green
-Write-Host "=================================================="
-Write-Host ""
-Write-Host "Se non hai ancora compilato backend\.env con le tue chiavi Betfair/"
-Write-Host "football-data.org, puoi farlo ora (apri il file con Blocco Note) - o lasciarlo"
-Write-Host "vuoto e farlo dopo, il progetto degrada semplicemente mostrando 'n/d' finche'"
-Write-Host "quelle chiavi non ci sono."
-Write-Host ""
-Write-Host "Per avviare il progetto (ogni volta, d'ora in poi), esegui:"
-Write-Host "    .\start.ps1" -ForegroundColor Cyan
-Write-Host ""
+Write-Ok "Preparazione iniziale completata."
+exit 0

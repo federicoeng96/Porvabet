@@ -1,3 +1,12 @@
+export interface DataStatusOut {
+  results_updated_at: string | null;
+  odds_updated_at: string | null;
+  last_result_at: string | null;
+  upcoming_matches: number;
+  upcoming_with_odds: number;
+  warnings: string[]; // ready to show, in Italian
+}
+
 export interface AlertOut {
   level: "NONE" | "INTERESTING" | "STRONG";
   discrepancy_pct: number;

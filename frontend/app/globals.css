@@ -46,14 +46,21 @@ body {
   margin: 0;
 }
 
-.synthetic-banner {
-  background: #4a2f13;
-  border: 1px solid #8a5a1f;
-  color: #ffd699;
+.data-status {
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  color: var(--muted);
   padding: 8px 14px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.6;
   margin-bottom: 16px;
+}
+
+.data-status-old {
+  background: #4a2f13;
+  border-color: #8a5a1f;
+  color: #ffd699;
 }
 
 .controls {

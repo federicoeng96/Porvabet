@@ -133,6 +133,25 @@ mercato**: il ROI non è distinguibile da quello di prima e il CLV resta negativ
 Sul 2019/20–2024/25: ROI da −7.2% (8.037 giocate) a −4.7% (5.304), CLV da −6.1% a
 −4.9%.
 
+### xG: provato, non attivato
+
+football-data.co.uk pubblica l'xG solo dalla stagione 2026/27. Provato con
+`scripts/compare_xg.py`, regola scritta prima dei risultati: tre modi di usarlo,
+nessun parametro regolato, attivazione solo se il log loss 1X2 + O/U scende con
+tutto l'intervallo sotto zero (98,3% invece di 95%, perché i tentativi sono tre).
+329 partite del 2026/27, ognuna prevista con l'xG delle partite precedenti.
+
+| Uso dell'xG | Differenza di log loss | Intervallo 98,3% | Quanto cambiano le probabilità |
+|---|---|---|---|
+| al posto dei gol | +0.00006 | −0.00002, +0.00016 | 0,02 punti |
+| metà gol, metà xG | +0.00006 | −0.00001, +0.00014 | 0,01 punti |
+| al posto dei gol, contato 10 volte | −0.00030 | −0.00076, +0.00026 | 0,11 punti |
+
+Nessuno migliora in modo misurabile, quindi **il modello non usa l'xG**. Il motivo
+è che le quote di chiusura passate pesano già molto più dei gol: cambiare i gol con
+l'xG sposta le previsioni di pochi centesimi di punto. I dati restano salvati: con
+una o due stagioni intere si può rifare la prova.
+
 ## Risultati del modello solo gol — 12 stagioni, fino al 27/12/2026
 
 Modello usato fino al 29/12/2026: si riproduce con `MARKET_RATINGS_ENABLED=false`.

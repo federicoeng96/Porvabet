@@ -34,18 +34,23 @@ This provider has been verified with a real HTTP GET against the live site
 
 import io
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from zoneinfo import ZoneInfo
 
 import httpx
 import pandas as pd
 
 from app.models.enums import DataSourceCategory
-from app.providers.base.dto import HistoricalMatchRecord
+from app.providers.base.dto import HistoricalMatchRecord, UpcomingFixtureRecord
 from app.providers.base.sports_data_provider import SportsDataProvider
 
 logger = logging.getLogger(__name__)
 
 BASE_URL = "https://www.football-data.co.uk/mmz4281"
+# Next matches of every league with pre-closing odds, same columns as the season
+# files minus the results. Refreshed by the site a few times a week.
+FIXTURES_URL = "https://www.football-data.co.uk/fixtures.csv"
+SOURCE_TIME_ZONE = ZoneInfo("Europe/London")  # kickoff times, Serie A included
 
 # Competition code -> football-data.co.uk division code.
 COMPETITION_TO_DIV = {
@@ -58,6 +63,20 @@ def season_label_to_code(season_label: str) -> str:
     """"2024/2025" -> "2425"."""
     start, end = season_label.split("/")
     return f"{start[-2:]}{end[-2:]}"
+
+
+def season_label_for(day: date) -> str:
+    """Seasons run July to June."""
+    start = day.year if day.month >= 7 else day.year - 1
+    return f"{start}/{start + 1}"
+
+
+def _decode(content: bytes) -> str:
+    """The files are UTF-8 with a BOM or latin-1, depending on the season."""
+    try:
+        return content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return content.decode("latin-1").removeprefix("\u00ef\u00bb\u00bf")
 
 
 class FootballDataCoUkProvider(SportsDataProvider):
@@ -90,7 +109,49 @@ class FootballDataCoUkProvider(SportsDataProvider):
         url = self.build_csv_url(competition_code, season_label)
         response = self._client.get(url)
         response.raise_for_status()
-        return self.parse_csv(response.text, competition_code, season_label)
+        return self.parse_csv(_decode(response.content), competition_code, season_label)
+
+    def get_next_fixtures(self) -> list[UpcomingFixtureRecord]:
+        """Next Premier League and Serie A matches with their current odds."""
+        response = self._client.get(FIXTURES_URL)
+        response.raise_for_status()
+        return self.parse_fixtures_csv(_decode(response.content), datetime.now(UTC))
+
+    def parse_fixtures_csv(self, csv_text: str, now: datetime) -> list[UpcomingFixtureRecord]:
+        df = pd.read_csv(io.StringIO(csv_text))
+        missing = {"Div", "Date", "HomeTeam", "AwayTeam"} - set(df.columns)
+        if missing:  # an error page, or a changed layout: never "no matches today"
+            raise ValueError(f"football-data.co.uk fixtures.csv: missing columns {sorted(missing)}")
+
+        competition_by_div = {div: code for code, div in COMPETITION_TO_DIV.items()}
+        records: list[UpcomingFixtureRecord] = []
+        for row_position, (_, row) in enumerate(df.iterrows()):
+            competition_code = competition_by_div.get(str(row["Div"]).strip())
+            home, away = _safe_str(row["HomeTeam"]), _safe_str(row["AwayTeam"])
+            if competition_code is None or home is None or away is None:
+                continue
+            try:
+                kickoff = _parse_kickoff(row["Date"], row.get("Time"))
+            except ValueError as exc:
+                logger.warning("football-data.co.uk fixtures.csv: skipping row %d (%s)", row_position, exc)
+                continue
+            if kickoff <= now:  # the file keeps matches already played
+                continue
+            season_label = season_label_for(kickoff.date())
+            records.append(
+                UpcomingFixtureRecord(
+                    competition_code=competition_code,
+                    season_label=season_label,
+                    kickoff_utc=kickoff,
+                    home_team_name=home,
+                    away_team_name=away,
+                    external_ref=f"football_data_co_uk:{competition_code}:{season_label}:{home}:{away}",
+                    odds_1x2=_extract_1x2_odds(row),
+                    odds_over_under_2_5=_extract_ou25_odds(row),
+                    odds_captured_at=now,
+                )
+            )
+        return records
 
     def parse_csv(
         self, csv_text: str, competition_code: str, season_label: str
@@ -126,6 +187,8 @@ class FootballDataCoUkProvider(SportsDataProvider):
                         away_yellow_cards=_safe_int(row.get("AY")),
                         home_red_cards=_safe_int(row.get("HR")),
                         away_red_cards=_safe_int(row.get("AR")),
+                        home_xg=_safe_float(row.get("HxG")),
+                        away_xg=_safe_float(row.get("AxG")),
                         closing_odds_1x2=_extract_1x2_odds(row),
                         closing_odds_over_under_2_5=_extract_ou25_odds(row),
                         external_ref=(
@@ -173,7 +236,7 @@ def _parse_kickoff(date_value: object, time_value: object) -> datetime:
     for date_fmt in ("%d/%m/%Y", "%d/%m/%y"):
         try:
             dt = datetime.strptime(f"{date_str} {time_str}", f"{date_fmt} %H:%M")
-            return dt.replace(tzinfo=UTC)
+            return dt.replace(tzinfo=SOURCE_TIME_ZONE).astimezone(UTC)
         except ValueError:
             continue
     raise ValueError(f"Unrecognized date/time format: {date_value!r} {time_value!r}")
@@ -242,7 +305,7 @@ def _extract_1x2_odds(row: pd.Series) -> dict[str, dict[str, float]]:
     for prefix, name in {**_KNOWN_BOOKMAKER_PREFIXES, **_KNOWN_CLOSING_BOOKMAKER_PREFIXES}.items():
         h, d, a = f"{prefix}H", f"{prefix}D", f"{prefix}A"
         if h in row.index and d in row.index and a in row.index:
-            h_val, d_val, a_val = _safe_int_odds(row[h]), _safe_int_odds(row[d]), _safe_int_odds(row[a])
+            h_val, d_val, a_val = _safe_odds(row[h]), _safe_odds(row[d]), _safe_odds(row[a])
             if h_val is not None and d_val is not None and a_val is not None:
                 result[name] = {"H": h_val, "D": d_val, "A": a_val}
     return result
@@ -253,16 +316,22 @@ def _extract_ou25_odds(row: pd.Series) -> dict[str, dict[str, float]]:
     for prefix, name in {**_KNOWN_BOOKMAKER_PREFIXES, **_KNOWN_CLOSING_BOOKMAKER_PREFIXES}.items():
         over_col, under_col = f"{prefix}>2.5", f"{prefix}<2.5"
         if over_col in row.index and under_col in row.index:
-            over_val, under_val = _safe_int_odds(row[over_col]), _safe_int_odds(row[under_col])
+            over_val, under_val = _safe_odds(row[over_col]), _safe_odds(row[under_col])
             if over_val is not None and under_val is not None:
                 result[name] = {"OVER": over_val, "UNDER": under_val}
     return result
 
 
-def _safe_int_odds(value: object) -> float | None:
+def _safe_float(value: object) -> float | None:
     if value is None or (isinstance(value, float) and pd.isna(value)):
         return None
     try:
         return float(value)
     except (ValueError, TypeError):
         return None
+
+
+def _safe_odds(value: object) -> float | None:
+    """The source writes 0 (or 1) where it has no price."""
+    odds = _safe_float(value)
+    return odds if odds is not None and odds > 1.0 else None
