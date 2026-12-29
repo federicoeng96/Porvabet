@@ -285,7 +285,7 @@ backend/
     providers/       # 5 interfacce astratte + implementazioni per categoria (v. DATA_SOURCES.md)
     ingestion/        # mapping DTO provider -> righe DB, idempotente
     engine/
-      statistical/    # Dixon-Coles Poisson (1X2/O-U/BTTS) + PoissonCountModel (corner/cartellini)
+      statistical/    # Dixon-Coles Poisson (1X2/O-U/BTTS), forza squadre da quote passate + PoissonCountModel (corner/cartellini)
       decision/       # fair odds, value, risk score, selezione, riconciliazione formazioni,
                       # count_market_estimates.py (stime corner/cartellini SENZA value — v. sotto)
       intelligence/   # segnali qualitativi (interfaccia, non ancora popolata — v. ROADMAP)

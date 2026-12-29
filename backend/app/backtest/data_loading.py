@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.core import Competition, Season
+from app.models.enums import MarketCategory
 from app.models.market import Market, MarketOutcome, OddsQuote
 from app.models.match import Match
 from app.providers.base.dto import HistoricalMatchRecord
@@ -38,36 +39,48 @@ def load_season_matches(
     )
 
 
-def load_goal_records(db: Session, competition_code: str, matches: list[Match]) -> list[HistoricalMatchRecord]:
-    records = []
-    for m in matches:
-        market_rows = db.scalars(select(Market).where(Market.match_id == m.id)).all()
-        odds_1x2: dict[str, dict[str, float]] = {}
-        odds_ou: dict[str, dict[str, float]] = {}
-        for market in market_rows:
-            cat = market.category.value if hasattr(market.category, "value") else market.category
-            outcomes = db.scalars(select(MarketOutcome).where(MarketOutcome.market_id == market.id)).all()
-            for outcome in outcomes:
-                quotes = db.scalars(select(OddsQuote).where(OddsQuote.market_outcome_id == outcome.id)).all()
-                for q in quotes:
-                    if cat == "MATCH_RESULT":
-                        code_map = {"HOME": "H", "DRAW": "D", "AWAY": "A"}
-                        odds_1x2.setdefault(q.bookmaker, {})[code_map[outcome.code]] = q.decimal_odds
-                    elif cat == "TOTAL_GOALS":
-                        odds_ou.setdefault(q.bookmaker, {})[outcome.code] = q.decimal_odds
-        records.append(
-            HistoricalMatchRecord(
-                competition_code=competition_code,
-                season_label="multi",
-                kickoff_utc=m.kickoff_utc,
-                home_team_name=m.home_team.name,
-                away_team_name=m.away_team.name,
-                home_goals_ft=m.home_goals_ft,
-                away_goals_ft=m.away_goals_ft,
-                home_goals_ht=m.home_goals_ht,
-                away_goals_ht=m.away_goals_ht,
-                closing_odds_1x2=odds_1x2,
-                closing_odds_over_under_2_5=odds_ou,
-            )
+def load_quotes_by_match(
+    db: Session, match_ids: list[int], bookmakers: tuple[str, ...] | None = None
+) -> dict[int, tuple[dict[str, dict[str, float]], dict[str, dict[str, float]]]]:
+    """match_id -> (1X2 odds, over/under 2.5 odds), each `{bookmaker: {outcome: odds}}`.
+    One query: a goals-model fit needs the quotes of thousands of matches."""
+    query = (
+        select(Market.match_id, Market.category, MarketOutcome.code, OddsQuote.bookmaker, OddsQuote.decimal_odds)
+        .join(MarketOutcome, MarketOutcome.market_id == Market.id)
+        .join(OddsQuote, OddsQuote.market_outcome_id == MarketOutcome.id)
+        .where(
+            Market.match_id.in_(match_ids),
+            Market.category.in_([MarketCategory.MATCH_RESULT, MarketCategory.TOTAL_GOALS]),
         )
-    return records
+        .order_by(Market.id, MarketOutcome.id, OddsQuote.id)
+    )
+    if bookmakers is not None:
+        query = query.where(OddsQuote.bookmaker.in_(bookmakers))
+    quotes = {match_id: ({}, {}) for match_id in match_ids}
+    for match_id, category, code, bookmaker, decimal_odds in db.execute(query):
+        result, over_under = quotes[match_id]
+        if category == MarketCategory.MATCH_RESULT:
+            result.setdefault(bookmaker, {})[{"HOME": "H", "DRAW": "D", "AWAY": "A"}[code]] = decimal_odds
+        else:
+            over_under.setdefault(bookmaker, {})[code] = decimal_odds
+    return quotes
+
+
+def load_goal_records(db: Session, competition_code: str, matches: list[Match]) -> list[HistoricalMatchRecord]:
+    quotes = load_quotes_by_match(db, [m.id for m in matches])
+    return [
+        HistoricalMatchRecord(
+            competition_code=competition_code,
+            season_label="multi",
+            kickoff_utc=m.kickoff_utc,
+            home_team_name=m.home_team.name,
+            away_team_name=m.away_team.name,
+            home_goals_ft=m.home_goals_ft,
+            away_goals_ft=m.away_goals_ft,
+            home_goals_ht=m.home_goals_ht,
+            away_goals_ht=m.away_goals_ht,
+            closing_odds_1x2=quotes[m.id][0],
+            closing_odds_over_under_2_5=quotes[m.id][1],
+        )
+        for m in matches
+    ]

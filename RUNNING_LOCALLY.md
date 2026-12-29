@@ -233,8 +233,9 @@ rosso, quello spiega cosa non ha funzionato. Due cause comuni:
    `backend\.env` e rilancia `.\start.ps1`.
 
 **Le previsioni non tengono conto delle ultime giornate** — lo storico non si
-aggiorna da solo. Ogni tanto (una volta a settimana basta) scarica i risultati
-della stagione in corso, dalla cartella `backend`:
+aggiorna da solo, e il modello si basa soprattutto sulle quote dell'ultimo mese.
+Una volta a settimana scarica risultati e quote della stagione in corso, dalla
+cartella `backend`:
 ```powershell
 .venv\Scripts\python.exe scripts\ingest_football_data.py --seasons 2026 2026
 ```

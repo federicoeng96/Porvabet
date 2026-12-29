@@ -45,6 +45,11 @@ class Settings(BaseSettings):
     # TheOddsApiOddsProvider.is_available() returns False.
     the_odds_api_key: str | None = None
 
+    # Goals model: team strengths from past closing odds (MarketRatingsModel).
+    # On because it beat the goals-only model on the 2025/26-2026/27 final check
+    # (BACKTEST_SPEC.md). MARKET_RATINGS_ENABLED=false brings the old one back.
+    market_ratings_enabled: bool = True
+
     cors_allow_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
 
     # The API has no login: it must only answer this PC. start.ps1/start.sh bind

@@ -36,6 +36,9 @@ class GoalMatchInput:
     home_goals: int
     away_goals: int
     match_date: date
+    # Expected goals implied by THIS match's closing odds; read only by
+    # `MarketRatingsModel`, and only once the match is in the past.
+    market_goals: tuple[float, float] | None = None
 
 
 @dataclass

@@ -83,7 +83,59 @@ Player props non sono ancora nel backtest (nessun modello player-level
 implementato, v. MODEL_SPEC.md/ROADMAP) — la funzione `segment` è già pronta a
 riceverli quando esisteranno.
 
-## Risultati attuali — 12 stagioni, fino al 27/12/2026
+## Modello con le quote passate (attivo dal 29/12/2026)
+
+`MarketRatingsModel` ricava la forza delle squadre anche dalle quote di chiusura
+delle partite **già giocate** (v. MODEL_SPEC.md). Confronto riproducibile con
+`scripts/compare_goal_models.py`.
+
+**Regole fissate prima di vedere i risultati**
+- Parametri scelti solo sulle stagioni 2017/18–2024/25 (2015/16 e 2016/17 servono
+  da addestramento), con la somma più bassa dei log loss 1X2 e O/U 2.5 dei due
+  campionati, 39 combinazioni diverse provate.
+- Verifica finale su 2025/26 e 2026/27, eseguita una volta sola a parametri
+  bloccati.
+- Attivazione solo se quella somma migliora con l'intervallo al 95% tutto sotto
+  zero e nessun singolo campionato/mercato peggiora in modo significativo.
+- Intervalli: bootstrap per settimana. Mercato: quota media, tolto il margine.
+
+**Verifica finale — log loss (più basso è meglio)**
+
+| Segmento | Partite | Solo gol | Con quote passate | Pre-partita | Chiusura | Differenza nuovo − vecchio (IC95%) |
+|---|---|---|---|---|---|---|
+| Serie A 1X2 | 539 | 0.9764 | **0.9636** | 0.9630 | 0.9630 | −0.0128 (−0.0254, −0.0011) |
+| Serie A O/U 2.5 | 539 | 0.7004 | **0.6934** | 0.6887 | 0.6886 | −0.0070 (−0.0187, +0.0046) |
+| EPL 1X2 | 549 | 1.0457 | **1.0273** | 1.0238 | 1.0205 | −0.0185 (−0.0646, +0.0156) |
+| EPL O/U 2.5 | 549 | 0.6986 | **0.6860** | 0.6892 | 0.6869 | −0.0126 (−0.0282, +0.0002) |
+| **Somma, due campionati** | 1.088 | | | | | **−0.0255 (−0.0504, −0.0055)** |
+
+Regola rispettata: **modello attivato**. Log loss 1X2 a tre esiti, quindi non
+confrontabile con la tabella per singolo esito della sezione seguente.
+
+**Quanto è solido.** Preso da solo, solo Serie A 1X2 supera l'incertezza. Una
+partita (Nottingham Forest–Coventry 0-1 del 19/09/2026) vale circa un terzo del
+guadagno: il vecchio modello dava quasi 0% alla neopromossa, il nuovo 23%.
+Togliendo le 3 partite più estreme la differenza è −0.0126 (−0.0266, +0.0013),
+togliendone 10 è −0.0138 (−0.0266, −0.0013). Sul 2019/20–2024/25 (4.542 partite)
+è −0.0301 (−0.0411, −0.0205), significativa in tutti e quattro i segmenti; quelle
+stagioni sono però servite anche a scegliere i parametri.
+
+**Scommesse (1 unità su ogni esito con valore > 0 alla quota media pre-partita)**
+
+| Verifica finale | Giocate | ROI (IC95%) | CLV (IC95%) |
+|---|---|---|---|
+| Solo gol | 1.752 | −2.2% (−8.2, +3.9) | −7.8% (−8.3, −7.3) |
+| Con quote passate | 827 | −6.2% (−15.9, +4.1) | −6.1% (−6.7, −5.5) |
+
+CLV = quota presa contro quota media di chiusura senza margine. Puntando su tutti
+gli esiti senza scegliere sarebbe −6.9%. **Il modello stima meglio ma non batte il
+mercato**: il ROI non è distinguibile da quello di prima e il CLV resta negativo.
+Sul 2019/20–2024/25: ROI da −7.2% (8.037 giocate) a −4.7% (5.304), CLV da −6.1% a
+−4.9%.
+
+## Risultati del modello solo gol — 12 stagioni, fino al 27/12/2026
+
+Modello usato fino al 29/12/2026: si riproduce con `MARKET_RATINGS_ENABLED=false`.
 
 Backtest walk-forward (refit ogni 7 giorni) su **8.690 partite reali**: 2015/16–
 2025/26 complete più la 2026/27 in corso. 8.498 valutate (4.255 Premier League,

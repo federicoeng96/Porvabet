@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from app.backtest.metrics import BetRecord
 from app.backtest.persistence import persist_backtest_run
+from app.config import settings
 from app.engine.decision.analysis_runner import (
     MIN_TRAINING_MATCHES,
     InsufficientDataError,
@@ -23,7 +24,7 @@ from app.ingestion.match_ingestion import (
 from app.models.enums import MarketCategory, MatchStatus, ModelFamily
 from app.models.market import Market, MarketOutcome, OddsQuote
 from app.models.match import Match
-from app.models.prediction import Alert, AnalysisVersion, Prediction, RiskSelection
+from app.models.prediction import Alert, AnalysisVersion, ModelVersion, Prediction, RiskSelection
 from app.providers.base.dto import HistoricalMatchRecord, OddsQuoteRecord
 
 SYNTHETIC_TEAMS = ["Synth A", "Synth B", "Synth C", "Synth D"]
@@ -382,7 +383,7 @@ def test_model_fit_cache_reuses_the_fit_across_matches_sharing_a_kickoff_slot(db
     dataset. Two matches that kick off at the exact same timestamp in the same
     competition deterministically share the same training set, so
     `model_fit_cache` must fit only once for both, not twice."""
-    from app.engine.statistical.dixon_coles import DixonColesModel
+    from app.engine.statistical.market_ratings import MarketRatingsModel
 
     n_rounds = (MIN_TRAINING_MATCHES // 2) + 6
     matches = _seed_matches(db_session, n_rounds=n_rounds)
@@ -409,14 +410,14 @@ def test_model_fit_cache_reuses_the_fit_across_matches_sharing_a_kickoff_slot(db
     db_session.flush()
 
     fit_calls = 0
-    original_fit = DixonColesModel.fit
+    original_fit = MarketRatingsModel.fit
 
     def counting_fit(self, *args, **kwargs):
         nonlocal fit_calls
         fit_calls += 1
         return original_fit(self, *args, **kwargs)
 
-    monkeypatch.setattr(DixonColesModel, "fit", counting_fit)
+    monkeypatch.setattr(MarketRatingsModel, "fit", counting_fit)
 
     cache: dict = {}
     result_1 = run_analysis_for_match(db_session, match_1.id, model_fit_cache=cache)
@@ -433,7 +434,7 @@ def test_model_fit_cache_omitted_still_refits_every_time(db_session, monkeypatch
     """Backward-compatibility guarantee: no cache passed (the single-match
     `/analyze` endpoint's behavior) means every call fits fresh, exactly as
     before this optimization existed."""
-    from app.engine.statistical.dixon_coles import DixonColesModel
+    from app.engine.statistical.market_ratings import MarketRatingsModel
 
     n_rounds = (MIN_TRAINING_MATCHES // 2) + 6
     matches = _seed_matches(db_session, n_rounds=n_rounds)
@@ -453,14 +454,14 @@ def test_model_fit_cache_omitted_still_refits_every_time(db_session, monkeypatch
     db_session.flush()
 
     fit_calls = 0
-    original_fit = DixonColesModel.fit
+    original_fit = MarketRatingsModel.fit
 
     def counting_fit(self, *args, **kwargs):
         nonlocal fit_calls
         fit_calls += 1
         return original_fit(self, *args, **kwargs)
 
-    monkeypatch.setattr(DixonColesModel, "fit", counting_fit)
+    monkeypatch.setattr(MarketRatingsModel, "fit", counting_fit)
 
     run_analysis_for_match(db_session, match_1.id)  # no model_fit_cache passed
     db_session.flush()
@@ -483,3 +484,61 @@ def test_rerunning_analysis_supersedes_previous_version(db_session):
     second_version = db_session.get(AnalysisVersion, second.analysis_version_id)
     assert first_version.is_current is False
     assert second_version.is_current is True
+
+
+def _set_closing_odds(db_session, match, home: float, draw: float, away: float) -> None:
+    for category, prices in (
+        (MarketCategory.MATCH_RESULT, {"HOME": home, "DRAW": draw, "AWAY": away}),
+        (MarketCategory.TOTAL_GOALS, {"OVER": 1.9, "UNDER": 1.9}),
+    ):
+        market = db_session.scalar(select(Market).where(Market.match_id == match.id, Market.category == category))
+        for code, price in prices.items():
+            outcome = db_session.scalar(
+                select(MarketOutcome).where(MarketOutcome.market_id == market.id, MarketOutcome.code == code)
+            )
+            db_session.add(
+                OddsQuote(
+                    market_outcome_id=outcome.id,
+                    bookmaker="Market Average (closing)",
+                    decimal_odds=price,
+                    captured_at=match.kickoff_utc,
+                )
+            )
+    db_session.flush()
+
+
+def _goal_probabilities(db_session, match) -> tuple[str, list[float]]:
+    result = run_analysis_for_match(db_session, match.id)
+    db_session.flush()
+    rows = db_session.execute(
+        select(ModelVersion.version_label, Prediction.probability)
+        .join(Prediction, Prediction.model_version_id == ModelVersion.id)
+        .where(
+            Prediction.analysis_version_id == result.analysis_version_id,
+            ModelVersion.market_category == "MATCH_RESULT,TOTAL_GOALS",
+        )
+        .order_by(Prediction.id)
+    ).all()
+    return rows[0].version_label, [r.probability for r in rows]
+
+
+def test_analysis_learns_from_past_closing_odds_but_never_from_its_own(db_session):
+    matches = _seed_matches(db_session, n_rounds=(MIN_TRAINING_MATCHES // 2) + 6)
+    target, previous = matches[-1], matches[-3]
+    assert previous.kickoff_utc < target.kickoff_utc
+
+    label, baseline = _goal_probabilities(db_session, target)
+    assert label.startswith("market_ratings-")
+
+    _set_closing_odds(db_session, target, home=1.05, draw=15.0, away=40.0)
+    assert _goal_probabilities(db_session, target)[1] == baseline
+
+    _set_closing_odds(db_session, previous, home=1.3, draw=5.5, away=11.0)
+    assert _goal_probabilities(db_session, target)[1] != baseline
+
+
+def test_market_ratings_can_be_switched_off(db_session, monkeypatch):
+    matches = _seed_matches(db_session, n_rounds=(MIN_TRAINING_MATCHES // 2) + 6)
+    monkeypatch.setattr(settings, "market_ratings_enabled", False)
+    label, _ = _goal_probabilities(db_session, matches[-1])
+    assert label.startswith("dixon_coles-")

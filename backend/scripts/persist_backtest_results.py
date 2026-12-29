@@ -41,6 +41,7 @@ from app.backtest.persistence import persist_backtest_run
 from app.backtest.runner import REFIT_BATCH_DAYS, run_walk_forward_backtest
 from app.db.session import SessionLocal
 from app.engine.statistical.count_market_model import CountMatchInput, PoissonCountModel
+from app.engine.statistical.market_ratings import active_goals_model
 from app.models.core import Competition
 from app.models.enums import ModelFamily
 from app.models.match import Match
@@ -51,7 +52,7 @@ ALL_SEASONS = {
     "2020/2021", "2021/2022", "2022/2023", "2023/2024", "2024/2025",
     "2025/2026", "2026/2027",
 }
-VERSION_LABEL = "2026.12.29-12-seasons"  # ModelVersion.version_label is varchar(32)
+VERSION_LABEL = "2026.12.29-market-ratings"  # ModelVersion.version_label is varchar(32)
 
 
 def _season_matches(db, competition_code: str) -> list[Match]:
@@ -102,7 +103,11 @@ def persist_goal_markets(db, competition_code: str) -> None:
         print(f"{competition_code}: no resolved goal-market predictions, skipping")
         return
 
-    hyperparameters = {"refit_batch_days": REFIT_BATCH_DAYS, "seasons": sorted(ALL_SEASONS)}
+    hyperparameters = {
+        "goals_model": type(active_goals_model()).__name__,
+        "refit_batch_days": REFIT_BATCH_DAYS,
+        "seasons": sorted(ALL_SEASONS),
+    }
     leakage_note = (
         "Walk-forward: model refit only on matches strictly before each batch's "
         "earliest kickoff (see app/backtest/runner.py docstring)."

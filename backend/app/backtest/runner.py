@@ -19,6 +19,7 @@ computed only from predictions already resolved earlier in the walk-forward
 loop (never from the current or future match), which is itself leak-free.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -26,6 +27,11 @@ from app.backtest.metrics import BetRecord, brier_score
 from app.engine.decision.risk_score import RiskFactors
 from app.engine.decision.selection import Candidate, build_risk_ladder
 from app.engine.statistical.dixon_coles import DixonColesModel, GoalMatchInput
+from app.engine.statistical.market_ratings import (
+    PINNACLE_UNRELIABLE_SINCE,
+    active_goals_model,
+    implied_goals_from_quotes,
+)
 from app.providers.base.dto import HistoricalMatchRecord
 
 MIN_TRAINING_MATCHES = 80
@@ -43,11 +49,6 @@ BOOKMAKER_PREFERENCE = [
     "Market Average",
     "Bet365",
 ]
-# football-data.co.uk (data.php): since this date Pinnacle's feed is
-# "systematically out of date relative to odds for other bookmakers, including
-# both the pre-closing and closing odds". Betting into stale prices would
-# fabricate an edge that never existed, so Pinnacle is ignored from here on.
-PINNACLE_UNRELIABLE_SINCE = date(2025, 7, 23)
 
 
 @dataclass(frozen=True)
@@ -70,14 +71,21 @@ class MatchCandidates:
     candidates: list[Candidate]
 
 
-def _to_goal_input(m: HistoricalMatchRecord) -> GoalMatchInput:
-    return GoalMatchInput(
-        home_team=m.home_team_name,
-        away_team=m.away_team_name,
-        home_goals=m.home_goals_ft,
-        away_goals=m.away_goals_ft,
-        match_date=m.kickoff_utc.date(),
+def _to_goal_inputs(matches: list[HistoricalMatchRecord]) -> list[GoalMatchInput]:
+    market_goals = implied_goals_from_quotes(
+        [(m.kickoff_utc.date(), m.closing_odds_1x2, m.closing_odds_over_under_2_5) for m in matches]
     )
+    return [
+        GoalMatchInput(
+            home_team=m.home_team_name,
+            away_team=m.away_team_name,
+            home_goals=m.home_goals_ft,
+            away_goals=m.away_goals_ft,
+            match_date=m.kickoff_utc.date(),
+            market_goals=implied,
+        )
+        for m, implied in zip(matches, market_goals, strict=True)
+    ]
 
 
 def _pick_odds(
@@ -120,6 +128,8 @@ def generate_match_candidates(
     min_training_matches: int = MIN_TRAINING_MATCHES,
     refit_batch_days: int = REFIT_BATCH_DAYS,
     total_goals_line: float = 2.5,
+    model_factory: Callable[[], DixonColesModel] = active_goals_model,
+    predict_from: date | None = None,
 ) -> list[MatchCandidates]:
     """The expensive, weight-independent half of `run_walk_forward_backtest`:
     walks forward refitting Dixon-Coles exactly as that function does, and
@@ -130,29 +140,40 @@ def generate_match_candidates(
     experiment that wants to try many weight vectors (see
     `scripts/calibrate_risk_weights.py`, BACKTEST_SPEC.md "Calibrazione
     risk_score.WEIGHTS") pays the model-fitting cost once instead of once per
-    vector — fitting does not depend on `risk_score.WEIGHTS` at all."""
+    vector — fitting does not depend on `risk_score.WEIGHTS` at all.
+
+    `model_factory` chooses the goals model, by default the live one. `predict_from` skips fits and
+    predictions for earlier matches, which are still used as training data."""
     all_sorted = sorted(matches, key=lambda m: m.kickoff_utc)
     batches = _batches_by_window(all_sorted, refit_batch_days)
 
     out: list[MatchCandidates] = []
     reliability_history: list[BetRecord] = []  # only ever appended AFTER resolving a match
-    training_pool: list[HistoricalMatchRecord] = []
+    # A match's input also carries its own closing odds, so it may join this pool
+    # only after its whole batch has been predicted.
+    training_pool: list[GoalMatchInput] = []
+    all_inputs = _to_goal_inputs(all_sorted)
+    seen = 0
 
     for batch in batches:
-        if len(training_pool) < min_training_matches:
-            training_pool.extend(batch)
+        batch_inputs = all_inputs[seen : seen + len(batch)]
+        seen += len(batch)
+        too_early = predict_from is not None and batch[-1].kickoff_utc.date() < predict_from
+        if len(training_pool) < min_training_matches or too_early:
+            training_pool.extend(batch_inputs)
             continue
 
-        model = DixonColesModel()
-        goal_inputs = [_to_goal_input(m) for m in training_pool]
+        model = model_factory()
         as_of = batch[0].kickoff_utc.date() - timedelta(days=1)
-        model.fit(goal_inputs, as_of=as_of)
+        model.fit(training_pool, as_of=as_of)
 
         train_n = len(training_pool)
         uncertainty = max(0.0, 1.0 - min(train_n, 300) / 300)
         reliability = 1.0 - min(brier_score(reliability_history) or 0.25, 1.0) if reliability_history else 0.5
 
         for m in batch:
+            if predict_from is not None and m.kickoff_utc.date() < predict_from:
+                continue
             if m.home_team_name not in model.params.teams or m.away_team_name not in model.params.teams:
                 continue  # newly promoted / unseen team this batch — skip rather than guess
 
@@ -175,7 +196,7 @@ def generate_match_candidates(
                 )
             )
 
-        training_pool.extend(batch)
+        training_pool.extend(batch_inputs)
 
     return out
 

@@ -12,14 +12,22 @@ cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
 **Stato al 29/12/2026**
 - Dati: 8.690 partite reali, 2015/16–2025/26 complete più 2026/27 in corso, con
   quote 1X2 e Over/Under e statistiche in ogni partita.
-- Backtest su questi dati: **il modello non batte le quote di chiusura** in nessuno
-  degli 8 confronti e le selezioni con valore > 0 perdono (EPL −3.9%, Serie A
-  −7.2%). La colonna "Value" non va letta come un vantaggio dimostrato (v.
-  `BACKTEST_SPEC.md`, "Risultati attuali").
+- Modello gol: dal 29/12/2026 usa anche le quote di chiusura delle partite passate.
+  Più preciso di prima sulla verifica finale, vicino alle quote pre-partita, ma
+  **non batte il mercato**: le selezioni con valore > 0 continuano a perdere. La
+  colonna "Value" non va letta come un vantaggio dimostrato (v. `BACKTEST_SPEC.md`).
 - Prossimo turno reale: 20 partite su 20 analizzate, dopo aver completato gli alias
   di 21 squadre che prima non si agganciavano allo storico.
 - Fonti: understat offline; sito PGMOL di nuovo raggiungibile (`proref.co.uk`), da
   valutare per l'arbitro nel modello cartellini. Dettagli in `DATA_SOURCES.md`.
+
+**Prossimi passi, nell'ordine deciso dall'utente (nessuno iniziato)**
+- 3. xG e quote delle prossime partite da football-data.co.uk.
+- 4. Quota ePlay24 inserita a mano, con value e schedina ricalcolati subito.
+- 5. Mescolare modello e quote di mercato per il value.
+- 6. Schedina: numero di partite a scelta, selezioni della stessa partita, registro
+  delle giocate.
+- Fonti escluse dall'utente: BSD, FotMob, Understat, OddsPapi.
 
 **✅ Verificato end-to-end con dati reali** (non solo unit test/mock):
 - Ingestione storica football-data.co.uk: 7.600 partite reali (EPL+Serie A,

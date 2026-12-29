@@ -6,8 +6,9 @@ persisted AnalysisVersion/Prediction/RiskSelection/Alert rows. It intentionally
 knows nothing about HTTP — the FastAPI layer just calls `run_analysis_for_match`
 and serializes the result.
 
-No-leakage boundary: the Dixon-Coles model is fit only on FINISHED matches in the
-same competition whose kickoff is strictly before the target match's kickoff.
+No-leakage boundary: the goals model is fit only on FINISHED matches in the same
+competition whose kickoff is strictly before the target match's kickoff, and on the
+closing odds of those same matches.
 Odds are read from whatever OddsQuote rows are already attached to the target
 match's markets (ingested by `app.ingestion.match_ingestion`) — this module does
 not call any OddsProvider itself, so it works the same whether those quotes came
@@ -16,12 +17,13 @@ DATA_SOURCES.md on ePlay24) or a future live feed.
 """
 
 import logging
-from dataclasses import dataclass
-from datetime import UTC, datetime
+from dataclasses import dataclass, replace
+from datetime import UTC, date, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.backtest.data_loading import load_quotes_by_match
 from app.engine.decision.count_market_estimates import (
     CountMarketEstimate,
     compute_count_market_estimates,
@@ -31,6 +33,12 @@ from app.engine.decision.risk_score import RiskFactors
 from app.engine.decision.selection import Candidate, build_risk_ladder
 from app.engine.decision.value import classify_alert, discrepancy_pct, expected_value
 from app.engine.statistical.dixon_coles import DixonColesModel, GoalMatchInput
+from app.engine.statistical.market_ratings import (
+    OVER_UNDER_BOOKMAKERS,
+    MarketRatingsModel,
+    active_goals_model,
+    implied_goals_from_quotes,
+)
 from app.ingestion.match_ingestion import ingest_live_odds_quotes
 from app.models.enums import AlertLevel, MarketCategory, MatchStatus, ModelFamily
 from app.models.market import Market, MarketOutcome, OddsQuote
@@ -120,8 +128,11 @@ def run_analysis_for_match(
     if model_fit_cache is not None and goals_cache_key in model_fit_cache:
         model = model_fit_cache[goals_cache_key]
     else:
-        model = DixonColesModel()
-        model.fit(training_matches, as_of=match.kickoff_utc.date())
+        model = active_goals_model()
+        if isinstance(model, MarketRatingsModel):
+            oldest = model.oldest_useful_odds(match.kickoff_utc.date())
+            training_matches = _with_market_goals(db, training_matches, oldest)
+        model.fit([goals for _, goals in training_matches], as_of=match.kickoff_utc.date())
         if model_fit_cache is not None:
             model_fit_cache[goals_cache_key] = model
 
@@ -341,7 +352,8 @@ def _persist_count_market_estimate(
         )
 
 
-def _load_training_matches(db: Session, match: Match) -> list[GoalMatchInput]:
+def _load_training_matches(db: Session, match: Match) -> list[tuple[int, GoalMatchInput]]:
+    """(match id, goals) of every match of this competition played before `match`."""
     from app.models.core import Season
 
     season = db.get(Season, match.season_id)
@@ -356,14 +368,31 @@ def _load_training_matches(db: Session, match: Match) -> list[GoalMatchInput]:
         )
     ).all()
     return [
-        GoalMatchInput(
-            home_team=m.home_team.name,
-            away_team=m.away_team.name,
-            home_goals=m.home_goals_ft,
-            away_goals=m.away_goals_ft,
-            match_date=m.kickoff_utc.date(),
+        (
+            m.id,
+            GoalMatchInput(
+                home_team=m.home_team.name,
+                away_team=m.away_team.name,
+                home_goals=m.home_goals_ft,
+                away_goals=m.away_goals_ft,
+                match_date=m.kickoff_utc.date(),
+            ),
         )
         for m in prior
+    ]
+
+
+def _with_market_goals(
+    db: Session, training_matches: list[tuple[int, GoalMatchInput]], oldest: date
+) -> list[tuple[int, GoalMatchInput]]:
+    """Adds what the closing odds of each past match since `oldest` implied. The
+    match being analysed is not in this list, so its own odds never get here."""
+    recent = [(match_id, goals) for match_id, goals in training_matches if goals.match_date >= oldest]
+    quotes = load_quotes_by_match(db, [match_id for match_id, _ in recent], OVER_UNDER_BOOKMAKERS)
+    implied = implied_goals_from_quotes([(goals.match_date, *quotes[match_id]) for match_id, goals in recent])
+    by_id = {match_id: value for (match_id, _), value in zip(recent, implied, strict=True)}
+    return [
+        (match_id, replace(goals, market_goals=by_id.get(match_id))) for match_id, goals in training_matches
     ]
 
 
@@ -371,7 +400,8 @@ def _get_or_create_model_version(db: Session, match: Match, model: DixonColesMod
     from app.models.core import Season
 
     season = db.get(Season, match.season_id)
-    version_label = f"dixon_coles-{model.params.training_cutoff.isoformat()}"
+    name = "market_ratings" if isinstance(model, MarketRatingsModel) else "dixon_coles"
+    version_label = f"{name}-{model.params.training_cutoff.isoformat()}"
     existing = db.scalar(
         select(ModelVersion).where(
             ModelVersion.competition_id == season.competition_id,

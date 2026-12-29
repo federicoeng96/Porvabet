@@ -4,7 +4,7 @@
 
 | Mercato | Modello scelto | Perché | Stato |
 |---|---|---|---|
-| 1X2 / Doppia chance | Dixon-Coles Poisson bivariato | Standard per i mercati a gol nel calcio, interpretabile (rating attacco/difesa per squadra), corregge la sotto-stima dei punteggi bassi correlati (0-0, 1-1) rispetto a due Poisson indipendenti (Dixon & Coles, 1997). | **Implementato** (`app/engine/statistical/dixon_coles.py`) |
+| 1X2 / Doppia chance | Dixon-Coles Poisson bivariato | Standard per i mercati a gol nel calcio, interpretabile (rating attacco/difesa per squadra), corregge la sotto-stima dei punteggi bassi correlati (0-0, 1-1) rispetto a due Poisson indipendenti (Dixon & Coles, 1997). | **Implementato** (`app/engine/statistical/dixon_coles.py`); dal 29/12/2026 le forze sono stimate da `market_ratings.py`, v. sotto |
 | Over/Under gol | Stessa distribuzione di punteggio del modello Dixon-Coles, sommata sulla matrice di score | Nessun motivo di usare un modello diverso: O/U è una proiezione della stessa distribuzione congiunta dei gol. | **Implementato** |
 | Both Teams To Score | Idem, proiezione della stessa matrice | Idem | **Implementato** |
 | Handicap asiatico | Stessa matrice di score, soglia sulla differenza gol | Stessa distribuzione, cambia solo l'evento aggregato | Non ancora esposto nel Decision Layer (v. ROADMAP) |
@@ -16,6 +16,33 @@
 Nessun "unico modello monolitico": ogni famiglia di mercato ha (o avrà) il proprio
 modello, selezionato in base a cosa è statisticamente ragionevole per quel tipo di
 evento — coerente con l'indicazione del brief.
+
+## Forza delle squadre dalle quote passate (modello gol attivo)
+
+`app/engine/statistical/market_ratings.py`, attivo dal 29/12/2026 per 1X2 e
+Over/Under. Metodo adattato da Popepo-Bet (licenza MIT, v.
+`THIRD_PARTY_NOTICES.md`), riscritto per questo progetto.
+
+- **Idea**: un risultato dice poco su quanto è forte una squadra, le quote di
+  chiusura riassumono quasi tutto ciò che si sapeva prima del calcio d'inizio.
+- **Come**: dalle quote di chiusura di ogni partita già giocata si toglie il
+  margine e si ricavano i gol attesi che le riproducono. Il modello stima attacco,
+  difesa e fattore campo usando sia i gol reali sia questi gol attesi.
+- **Mai le quote della partita da prevedere**: nell'addestramento entrano solo
+  partite già giocate. Testato in `test_market_ratings.py` e
+  `test_analysis_runner.py`.
+- **Parametri** (scelti sul 2017/18–2024/25): peso quote 4096, dimezzamento quote
+  15 giorni, dimezzamento gol 385 giorni, contrazione verso la media 2. In pratica
+  contano soprattutto le quote dell'ultimo mese.
+- **Quote usate**: Pinnacle chiusura fino al 22/07/2025, poi media di mercato, poi
+  Bet365. Fino al 2018/19 la chiusura O/U non esiste: si usa la media pre-chiusura.
+- **Interruttore**: `MARKET_RATINGS_ENABLED=false` in `backend/.env` riporta al
+  Dixon-Coles solo gol descritto sotto.
+- **Conseguenza pratica**: lo storico va aggiornato ogni settimana, altrimenti il
+  modello lavora su quote vecchie (v. RUNNING_LOCALLY.md).
+- **Limite**: è vicino alla precisione delle quote pre-partita, non la supera. Un
+  "valore" positivo resta un'ipotesi, non un vantaggio dimostrato (v.
+  BACKTEST_SPEC.md).
 
 ## Dixon-Coles: dettaglio
 

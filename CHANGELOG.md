@@ -922,3 +922,14 @@ completi — è un indice.
   - Il sito era raggiungibile da tutta la rete locale (`next dev` ascolta ovunque
     se non gli si dice altro): ora sito e API ascoltano solo su 127.0.0.1, e l'API
     rifiuta richieste con un altro nome host. Verificato dal vivo.
+- **29/12/2026 — modello gol: forza delle squadre dalle quote di chiusura passate.**
+  - Nuovo `market_ratings.py`, metodo adattato da Popepo-Bet (MIT, testo in
+    `THIRD_PARTY_NOTICES.md`); il codice originale non è stato eseguito.
+  - Parametri scelti sul 2017/18–2024/25, verifica unica su 2025/26 e 2026/27: log
+    loss 1X2 + O/U −0.0255 (IC95% −0.0504, −0.0055) su 1.088 partite. Regola
+    rispettata, **modello attivato**; `MARKET_RATINGS_ENABLED=false` lo spegne.
+  - Non batte il mercato: valore > 0 a quote pre-partita, ROI da −2.2% a −6.2%
+    (differenza dentro il caso), CLV da −7.8% a −6.1%. Dettagli e limiti in
+    `BACKTEST_SPEC.md`.
+  - Nuovo `scripts/compare_goal_models.py`; caricamento delle quote storiche in una
+    sola query (stessi dati, verificato su tutte le 8.690 partite).
