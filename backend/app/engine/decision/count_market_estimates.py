@@ -27,7 +27,7 @@ market for completeness".
 
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.engine.statistical.count_market_model import CountMatchInput, PoissonCountModel
@@ -66,64 +66,59 @@ class CountMarketEstimate:
 def compute_count_market_estimates(
     db: Session, match: Match, model_fit_cache: dict | None = None
 ) -> list[CountMarketEstimate]:
-    """`model_fit_cache`, when provided, lets `analyze_matches_batch` share one
-    fitted PoissonCountModel per (category, competition, kickoff) across every
-    match in a batch that shares a kickoff slot — same rationale/correctness
-    argument as `analysis_runner.run_analysis_for_match`'s `model_fit_cache`
-    (see its docstring). `None` (the default) preserves the original
-    always-refit behavior for every existing caller/test."""
+    """`model_fit_cache`, when provided, lets `analyze_matches_batch` fit each
+    category once per competition instead of once per match. `None` (the default)
+    always refits."""
     from app.models.core import Season
 
     competition_id = db.get(Season, match.season_id).competition_id
-    estimates: list[CountMarketEstimate] = []
-
-    corners_matches = _load_count_training_matches(db, match, _corners_extractor)
-    corners_estimate = _try_fit_and_estimate(
-        "CORNERS", corners_matches, match, STANDARD_LINES["CORNERS"], competition_id, model_fit_cache
+    # The matches before a kickoff are nested sets, so their number identifies them.
+    n_prior = db.scalar(
+        select(func.count(Match.id))
+        .join(Season, Match.season_id == Season.id)
+        .where(
+            Season.competition_id == competition_id,
+            Match.status == MatchStatus.FINISHED,
+            Match.kickoff_utc < match.kickoff_utc,
+        )
     )
-    if corners_estimate is not None:
-        estimates.append(corners_estimate)
-
-    cards_matches = _load_count_training_matches(db, match, _cards_extractor)
-    cards_estimate = _try_fit_and_estimate(
-        "CARDS", cards_matches, match, STANDARD_LINES["CARDS"], competition_id, model_fit_cache
-    )
-    if cards_estimate is not None:
-        estimates.append(cards_estimate)
-
-    fouls_matches = _load_count_training_matches(db, match, _fouls_extractor)
-    fouls_estimate = _try_fit_and_estimate(
-        "FOULS", fouls_matches, match, STANDARD_LINES["FOULS"], competition_id, model_fit_cache
-    )
-    if fouls_estimate is not None:
-        estimates.append(fouls_estimate)
-
-    return estimates
+    estimates = [
+        _try_fit_and_estimate(db, match, category, extractor, (competition_id, n_prior), model_fit_cache)
+        for category, extractor in (
+            ("CORNERS", _corners_extractor),
+            ("CARDS", _cards_extractor),
+            ("FOULS", _fouls_extractor),
+        )
+    ]
+    return [e for e in estimates if e is not None]
 
 
 def _try_fit_and_estimate(
-    category: str,
-    training_matches: list[CountMatchInput],
+    db: Session,
     match: Match,
-    line: float,
-    competition_id: int,
-    model_fit_cache: dict | None = None,
+    category: str,
+    extractor,
+    training_set: tuple[int, int],
+    model_fit_cache: dict | None,
 ) -> CountMarketEstimate | None:
-    if len(training_matches) < MIN_TRAINING_MATCHES:
-        return None
-    home_name, away_name = match.home_team.name, match.away_team.name
-
-    cache_key = ("count", category, competition_id, match.kickoff_utc)
+    # No kickoff date in the key: with the same training matches, a later `as_of`
+    # multiplies every weight by one constant, and the fit does not change.
+    cache_key = ("count", category, *training_set)
     if model_fit_cache is not None and cache_key in model_fit_cache:
         model = model_fit_cache[cache_key]
     else:
-        model = PoissonCountModel()
-        model.fit(training_matches, as_of=match.kickoff_utc.date())
+        training_matches = _load_count_training_matches(db, match, extractor)
+        model = None
+        if len(training_matches) >= MIN_TRAINING_MATCHES:
+            model = PoissonCountModel()
+            model.fit(training_matches, as_of=match.kickoff_utc.date())
         if model_fit_cache is not None:
             model_fit_cache[cache_key] = model
-    if home_name not in model.params.teams or away_name not in model.params.teams:
+    home_name, away_name = match.home_team.name, match.away_team.name
+    if model is None or home_name not in model.params.teams or away_name not in model.params.teams:
         return None
 
+    line = STANDARD_LINES[category]
     probs = model.match_total_probabilities(home_name, away_name, line=line)
     expected_home, expected_away = model.expected_counts(home_name, away_name)
     return CountMarketEstimate(
@@ -133,7 +128,7 @@ def _try_fit_and_estimate(
         probability_under=probs["UNDER"],
         expected_home=expected_home,
         expected_away=expected_away,
-        n_training_matches=len(training_matches),
+        n_training_matches=model.params.n_matches,
     )
 
 

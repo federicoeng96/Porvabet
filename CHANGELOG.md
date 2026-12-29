@@ -958,3 +958,7 @@ completi — è un indice.
   - Senza quote di riferimento (corner, cartellini, falli): "non verificato", niente
     value né allarme.
   - Nuovo `scripts/blend_and_simulate.py`.
+- **29/12/2026 — analisi più veloce.** Corner, cartellini e falli si stimano una
+  volta per campionato invece che per ogni orario di partita: 20 partite in 18
+  secondi invece di 170. Stesse probabilità (differenza massima 0,05 punti
+  percentuali, la tolleranza del calcolo).
