@@ -105,12 +105,14 @@ export interface RegisterRowOut {
   home_team: string;
   away_team: string;
   kickoff_utc: string;
+  family: Family;
   market_label: string;
   outcome_label: string;
   entered_at: string;
   odds: number;
   probability: number;
-  value: number | null; // null = not verified
+  value: number;
+  verified: boolean; // false = no market average, the value is only indicative
   check_odds: boolean;
   is_bet: boolean;
   won: boolean | null; // null = result not known yet
@@ -120,6 +122,8 @@ export interface RegisterRowOut {
 export interface RegisterSummaryOut {
   count: number;
   settled: number;
+  predicted: number | null; // average probability of the settled ones
+  observed: number | null; // share of them that won
   profit: number;
   roi: number | null;
   roi_interval: [number, number] | null;
@@ -127,8 +131,15 @@ export interface RegisterSummaryOut {
   clv_interval: [number, number] | null;
 }
 
+export interface FamilySummaryOut {
+  family: Family;
+  everything: RegisterSummaryOut;
+  favourable: RegisterSummaryOut; // value above zero, indicative ones included
+}
+
 export interface RegisterOut {
   rows: RegisterRowOut[];
   bets: RegisterSummaryOut;
   everything: RegisterSummaryOut;
+  families: FamilySummaryOut[];
 }

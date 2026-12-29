@@ -48,7 +48,17 @@ SERIE_A_SHOTS_BREAK = (date(2018, 7, 1), date(2021, 9, 1))
 
 # Lines whose past probabilities missed by 3 points or more somewhere, beyond chance
 # (`scripts/count_line_report.py`, seasons up to 2024/25): never chosen automatically.
-UNRELIABLE_MARKETS: frozenset[MatchMarket] = frozenset()
+UNRELIABLE_MARKETS = frozenset(
+    {
+        MatchMarket(MarketCategory.CARDS, 3.5, "AWAY"),
+        MatchMarket(MarketCategory.FOULS, 9.5, "HOME"),
+        MatchMarket(MarketCategory.SHOTS, 24.5),
+        MatchMarket(MarketCategory.SHOTS, 29.5),
+        MatchMarket(MarketCategory.SHOTS, 30.5),
+        MatchMarket(MarketCategory.SHOTS, 14.5, "HOME"),
+        MatchMarket(MarketCategory.SHOTS, 13.5, "AWAY"),
+    }
+)
 
 
 def count_of(stats, category: MarketCategory) -> int | None:

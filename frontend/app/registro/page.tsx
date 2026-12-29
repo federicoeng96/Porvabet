@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getRegister } from "../lib/api";
+import { FAMILIES } from "../lib/choices";
 import { formatDateTime, outcomeName, percent } from "../lib/format";
-import type { RegisterOut, RegisterRowOut, RegisterSummaryOut } from "../lib/types";
+import type { FamilySummaryOut, RegisterOut, RegisterRowOut, RegisterSummaryOut } from "../lib/types";
 
 function withInterval(value: number | null, interval: [number, number] | null): string {
   if (value === null) return "–";
@@ -24,9 +25,25 @@ function SummaryRow({ label, summary }: { label: string; summary: RegisterSummar
   );
 }
 
+function FamilyRow({ name, summary }: { name: string; summary: FamilySummaryOut }) {
+  const { everything, favourable } = summary;
+  return (
+    <tr>
+      <td>{name}</td>
+      <td>{everything.count}</td>
+      <td>{everything.settled}</td>
+      <td>{everything.predicted !== null ? percent(everything.predicted) : "–"}</td>
+      <td>{everything.observed !== null ? percent(everything.observed) : "–"}</td>
+      <td>{favourable.settled}</td>
+      <td>{withInterval(favourable.roi, favourable.roi_interval)}</td>
+      <td>{withInterval(everything.clv, everything.clv_interval)}</td>
+    </tr>
+  );
+}
+
 function rowKind(row: RegisterRowOut): string {
   if (row.check_odds) return "controlla la quota";
-  if (row.value === null) return "non verificato";
+  if (!row.verified) return "non verificato";
   return row.is_bet ? "giocata" : "non giocata";
 }
 
@@ -48,6 +65,8 @@ export default function RegisterPage() {
         Nessun soldo: ogni quota ePlay24 che inserisci finisce qui. Conta come giocata da 1 unità quando il
         value è sopra zero, con l&apos;ultima quota inserita prima dell&apos;inizio. Le quote da controllare
         (value oltre il 15%) restano fuori dai totali. Esito e CLV arrivano da soli con i risultati.
+        Dove manca una media di mercato (corner, cartellini, falli, tiri) il value è solo indicativo e
+        non conta come giocata.
       </p>
       {error && <p className="odds-error">Registro non disponibile: {error}</p>}
       {data && (
@@ -71,6 +90,35 @@ export default function RegisterPage() {
           <p className="muted">
             L&apos;intervallo al 95% compare da 30 giocate concluse in poi: prima, ROI e CLV dicono poco.
           </p>
+          <h2 className="section-title">Dove funziona il modello</h2>
+          <div className="table-scroll">
+            <table style={{ marginBottom: 12 }}>
+              <thead>
+                <tr>
+                  <th>Famiglia</th>
+                  <th>Quote</th>
+                  <th>Concluse</th>
+                  <th>Previsto</th>
+                  <th>Uscito</th>
+                  <th>Concluse con value sopra zero</th>
+                  <th>ROI di queste</th>
+                  <th>CLV</th>
+                </tr>
+              </thead>
+              <tbody>
+                {FAMILIES.map(({ family, name }) => {
+                  const summary = data.families.find((f) => f.family === family);
+                  return summary && <FamilyRow key={family} name={name} summary={summary} />;
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="muted">
+            Previsto e uscito devono somigliarsi: è la prima cosa da guardare, su tutte le quote inserite. Il
+            ROI dice se il value sopra zero, anche solo indicativo, rende davvero. Con poche decine di casi
+            decide la fortuna.
+          </p>
+
           {data.rows.length === 0 ? (
             <p>Ancora nessuna quota: inseriscile nella tabella delle partite.</p>
           ) : (
@@ -99,7 +147,10 @@ export default function RegisterPage() {
                     </td>
                     <td>{r.odds.toFixed(2)}</td>
                     <td>{formatDateTime(r.entered_at)}</td>
-                    <td>{r.value !== null ? percent(r.value) : "non verificato"}</td>
+                    <td>
+                      {percent(r.value)}
+                      {!r.verified && <span className="odds-source">indicativo</span>}
+                    </td>
                     <td className={r.check_odds ? "odds-error" : "muted"}>{rowKind(r)}</td>
                     <td>{r.won === null ? "in attesa" : r.won ? "vinta" : "persa"}</td>
                     <td>{r.clv !== null ? percent(r.clv) : "–"}</td>

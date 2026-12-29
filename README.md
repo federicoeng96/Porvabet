@@ -166,7 +166,8 @@ dell'utente per il test end-to-end reale — v. `RUNNING_LOCALLY.md`.
   Senza la tua quota il sito usa la media di mercato di football-data.co.uk (1X2 e
   over/under 2.5) o, per gli altri mercati, una quota stimata, scritta "stimata".
 - Per corner, cartellini, falli e tiri nessuna fonte pubblica le quote: il sito mostra
-  probabilità e quota equa, con la scritta "non verificato".
+  probabilità e quota equa, con la scritta "non verificato". Il bookmaker può contarli in
+  un altro modo (v. `DATA_SOURCES.md`, "Regole di conteggio").
 - Non ha un modello per i singoli giocatori.
 - Non ha un motore live (solo l'architettura lo prevede, per design).
 - Non promette vincite: sulle stagioni 2017/18–2024/25 nessun livello di rischio ha un

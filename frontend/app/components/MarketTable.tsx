@@ -1,17 +1,20 @@
+import { COUNTING_RULES } from "../lib/choices";
 import { outcomeName, percent } from "../lib/format";
 import type { ChangeOdds, TypedOdds } from "../lib/odds";
-import type { MarketOut } from "../lib/types";
+import type { Family, MarketOut } from "../lib/types";
 import OddsField from "./OddsField";
 import ValueCell from "./ValueCell";
 
 // Every market of one family: one row per market, one cell per outcome.
 export default function MarketTable({
+  family,
   name,
   markets,
   open,
   typed,
   onChange,
 }: {
+  family: Family;
   name: string;
   markets: MarketOut[];
   open: boolean;
@@ -24,6 +27,11 @@ export default function MarketTable({
         {name} <span className="muted">({markets.length} mercati)</span>
       </summary>
       {markets.length === 0 && <p className="muted">Mancano i dati di una delle due squadre.</p>}
+      {COUNTING_RULES[family] && (
+        <p className="muted">
+          <strong>Come si conta.</strong> {COUNTING_RULES[family]} Controlla il regolamento di ePlay24.
+        </p>
+      )}
       <div className="table-scroll">
         <table className="market-table">
           <tbody>

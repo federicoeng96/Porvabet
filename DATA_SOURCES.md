@@ -130,7 +130,7 @@ e `app/ingestion/source_registry.py`):
   partite reali. **Nessuna colonna quota per corner/cartellini esiste in
   questo CSV** (solo 1X2, Over/Under 2.5 gol, handicap asiatico hanno prezzi)
   — quindi questi dati alimentano un modello di probabilità reale
-  (`PoissonCountModel`, v. MODEL_SPEC.md) ma non un mercato con value/edge,
+  (v. MODEL_SPEC.md) ma non un mercato con value/edge verificabile,
   per assenza strutturale di un prezzo di mercato, non per una scelta di
   design. **Ri-verificato dal vivo in una sessione successiva** (non solo
   ricontrollato a memoria), scaricando un CSV reale e fresco
@@ -143,6 +143,27 @@ e `app/ingestion/source_registry.py`):
   non solo ricordato, che football-data.co.uk non è e non diventerà mai una
   fonte di quote per questi due mercati — non è un limite temporaneo di
   copertura, è la struttura stessa del formato CSV di questo fornitore.
+
+### Regole di conteggio: dove il bookmaker può contare in un altro modo
+
+Le probabilità di corner, cartellini, falli e tiri valgono per i conteggi di
+football-data.co.uk. Il regolamento di ePlay24 **non è stato trovato**: va letto
+dall'utente prima di fidarsi di una quota.
+
+- **Cartellini.** Qui giallo e rosso valgono 1. Le [note della fonte](https://alexandrugris.github.io/assets/data_explanation.txt)
+  (copia) dicono che per le partite inglesi il primo giallo non è contato quando il
+  secondo diventa rosso; per gli altri campionati europei sì. Quindi un doppio giallo vale
+  1 in Premier League e 2 in Serie A. Per i bookmaker il rosso vale 1 o 2 e i cartellini in
+  panchina o dopo il fischio finale contano oppure no,
+  [secondo l'operatore](https://www.calciomercato.com/scommesse/cartellini-significato-esempi/1605066).
+- **Tiri.** La fonte non dà una definizione. Per
+  [Opta](https://theanalyst.com/articles/opta-football-stats-definitions) è in porta un
+  tiro che diventa gol o che il portiere para; il palo no, il tiro ribattuto no. Alcuni
+  operatori contano il palo come tiro in porta; i tiri totali
+  [di solito comprendono quelli ribattuti](https://www.calciomercato.com/scommesse/tiri-in-porta-totali-significato-esempi/1581601).
+- **Corner.** Assegnati e battuti possono non coincidere.
+- **Falli.** Il fuorigioco non è un fallo; il numero può cambiare da un fornitore di dati
+  all'altro.
 
 ### API-Football (api-football.com / api-sports.io)
 - **Cosa offre**: fixture, squadre, giocatori, formazioni, infortuni, statistiche —

@@ -149,6 +149,7 @@ export default function MatchDetailPage() {
         FAMILIES.filter((f) => family === "ALL" || f.family === family).map((f) => (
           <MarketTable
             key={`${f.family}-${family}`}
+            family={f.family}
             name={f.name}
             markets={match.markets.filter((market) => market.family === f.family)}
             open={f.family === family}

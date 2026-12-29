@@ -69,6 +69,15 @@ Vuoi cambiare le fasce? Sono in un solo punto: `risk_band_starts` in
    inserire nulla.
 6. Nella pagina della partita (clic sul nome) c'è **Tutti i mercati**, divisi per tipo:
    apri un riquadro per vedere probabilità e quota equa di ogni linea e inserire la quota.
+   "Poco affidabile" segna le linee che in passato hanno sbagliato: il sito non le
+   propone mai da solo.
+7. **"Value indicativo … non verificato"** (corner, cartellini, falli, tiri): nessuno
+   pubblica una media di mercato con cui controllarlo. Non c'è allarme, quindi ricontrolla
+   da te le quote che sembrano troppo belle.
+
+**Attenzione a come si conta.** Il regolamento di ePlay24 può essere diverso dai dati del
+sito: rosso e doppio giallo, cartellini in panchina, pali e tiri ribattuti, corner non
+battuti. La nota "Come si conta" è in cima a ogni riquadro; i dettagli in `DATA_SOURCES.md`.
 
 ### La schedina
 
@@ -91,7 +100,11 @@ CLV compaiono dopo la partita, quando `Porvabet.cmd` scarica i risultati. Inseri
 anche le quote senza value: servono per il confronto.
 
 "Non verificato" vuol dire che manca una quota media di mercato con cui
-confrontare il modello: niente value.
+confrontare il modello: il value è solo indicativo e non conta come giocata.
+
+**Dove funziona il modello**: una riga per famiglia. Guarda prima "Previsto" e "Uscito",
+su tutte le quote inserite: se restano lontani dopo un centinaio di casi, lì il modello
+sbaglia. Poi il ROI delle quote con value sopra zero.
 
 ### Spegnere
 

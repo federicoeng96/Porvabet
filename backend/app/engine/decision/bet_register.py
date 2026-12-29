@@ -4,6 +4,10 @@ No money, no choice to make: every price is recorded, and the rule decides. A
 simulated bet of one unit is placed when the last price entered before kickoff has
 a value above zero. Results and CLV are read from the matches once they are played,
 so the register is a check on matches nobody had seen when the price was entered.
+
+Where no market average exists to check the model against (corners, cards, fouls,
+shots) the value is only indicative: it never makes a bet nor a warning. The
+statistics by family are there to find out whether it can be trusted.
 """
 
 from dataclasses import dataclass
@@ -18,6 +22,7 @@ from app.engine.decision.count_markets import COUNTED_COLUMNS, count_of
 from app.engine.decision.final_probability import REFERENCE_BOOKMAKER, market_fair_probabilities
 from app.engine.decision.markets import MatchMarket
 from app.engine.decision.value import MAX_PLAUSIBLE_VALUE, expected_value
+from app.models.enums import MarketFamily
 from app.models.eplay24 import EPlay24Odds
 from app.models.market import Market, MarketOutcome, OddsQuote
 from app.models.match import Match
@@ -73,12 +78,14 @@ class RegisterRow:
     home_team: str
     away_team: str
     kickoff_utc: datetime
+    family: MarketFamily
     market_label: str
     outcome_label: str
     entered_at: datetime
     odds: float
     probability: float
-    value: float | None  # None = not verified
+    value: float
+    verified: bool  # False = no market average, the value is only indicative
     check_odds: bool
     is_bet: bool
     won: bool | None  # None = result not known yet
@@ -89,6 +96,8 @@ class RegisterRow:
 class RegisterSummary:
     count: int
     settled: int
+    predicted: float | None  # average probability of the settled ones
+    observed: float | None  # share of them that won
     profit: float
     roi: float | None
     roi_interval: tuple[float, float] | None  # 95%, None while the bets are too few
@@ -112,12 +121,9 @@ def register(db: Session) -> list[RegisterRow]:
     rows = []
     for outcome, market, match in found:
         entry = entries[outcome.id]
-        value = (
-            expected_value(entry.final_probability, entry.decimal_odds)
-            if entry.market_probability is not None
-            else None
-        )
-        check = value is not None and value > MAX_PLAUSIBLE_VALUE
+        value = expected_value(entry.final_probability, entry.decimal_odds)
+        verified = entry.market_probability is not None
+        check = verified and value > MAX_PLAUSIBLE_VALUE
         played = match.home_goals_ft is not None and match.away_goals_ft is not None
         fair_closing = closing.get(outcome.id) if played else None
         rows.append(
@@ -126,14 +132,16 @@ def register(db: Session) -> list[RegisterRow]:
                 home_team=match.home_team.name,
                 away_team=match.away_team.name,
                 kickoff_utc=match.kickoff_utc,
+                family=market_of(market, match).family,
                 market_label=market.label,
                 outcome_label=outcome.code,
                 entered_at=entry.entered_at,
                 odds=entry.decimal_odds,
                 probability=entry.final_probability,
                 value=value,
+                verified=verified,
                 check_odds=check,
-                is_bet=value is not None and value > 0 and not check,
+                is_bet=verified and value > 0 and not check,
                 won=_won(db, market, outcome.code, match) if played else None,
                 clv=expected_value(fair_closing, entry.decimal_odds) if fair_closing is not None else None,
             )
@@ -181,7 +189,17 @@ def summarize(rows: list[RegisterRow]) -> RegisterSummary:
     profits = [r.odds * r.won - 1 for r in settled]
     roi, roi_interval = _mean(profits, settled)
     clv, clv_interval = _mean([r.clv for r in priced], priced)
-    return RegisterSummary(len(rows), len(settled), sum(profits), roi, roi_interval, clv, clv_interval)
+    return RegisterSummary(
+        count=len(rows),
+        settled=len(settled),
+        predicted=float(np.mean([r.probability for r in settled])) if settled else None,
+        observed=float(np.mean([r.won for r in settled])) if settled else None,
+        profit=sum(profits),
+        roi=roi,
+        roi_interval=roi_interval,
+        clv=clv,
+        clv_interval=clv_interval,
+    )
 
 
 def _mean(values: list[float], rows: list[RegisterRow]) -> tuple[float | None, tuple[float, float] | None]:

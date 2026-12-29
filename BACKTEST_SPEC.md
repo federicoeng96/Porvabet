@@ -140,75 +140,105 @@ delle selezioni principali (over/under 49%, gol di squadra 18%), 1X2 e doppia ch
 
 La regola nuova è in `MODEL_SPEC.md`, "Rischio 1–10".
 
-## Livelli di rischio: verifica sulle stagioni passate
+## Livelli di rischio e famiglie: verifica sulle stagioni passate
 
-Riproducibile con `scripts/risk_level_report.py` (circa 25 secondi). Per ogni partita
-si calcolano le probabilità finali con le sole partite precedenti e si prende la
-selezione principale di ogni livello, la stessa che avrebbe mostrato il sito. Quote:
-media pre-partita per 1X2 e over/under 2.5, stimate per tutti gli altri mercati (di
-quelli non esistono quote passate). Il ROI conta solo le selezioni con quota reale:
-su una quota stimata sarebbe un numero inventato.
+Riproducibile con `scripts/risk_level_report.py` (circa un minuto). Per ogni partita si
+calcolano le probabilità con le sole partite precedenti e si prende la selezione
+principale di ogni livello, la stessa che avrebbe mostrato il sito con quel filtro. Le
+quote sono la media pre-partita per 1X2 e over/under 2.5, stimate per tutto il resto.
 
-**2017/18–2024/25, 6.054 partite**
+Ogni casella: **previsto / uscito davvero**, in percentuale, e tra parentesi il numero di
+casi. L'asterisco segna uno scarto oltre il caso (IC95%, settimane intere).
 
-| Livello | Quota | Selezioni (partite) | Quota media | Previsto | Uscito | Scarto, punti (IC95%) | ROI con quote reali (IC95%) |
+**2017/18–2024/25, 6.054 partite** (tiri: 4.890)
+
+| Livello | Tutti | Risultato | Gol | Corner | Cartellini | Falli | Tiri |
 |---|---|---|---|---|---|---|---|
-| 1 | da 1,10 a 1,15 | 4.792 (79%) | 1,12 | 87,7% | 88,1% | +0,5 (−0,5, +1,4) | −0,3% (−10,5, +7,9) su 55 |
-| 2 | da 1,15 a 1,30 | 6.022 (99%) | 1,21 | 80,9% | 81,3% | +0,4 (−0,5, +1,4) | −1,5% (−6,8, +3,6) su 328 |
-| 3 | da 1,30 a 1,50 | 6.033 (100%) | 1,37 | 70,8% | 70,2% | −0,6 (−1,7, +0,5) | −1,6% (−5,2, +2,1) su 1.168 |
-| 4 | da 1,50 a 1,70 | 5.594 (92%) | 1,59 | 60,2% | 59,8% | −0,5 (−1,8, +0,9) | −4,6% (−7,7, −1,5) su 2.608 |
-| 5 | da 1,70 a 2,00 | 5.713 (94%) | 1,80 | 53,1% | 54,5% | +1,4 (+0,2, +2,7) | −1,1% (−4,1, +1,9) su 3.535 |
-| 6 | da 2,00 a 2,40 | 5.951 (98%) | 2,16 | 43,9% | 42,9% | −1,0 (−2,3, +0,3) | −8,0% (−11,4, −4,5) su 4.053 |
-| 7 | da 2,40 a 3,00 | 5.516 (91%) | 2,64 | 34,9% | 34,9% | +0,0 (−1,3, +1,3) | −7,0% (−12,5, −1,2) su 2.087 |
-| 8 | da 3,00 a 4,00 | 5.894 (97%) | 3,45 | 26,8% | 26,5% | −0,3 (−1,4, +0,9) | −5,4% (−10,2, −0,5) su 4.027 |
-| 9 | da 4,00 a 6,00 | 6.035 (100%) | 4,64 | 18,7% | 18,5% | −0,1 (−1,1, +0,8) | −10,7% (−17,0, −4,3) su 2.895 |
-| 10 | da 6,00 in su | 6.054 (100%) | 7,30 | 9,9% | 9,7% | −0,3 (−1,0, +0,5) | −21,3% (−32,4, −10,2) su 1.721 |
+| 1 | 87,4 / 86,9 (6054) | 87,4 / 88,6 (1104) | 87,5 / 88,4 (4505) | 87,4 / 86,6 (5210) | 87,5 / 87,7 (4789) | 87,5 / 87,8 (5951) | 87,4 / 86,9 (4873) |
+| 2 | 79,7 / 79,3 (6054) | 80,2 / 80,6 (3771) | 80,3 / 80,5 (5964) | 80,1 / 80,9 (6054) | 80,3 / 81,5* (6022) | 79,5 / 80,2 (6054) | 79,3 / 78,2* (4890) |
+| 3 | 69,1 / 68,6 (6054) | 70,5 / 71,5 (4054) | 69,9 / 69,9 (5987) | 69,5 / 69,4 (6054) | 69,6 / 71,2* (5696) | 69,3 / 68,7 (6054) | 69,3 / 69,6 (4890) |
+| 4 | 60,0 / 60,3 (6054) | 60,4 / 60,2 (2510) | 59,7 / 59,3 (5463) | 60,1 / 59,9 (6052) | 60,0 / 59,9 (5684) | 60,0 / 59,9 (6042) | 60,0 / 59,9 (4890) |
+| 5 | 51,4 / 51,1 (6054) | 53,2 / 56,5* (1981) | 52,1 / 53,2 (5501) | 51,3 / 50,4 (6054) | 51,8 / 52,8 (5166) | 51,5 / 50,7 (6008) | 51,3 / 51,2 (4890) |
+| 6 | 42,5 / 42,2 (6054) | 43,5 / 42,3 (2617) | 42,7 / 41,9 (5923) | 42,3 / 41,4 (6048) | 42,4 / 43,3 (5738) | 42,5 / 41,4 (6035) | 42,5 / 42,6 (4889) |
+| 7 | 33,8 / 33,0 (6054) | 35,2 / 32,9* (1894) | 33,7 / 34,4 (5392) | 33,7 / 33,8 (6049) | 33,7 / 34,1 (5418) | 33,9 / 32,7 (6044) | 34,1 / 34,1 (4890) |
+| 8 | 26,1 / 27,1 (6054) | 26,8 / 27,9 (4448) | 25,1 / 24,2 (5566) | 25,2 / 25,4 (6054) | 24,9 / 26,1* (5824) | 25,3 / 23,7* (6052) | 25,5 / 25,4 (4890) |
+| 9 | 16,9 / 17,3 (6054) | 19,7 / 19,1 (3193) | 16,2 / 15,8 (6035) | 17,1 / 18,7* (6054) | 16,2 / 16,3 (5922) | 17,0 / 16,0* (6054) | 17,4 / 18,5* (4890) |
+| 10 | 9,0 / 8,6 (6054) | 10,2 / 9,6 (1728) | 7,9 / 7,2* (6054) | 8,5 / 8,7 (4764) | 8,4 / 7,4* (5995) | 9,1 / 8,4 (5583) | 8,4 / 8,4 (4760) |
 
 **2025/26–2026/27, 1.088 partite (già viste: non è una prova nuova)**
 
-| Livello | Quota | Selezioni (partite) | Quota media | Previsto | Uscito | Scarto, punti (IC95%) | ROI con quote reali (IC95%) |
+| Livello | Tutti | Risultato | Gol | Corner | Cartellini | Falli | Tiri |
 |---|---|---|---|---|---|---|---|
-| 1 | da 1,10 a 1,15 | 847 (78%) | 1,12 | 87,6% | 85,5% | −2,2 (−4,6, +0,1) | – (3 quote reali) |
-| 2 | da 1,15 a 1,30 | 1.078 (99%) | 1,20 | 81,1% | 81,9% | +0,8 (−1,7, +3,2) | – (18 quote reali) |
-| 3 | da 1,30 a 1,50 | 1.085 (100%) | 1,37 | 70,7% | 68,8% | −1,9 (−4,6, +0,8) | −14,2% (−25,2, −3,2) su 138 |
-| 4 | da 1,50 a 1,70 | 1.022 (94%) | 1,59 | 60,2% | 61,4% | +1,2 (−1,7, +4,0) | −5,5% (−13,6, +2,2) su 473 |
-| 5 | da 1,70 a 2,00 | 1.012 (93%) | 1,80 | 52,8% | 47,8% | −5,0 (−8,1, −1,9) | −14,0% (−21,6, −6,2) su 590 |
-| 6 | da 2,00 a 2,40 | 1.072 (99%) | 2,14 | 43,7% | 44,0% | +0,4 (−2,4, +3,3) | −2,5% (−10,0, +5,2) su 675 |
-| 7 | da 2,40 a 3,00 | 988 (91%) | 2,64 | 34,5% | 36,1% | +1,6 (−1,6, +4,8) | +3,2% (−10,0, +16,6) su 310 |
-| 8 | da 3,00 a 4,00 | 1.067 (98%) | 3,44 | 26,6% | 27,6% | +0,9 (−1,6, +3,6) | −2,3% (−12,4, +7,9) su 770 |
-| 9 | da 4,00 a 6,00 | 1.084 (100%) | 4,58 | 18,6% | 20,2% | +1,6 (−0,9, +4,2) | +0,6% (−17,5, +19,2) su 492 |
-| 10 | da 6,00 in su | 1.088 (100%) | 7,20 | 9,8% | 10,7% | +0,9 (−0,9, +2,8) | −0,2% (−30,5, +32,3) su 239 |
+| 1 | 87,5 / 86,8 (1088) | 87,3 / 85,1 (174) | 87,6 / 86,5 (808) | 87,4 / 87,1 (1001) | 87,6 / 89,1 (951) | 87,4 / 87,0 (1073) | 87,4 / 87,6 (1086) |
+| 2 | 79,6 / 78,2 (1088) | 79,7 / 80,0 (690) | 80,6 / 80,0 (1067) | 80,0 / 78,1 (1088) | 80,0 / 81,7 (1082) | 79,4 / 78,1 (1088) | 79,5 / 78,9 (1088) |
+| 3 | 68,9 / 66,2* (1088) | 70,3 / 71,5 (748) | 69,9 / 69,3 (1075) | 69,7 / 67,7 (1088) | 69,6 / 70,0 (1040) | 69,2 / 69,3 (1088) | 69,3 / 68,7 (1088) |
+| 4 | 60,0 / 56,4* (1088) | 60,1 / 56,0 (484) | 59,6 / 59,0 (997) | 60,1 / 61,2 (1088) | 59,9 / 61,4 (1001) | 59,9 / 59,9 (1088) | 60,0 / 59,7 (1088) |
+| 5 | 51,3 / 49,9 (1088) | 52,8 / 47,7 (371) | 51,5 / 50,4 (970) | 51,3 / 50,7 (1088) | 51,9 / 55,0* (920) | 51,4 / 51,8 (1084) | 51,1 / 49,7 (1088) |
+| 6 | 42,5 / 42,6 (1088) | 43,1 / 48,3* (511) | 42,6 / 41,8 (1068) | 42,1 / 41,3 (1081) | 42,4 / 42,0 (1022) | 42,4 / 43,5 (1088) | 42,5 / 40,7 (1088) |
+| 7 | 33,8 / 33,4 (1088) | 34,4 / 30,7 (362) | 33,6 / 33,1 (951) | 33,7 / 34,0 (1085) | 33,8 / 35,4 (1003) | 33,9 / 35,4 (1088) | 33,9 / 34,7 (1088) |
+| 8 | 25,8 / 29,5* (1088) | 26,6 / 27,8 (843) | 25,0 / 24,2 (1019) | 25,2 / 26,6 (1088) | 24,6 / 25,3 (1068) | 25,3 / 26,6 (1088) | 25,4 / 26,7 (1088) |
+| 9 | 16,8 / 18,3 (1088) | 19,5 / 21,4 (523) | 16,2 / 16,2 (1082) | 17,0 / 17,7 (1088) | 16,1 / 15,4 (1086) | 17,3 / 17,2 (1088) | 17,4 / 16,9 (1088) |
+| 10 | 9,3 / 8,8 (1088) | 10,7 / 11,2 (240) | 8,1 / 8,5 (1088) | 8,9 / 7,5 (930) | 9,3 / 8,0 (1070) | 9,1 / 9,3 (1005) | 8,7 / 7,8 (1046) |
 
 Come leggerle:
-- **Le probabilità sono corrette quasi ovunque**: lo scarto è entro 1,4 punti in tutti
-  i livelli sul 2017/18–2024/25, e la percentuale scende regolarmente dal livello 1 al 10.
-- **Livello 5: il meno affidabile.** È l'unico con uno scarto oltre il caso, e cambia
-  segno: +1,4 punti prima, −5,0 nelle ultime due stagioni (previsto 52,8%, uscito
-  47,8%). Con dieci livelli uno scarto così ogni tanto capita per caso, ma due volte
-  sullo stesso livello è un motivo per non fidarsi.
-- **Livelli 9 e 10: probabilità giuste, prezzo cattivo.** Le quote alte contengono più
-  margine: ROI −10,7% e −21,3%. Nelle ultime due stagioni è vicino a zero, ma con
-  intervalli troppo larghi per dire che sia cambiato qualcosa.
-- **Livelli 1 e 2: il guadagno non è verificabile.** Quasi tutte le selezioni sono in
-  mercati senza quote passate (55 e 328 quote reali in otto stagioni). Il livello 1
-  manca in circa una partita su cinque.
-- **Nessun livello ha un ROI positivo dimostrato**: alla quota media si perde il
-  margine del bookmaker, di più alle quote alte.
-- Peso del modello e correzioni sono stati scelti sul 2017/18–2024/25: la prima
-  tabella è un po' favorevole.
+- **Le probabilità si avverano**: sul 2017/18–2024/25, con il filtro su "Tutti", lo scarto
+  non supera 1,0 punti a nessun livello. Dentro le famiglie il massimo è 3,3 punti
+  (Risultato, livello 5).
+- **Gli asterischi sono 12 su 70**, il caso da solo ne darebbe 3 o 4: qualche piccolo
+  errore vero c'è, quasi sempre tra 1 e 2 punti.
+- **Nelle ultime due stagioni** "Tutti" è uscito meno del previsto ai livelli 3 e 4 (−2,8 e
+  −3,6 punti) e più del previsto al livello 8 (+3,7).
+- **Corner, cartellini, falli e tiri non hanno quote passate**: si sa che le probabilità
+  sono corrette, non se alle quote vere si guadagnerebbe. La fascia dipende dalla quota
+  stimata: con quelle di ePlay24 una linea può finire in un altro livello.
+- I parametri sono stati scelti sul 2017/18–2024/25: la prima tabella è un po' favorevole.
 
-**Margine perso stimato della schedina.** Stesso script, selezioni principali con quota
-reale, perdita media per giocata:
+**Da dove vengono le selezioni** con il filtro su "Tutti" (2017/18–2024/25): Falli 26%,
+Corner 21%, Cartellini 20%, Gol 12%, Risultato 11%, Tiri 11%. Prima i gol erano il 67%.
 
-| | Stimata col mercato (usata) | Stimata con la probabilità finale | Vera (IC95%) |
-|---|---|---|---|
-| 2017/18–2024/25, 22.477 selezioni | 5,5% | 5,2% | 6,9% (5,6, 8,1) |
-| 2025/26–2026/27, 3.708 (già viste) | 7,1% | 6,8% | 4,0% (1,1, 7,0) |
+**Perdita per giocata con quote vere** (solo Risultato e Gol, dove esistono), selezioni
+principali. È anche la verifica del "margine perso stimato" della schedina:
 
-La stima è dell'ordine giusto, ma nella prima prova un po' ottimista. Si moltiplica a ogni
-partita aggiunta: con il 5,5% a partita, tre partite perdono in media circa il 16%.
+| | Stimata col mercato | Vera (IC95%) |
+|---|---|---|
+| 2017/18–2024/25, 19.563 selezioni | 5,5% | 5,0% (3,5, 6,5) |
+| 2025/26–2026/27, 3.483 (già viste) | 7,0% | 6,2% (3,0, 9,4) |
 
-**Scelte fatte su questi dati, solo fino al 2024/25** (stesso script):
+Nessun livello ha un guadagno dimostrato: alla quota media si perde il margine del
+bookmaker, e si moltiplica a ogni partita aggiunta in schedina.
+
+### Linee poco affidabili
+
+`scripts/count_line_report.py`, circa un minuto. Regola scritta prima di guardare i
+risultati: per ognuna delle 107 linee di corner, cartellini, falli e tiri le partite fino
+al 2024/25 si dividono in cinque gruppi uguali, dalla probabilità più bassa alla più alta,
+e per campionato. La linea è poco affidabile se in uno di questi sette gruppi lo scarto è
+di almeno 3 punti e oltre 2,7 errori standard.
+
+| Linea esclusa | Scarto peggiore (punti) |
+|---|---|
+| Cartellini ospite 3.5 | −3,8 |
+| Falli casa 9.5 | +4,2 |
+| Tiri totali 24.5 | +4,4 |
+| Tiri totali 29.5 | −3,9 |
+| Tiri totali 30.5 | −3,5 |
+| Tiri casa 14.5 | +4,3 |
+| Tiri ospite 13.5 | +3,9 |
+
+Sono in `UNRELIABLE_MARKETS`: mai scelte in automatico, ma visibili nella pagina della
+partita con un avviso. Con 107 linee, circa cinque sarebbero escluse anche solo per caso:
+l'esclusione è una prudenza, non la prova che siano sbagliate. Casi: 6.056 partite per
+corner, cartellini e falli, 4.899 per i tiri. Nel 2025/26 e 2026/27 i tiri totali sono
+stati più del previsto (fino a +5 punti sulle linee basse).
+
+### Parametri di corner, cartellini, falli e tiri
+
+Scelti solo sul 2017/18–2024/25, con la probabilità data al conteggio uscito davvero:
+memoria delle squadre 240 giorni, del campionato 45, avvicinamento alla media 25 (chi
+domina) e 70 (ritmo), dispersione × 1,08. Smorzamento del totale 0,8 per corner, tiri e
+tiri in porta: senza, le partite con molti eventi attesi ne avevano meno del previsto.
+
+**Altre scelte, solo fino al 2024/25** (`scripts/risk_level_report.py`):
 - Correzione dei punteggi alti: provati 0, 0,01, … 0,05; il migliore sulla somma dei
   log loss dei mercati derivati è 0,03, −0,0033 per partita (IC95% −0,0069, +0,0004).
   Guadagno piccolo e non certo; sul punteggio esatto invece −0,0032 (−0,0050, −0,0013).

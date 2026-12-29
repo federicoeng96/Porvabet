@@ -109,9 +109,9 @@ def _steps(first: float, last: float) -> tuple[float, ...]:
 # Lines for both teams together and for each team, from the ones that almost always
 # go over to the ones that almost never do, so that every risk level finds some.
 COUNT_LINES = {
-    MarketCategory.CORNERS: ((9.5,), ()),
-    MarketCategory.CARDS: ((3.5,), ()),
-    MarketCategory.FOULS: ((24.5,), ()),
+    MarketCategory.CORNERS: (_steps(7.5, 13.5), _steps(2.5, 7.5)),
+    MarketCategory.CARDS: (_steps(2.5, 6.5), _steps(0.5, 3.5)),
+    MarketCategory.FOULS: (_steps(19.5, 29.5), _steps(8.5, 15.5)),
     MarketCategory.SHOTS: (_steps(20.5, 30.5), _steps(8.5, 17.5)),
     MarketCategory.SHOTS_ON_TARGET: (_steps(5.5, 11.5), _steps(2.5, 6.5)),
 }

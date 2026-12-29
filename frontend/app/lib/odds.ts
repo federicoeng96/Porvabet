@@ -28,7 +28,8 @@ export function useTypedOdds(): [TypedOdds, ChangeOdds] {
 export interface Price {
   odds: number;
   source: string; // as in SelectionOut.bookmaker_name
-  value: number | null; // null without a real price or without a market reference
+  value: number | null; // null without a real price
+  verified: boolean; // false = no market average to check it against: only indicative
   checkOdds: boolean;
 }
 
@@ -46,9 +47,9 @@ export function priceOf(sel: SelectionOut, typed: TypedOdds): Price {
   const own = oddsEntry(sel, typed).odds;
   const odds = own ?? sel.bookmaker_odds;
   const source = own !== null ? "ePlay24" : sel.bookmaker_name;
-  const real = source !== "stimata" && sel.market_probability !== null;
-  const value = real ? sel.probability * odds - 1 : null;
-  return { odds, source, value, checkOdds: value !== null && value > CHECK_ODDS_ABOVE };
+  const value = source !== "stimata" ? sel.probability * odds - 1 : null;
+  const verified = sel.market_probability !== null;
+  return { odds, source, value, verified, checkOdds: verified && value !== null && value > CHECK_ODDS_ABOVE };
 }
 
 export function isOutOfBand(odds: number, band: RiskBandOut): boolean {

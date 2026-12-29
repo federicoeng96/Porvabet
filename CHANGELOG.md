@@ -1015,3 +1015,11 @@ completi — è un indice.
     precedenti). Parametri scelti sul 2017/18–2024/25.
   - Escluse tre stagioni di Serie A (2018/19–2020/21) in cui la fonte contava i tiri in
     un altro modo.
+- **29/12/2026 — corner, cartellini, falli e tiri: linee, affidabilità, registro.**
+  - 107 linee, totali e per squadra. Tabella previsto/uscito per famiglia e livello in
+    `BACKTEST_SPEC.md`: con il filtro su Tutti scarti entro 1,0 punti fino al 2024/25.
+  - Sette linee poco affidabili escluse dalla scelta automatica
+    (`scripts/count_line_report.py`), visibili con un avviso.
+  - Con la quota ePlay24: "value indicativo … non verificato", senza allarme.
+  - Registro: statistiche per famiglia (previsto, uscito, ROI, CLV).
+  - Note "Come si conta" dove il bookmaker può contare in un altro modo.

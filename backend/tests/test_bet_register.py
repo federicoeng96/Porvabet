@@ -112,11 +112,13 @@ def test_only_plausible_positive_values_are_bets(db_session, match):
     assert (rows["AWAY"].is_bet, rows["AWAY"].check_odds) == (False, True)
 
 
-def test_a_price_without_market_reference_has_no_value(db_session, match):
+def test_without_a_market_reference_the_value_is_only_indicative(db_session, match):
     over = _prediction(db_session, match, "OVER")  # this fixture has no over/under odds
-    save_odds(db_session, over.market_outcome_id, 5.0)
+    over_odds = 1.5 / over.probability
+    save_odds(db_session, over.market_outcome_id, over_odds)
     (row,) = register(db_session)
-    assert row.value is None and not row.is_bet and not row.check_odds
+    assert row.value == pytest.approx(0.5)
+    assert not row.verified and not row.is_bet and not row.check_odds
 
 
 def test_result_and_clv_arrive_with_the_played_match(db_session, match):
@@ -167,7 +169,10 @@ def test_every_goals_market_is_settled(db_session, match, category, line, home_t
 # With 7 corners to 4, 1 card to 2, 15 shots to 9 and 3 on target to 4.
 SETTLED = {
     "Over/Under 9.5 corner": True,
+    "Corner Count A Over/Under 6.5": True,
+    "Corner Count B Over/Under 4.5": False,
     "Over/Under 3.5 cartellini": False,
+    "Cartellini Count B Over/Under 1.5": True,
     "Over/Under 24.5 falli": None,
     "Over/Under 23.5 tiri": True,
     "Over/Under 24.5 tiri": False,
@@ -195,7 +200,7 @@ def test_corners_cards_fouls_and_shots_are_settled_from_the_match_statistics(db_
         payload = {"market_outcome_id": e["market_outcome_id"], "odds": 1.85}
         assert client.post("/eplay24/odds", json=payload).status_code == 200
     assert {e["eplay24_odds"] for e in estimates()} == {1.85}
-    assert all(r.value is None and not r.is_bet and r.won is None for r in register(db_session))
+    assert all(not (r.verified or r.is_bet or r.check_odds) and r.won is None for r in register(db_session))
 
     # Fouls are missing from the file.
     ingest_historical_match(
@@ -214,6 +219,22 @@ def test_corners_cards_fouls_and_shots_are_settled_from_the_match_statistics(db_
     assert {label: won[label, "UNDER"] for label in SETTLED} == {
         label: None if over is None else not over for label, over in SETTLED.items()
     }
+
+    page = client.get("/eplay24/register").json()
+    assert page["bets"]["count"] == 0
+    by_family = {f["family"]: f for f in page["families"]}
+    assert list(by_family) == ["RESULT", "GOALS", "CORNERS", "CARDS", "FOULS", "SHOTS"]
+    counts = {name: (f["everything"]["count"], f["everything"]["settled"]) for name, f in by_family.items()}
+    assert counts == {
+        "RESULT": (0, 0), "GOALS": (0, 0), "CORNERS": (6, 6), "CARDS": (4, 4), "FOULS": (2, 0), "SHOTS": (12, 12),
+    }  # fmt: skip
+    shots = by_family["SHOTS"]
+    # Over and under of the same lines, all at 1.85.
+    assert shots["everything"]["predicted"] == shots["everything"]["observed"] == pytest.approx(0.5)
+    assert shots["everything"]["profit"] == pytest.approx(6 * 1.85 - 12)
+    rows = [r for r in page["rows"] if r["family"] == "SHOTS" and r["value"] > 0]
+    assert shots["favourable"]["count"] == len(rows) > 0
+    assert shots["favourable"]["observed"] == pytest.approx(sum(r["won"] for r in rows) / len(rows))
 
 
 def test_no_price_after_kickoff(db_session, match):

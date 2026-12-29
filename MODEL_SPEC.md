@@ -146,9 +146,26 @@ smorzamento. Il cartellino rosso conta uno, come il giallo.
 modo: circa 10 tiri e 5,5 in porta per squadra, invece di 12,9 e 4,2. Quelle tre stagioni
 non entrano nel modello dei tiri.
 
+**Linee.** Più linee per ogni conteggio, totali e per squadra, così da coprire le fasce:
+
+| | Totale | Per squadra |
+|---|---|---|
+| Corner | 7,5–13,5 | 2,5–7,5 |
+| Cartellini | 2,5–6,5 | 0,5–3,5 |
+| Falli | 19,5–29,5 | 8,5–15,5 |
+| Tiri | 20,5–30,5 | 8,5–17,5 |
+| Tiri in porta | 5,5–11,5 | 2,5–6,5 |
+
+Sette linee su 107 sono poco affidabili e non vengono mai scelte in automatico: elenco e
+regola in `BACKTEST_SPEC.md`, "Linee poco affidabili".
+
 **Nessuna quota di riferimento.** Nessuna fonte integrata pubblica quote per questi
-mercati: la quota è sempre "stimata" (o quella di ePlay24 inserita a mano), niente
-allarme, scritta "non verificato". Si può controllare solo se le probabilità si avverano.
+mercati: la quota è "stimata", o quella di ePlay24 inserita a mano. Con quella di ePlay24
+si vede un "value indicativo" (probabilità × quota − 1) con la scritta "non verificato":
+niente allarme e non conta come giocata nel registro. Si può controllare solo se le
+probabilità si avverano.
+
+**Regole di conteggio.** Quelle del bookmaker possono essere diverse: v. `DATA_SOURCES.md`.
 
 **Modelli precedenti.** `PoissonCountModel` e le due varianti con binomiale negativa
 (`count_market_model.py`) restano per gli esperimenti di `BACKTEST_SPEC.md`; l'analisi
@@ -164,8 +181,8 @@ dal vivo non li usa più.
   Il peso è scelto sul 2017/18–2024/25; il suo vantaggio sul solo mercato non è
   distinguibile da zero (v. `BACKTEST_SPEC.md`).
 - **Senza quota media di riferimento** (corner, cartellini, falli, tiri; 1X2 e O/U di
-  partite non ancora pubblicate): probabilità e quota equa del modello, niente
-  value né allarme, scritta "non verificato".
+  partite non ancora pubblicate): probabilità e quota equa del modello, niente allarme,
+  scritta "non verificato". Con una quota ePlay24 il value c'è, ma è "indicativo".
 - **Quota usata** (per il livello di rischio e per il value): quella di ePlay24 se
   inserita, altrimenti la media di mercato, altrimenti una stima, scritta "stimata"
   (v. "Rischio 1–10"). Le quote di un solo operatore (Betfair, The Odds API, Bet365)
@@ -301,7 +318,7 @@ bookmaker**. Il vecchio punteggio a sette pesi è stato tolto.
 - **Fascia vuota**: "nessuna selezione in questa fascia". Non si prende mai dalla
   fascia vicina.
 - Quanto i livelli mantengono quello che dicono: `BACKTEST_SPEC.md`, "Livelli di
-  rischio: verifica sulle stagioni passate".
+  rischio e famiglie".
 
 **Incertezza** mostrata nella pagina della partita: `max(0, 1 − min(partite, 300)/300)`,
 cioè quante partite passate ha visto il modello. Non entra nel livello.

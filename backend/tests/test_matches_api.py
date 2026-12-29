@@ -576,6 +576,7 @@ def _seed_matches_with_count_stats(db_session, n_rounds: int) -> list:
 
 def test_match_detail_has_every_market_by_family_and_the_choices_mix_them(db_session):
     from app.engine.decision.analysis_runner import run_analysis_for_match
+    from app.engine.decision.count_markets import UNRELIABLE_MARKETS
     from app.engine.decision.markets import MARKETS
 
     match = _seed_matches_with_count_stats(db_session, n_rounds=(MIN_TRAINING_MATCHES // 2) + 6)[-1]
@@ -595,7 +596,12 @@ def test_match_detail_has_every_market_by_family_and_the_choices_mix_them(db_ses
             if market["family"] not in ("RESULT", "GOALS"):  # nothing to compare them with
                 assert (o["market_probability"], o["value"], o["alert"]) == (None, None, None)
 
+    unreliable = {m.label(*names) for m in UNRELIABLE_MARKETS}
+    assert {m["label"] for m in body["markets"] if not m["reliable"]} == unreliable
     outcomes = {o["market_outcome_id"]: o for market in body["markets"] for o in market["outcomes"]}
+    chosen = {outcomes[o]["market_label"] for levels in body["choices"].values() for ids in levels for o in ids}
+    assert chosen and not chosen & unreliable
+
     for i, ids in enumerate(body["choices"]["ALL"]):
         families = [outcomes[o]["family"] for o in ids]
         available = [f for f, levels in body["choices"].items() if f != "ALL" and levels[i]]

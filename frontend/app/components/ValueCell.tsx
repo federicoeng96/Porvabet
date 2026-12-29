@@ -4,7 +4,13 @@ import type { SelectionOut } from "../lib/types";
 
 export default function ValueCell({ selection, typed }: { selection: SelectionOut; typed: TypedOdds }) {
   const price = priceOf(selection, typed);
-  if (selection.market_probability === null) return <span className="muted">non verificato</span>;
+  if (!price.verified) {
+    return (
+      <span className="muted">
+        {price.value !== null && <>value indicativo {percent(price.value)} · </>}non verificato
+      </span>
+    );
+  }
   if (price.value === null) return <span className="muted">serve una quota vera</span>;
   return (
     <>

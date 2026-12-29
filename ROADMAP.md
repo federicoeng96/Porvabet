@@ -35,14 +35,17 @@ cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
   meno di 30 giocate concluse i numeri dicono poco.
 - 6. ✅ Livello di rischio = fascia della quota (29/12/2026), con doppia chance, tutte
   le linee over/under, goal/no goal e gol di squadra. Verificato sulle stagioni
-  passate: probabilità corrette quasi ovunque, livello 5 poco affidabile, livelli 9 e
-  10 cari (v. `BACKTEST_SPEC.md`).
+  passate (v. `BACKTEST_SPEC.md`).
 - 7. ✅ Schedina con numero di partite a scelta (predefinito 3), partite da togliere o
   aggiungere, quota totale, probabilità e margine perso stimato. Restano fuori più
   selezioni della stessa partita (non sono indipendenti) e il salvataggio della schedina.
 - 8. ✅ Scelta più varia (29/12/2026): principale e alternative da famiglie diverse,
   filtro per tipo di mercato, pagina della partita con tutti i mercati.
 - 9. ✅ Tiri e tiri in porta, totali e per squadra (29/12/2026).
+- 10. ✅ Più linee per corner, cartellini, falli e tiri (107), sette escluse dalla scelta
+  automatica; value indicativo con la quota ePlay24; registro per famiglia (29/12/2026).
+  Da fare: con almeno un centinaio di quote concluse per famiglia, vedere nel registro
+  dove il modello funziona.
 - Fonti escluse dall'utente: BSD, FotMob, Understat, OddsPapi.
 
 **✅ Verificato end-to-end con dati reali** (non solo unit test/mock):
