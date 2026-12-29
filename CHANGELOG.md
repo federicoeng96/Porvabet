@@ -993,3 +993,8 @@ completi — è un indice.
     nel registro l'esito viene dalle statistiche della partita.
   - "Fuori fascia" quando la quota inserita non appartiene al livello scelto, in
     tabella e nella pagina della partita. La selezione non cambia da sola.
+- **29/12/2026 — schedina a scelta.**
+  - Numero di partite (predefinito 3), "togli", "Aggiungi una partita". Una quota scritta
+    in tabella cambia i totali, mai le partite.
+  - Quota totale, probabilità stimata che esca, margine perso stimato. Quest'ultimo usa
+    le probabilità di mercato: sulle selezioni passate 5,5% stimato contro 6,9% vero.

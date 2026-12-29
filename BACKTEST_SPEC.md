@@ -186,6 +186,17 @@ Come leggerle:
 - Peso del modello e correzioni sono stati scelti sul 2017/18–2024/25: la prima
   tabella è un po' favorevole.
 
+**Margine perso stimato della schedina.** Stesso script, selezioni principali con quota
+reale, perdita media per giocata:
+
+| | Stimata col mercato (usata) | Stimata con la probabilità finale | Vera (IC95%) |
+|---|---|---|---|
+| 2017/18–2024/25, 22.477 selezioni | 5,5% | 5,2% | 6,9% (5,6, 8,1) |
+| 2025/26–2026/27, 3.708 (già viste) | 7,1% | 6,8% | 4,0% (1,1, 7,0) |
+
+La stima è dell'ordine giusto, ma nella prima prova un po' ottimista. Si moltiplica a ogni
+partita aggiunta: con il 5,5% a partita, tre partite perdono in media circa il 16%.
+
 **Scelte fatte su questi dati, solo fino al 2024/25** (stesso script):
 - Correzione dei punteggi alti: provati 0, 0,01, … 0,05; il migliore sulla somma dei
   log loss dei mercati derivati è 0,03, −0,0033 per partita (IC95% −0,0069, +0,0004).

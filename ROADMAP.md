@@ -37,7 +37,9 @@ cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
   le linee over/under, goal/no goal e gol di squadra. Verificato sulle stagioni
   passate: probabilità corrette quasi ovunque, livello 5 poco affidabile, livelli 9 e
   10 cari (v. `BACKTEST_SPEC.md`).
-- 7. Schedina: numero di partite a scelta, selezioni della stessa partita.
+- 7. ✅ Schedina con numero di partite a scelta (predefinito 3), partite da togliere o
+  aggiungere, quota totale, probabilità e margine perso stimato. Restano fuori più
+  selezioni della stessa partita (non sono indipendenti) e il salvataggio della schedina.
 - Fonti escluse dall'utente: BSD, FotMob, Understat, OddsPapi.
 
 **✅ Verificato end-to-end con dati reali** (non solo unit test/mock):

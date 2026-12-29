@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import AlertPopover from "./components/AlertPopover";
-import BetSlip, { type BetSlipItem } from "./components/BetSlip";
+import BetSlip from "./components/BetSlip";
 import DataStatus from "./components/DataStatus";
 import OddsField from "./components/OddsField";
 import RiskPill from "./components/RiskPill";
@@ -11,6 +11,7 @@ import ValueCell from "./components/ValueCell";
 import { analyzeMatchesBatch, getMatchDetail, listFixtures } from "./lib/api";
 import { bandText, EMPTY_BAND, outcomeName, percent, sourceName } from "./lib/format";
 import { useTypedOdds } from "./lib/odds";
+import { useSlip } from "./lib/slip";
 import type { MatchDetailOut } from "./lib/types";
 
 export default function HomePage() {
@@ -57,7 +58,9 @@ export default function HomePage() {
   }
 
   function handleMatchRiskChange(matchId: number, value: number) {
-    if (value >= 1 && value <= 10) setPerMatchRisk((prev) => ({ ...prev, [matchId]: value }));
+    if (value < 1 || value > 10) return;
+    slip.keep();
+    setPerMatchRisk((prev) => ({ ...prev, [matchId]: value }));
   }
 
   async function handleRefreshAll() {
@@ -72,17 +75,12 @@ export default function HomePage() {
     }
   }
 
-  const betSlipItems: BetSlipItem[] = useMemo(
-    () =>
-      matches
-        .map((m) => {
-          const level = effectiveRisk(m.id);
-          const riskLevelData = m.risk_levels.find((rl) => rl.risk_level === level);
-          return riskLevelData?.main ? { match: m, riskLevel: level, selection: riskLevelData.main } : null;
-        })
-        .filter((x): x is BetSlipItem => x !== null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [matches, perMatchRisk, groupRisk]
+  const slip = useSlip(
+    matches.flatMap((match) => {
+      const riskLevel = effectiveRisk(match.id);
+      const selection = match.risk_levels.find((rl) => rl.risk_level === riskLevel)?.main;
+      return selection ? [{ match, riskLevel, selection }] : [];
+    })
   );
 
   const groupBand = matches[0]?.risk_levels.find((rl) => rl.risk_level === groupRisk);
@@ -234,7 +232,7 @@ export default function HomePage() {
             </table>
           </div>
 
-          <BetSlip items={betSlipItems} typed={typedOdds} />
+          <BetSlip slip={slip} typed={typedOdds} />
         </div>
       )}
     </div>

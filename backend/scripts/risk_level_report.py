@@ -54,6 +54,11 @@ def _matches(league: str) -> list[dict]:
                 "home": m.home_goals_ft, "away": m.away_goals_ft,
                 "target": [*final["MATCH_RESULT"], final["TOTAL_GOALS"][0]],
                 "margin": (1 / odds["TOTAL_GOALS"]).sum() - 1,
+                "market": {
+                    (market, code): float(p)
+                    for name, market in MARKETS.items()
+                    for code, p in zip(market.codes, remove_margin(odds[name]), strict=True)
+                },
                 "average": {
                     (market, code): float(price)
                     for name, market in MARKETS.items()
@@ -85,6 +90,7 @@ def selections(matches: list[dict]) -> list[dict]:
                 out.append(
                     {
                         "level": level.risk_level, "week": m["week"], "odds": pick.odds,
+                        "market": m["market"].get((pick.market, pick.code)),
                         "p": pick.probability, "real": pick.odds_source != ESTIMATED,
                         "won": bool(pick.market.wins(pick.code, m["home"], m["away"])),
                         "alternatives": len(level.alternatives),
@@ -132,6 +138,19 @@ def print_levels(title: str, matches: list[dict]) -> None:
         )
 
 
+def print_losses(title: str, matches: list[dict]) -> None:
+    """The slip's "margine perso stimato" against what was really lost."""
+    priced = [r for r in selections(matches) if r["real"]]
+    weeks = np.array([r["week"] for r in priced])
+    p, market, odds, won = (np.array([r[k] for r in priced], dtype=float) for k in ("p", "market", "odds", "won"))
+    print(
+        f"\n{title}, perdita per giocata su {len(priced)} selezioni con quota reale:"
+        f" stimata col mercato {1 - np.mean(market * odds):.1%},"
+        f" con la probabilità finale {1 - np.mean(p * odds):.1%},"
+        f" vera {_interval_text(1 - won * odds, weeks)}"
+    )
+
+
 # --- markets ------------------------------------------------------------------
 
 
@@ -177,6 +196,8 @@ def main() -> None:
     recent = [m for m in matches if m["day"] >= FINAL_FROM]
     print_levels("2017/18-2024/25", past)
     print_levels("2025/26-2026/27 (già viste)", recent)
+    print_losses("2017/18-2024/25", past)
+    print_losses("2025/26-2026/27 (già viste)", recent)
     print_markets(past)
     print(f"\nMargine medio over/under 2.5 nel 2025/26 e 2026/27: {np.mean([m['margin'] for m in recent]):.1%}")
 

@@ -64,6 +64,21 @@ Vuoi cambiare le fasce? Sono in un solo punto: `risk_band_starts` in
    (clic sul nome) o cambiando il rischio. Nella pagina ci sono anche corner,
    cartellini e falli.
 
+### La schedina
+
+A destra della tabella, una selezione per partita al livello di rischio scelto.
+
+- **Numero di partite**: parte da 3, le più convenienti. Cambialo, usa **togli** o
+  **Aggiungi una partita**. "Torna alla scelta automatica" ricomincia da capo.
+- **Quota totale** e **probabilità stimata che esca** di tutta la schedina.
+- **Margine perso stimato**: quanto trattiene in media il bookmaker. 15% vuol dire che
+  su 10 € ne tornano in media 8,50. Più partite metti, più cresce.
+
+La schedina non viene salvata: se ricarichi il sito o apri una partita riparte da 3. Le
+quote che hai inserito invece restano.
+
+### Il registro
+
 **Registro giocate simulate** (in alto a destra): nessun soldo. Ogni quota che
 inserisci finisce lì, e conta come giocata quando il value è tra 0 e 15%. Esito e
 CLV compaiono dopo la partita, quando `Porvabet.cmd` scarica i risultati. Inserisci

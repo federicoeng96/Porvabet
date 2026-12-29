@@ -264,6 +264,22 @@ non affrontata. V. BACKTEST_SPEC.md per la tabella completa.
 - Una quota fuori dalla fascia del livello mostra "fuori fascia". La selezione non
   cambia finché non si preme AGGIORNA ANALISI.
 
+## Schedina
+
+`frontend/app/lib/slip.ts`. Una selezione per partita, quella principale del livello
+scelto: gli esiti sono indipendenti e tutto si moltiplica.
+
+- **Scelta automatica**: 3 partite, quelle con la perdita stimata più bassa. Prima le
+  partite con una media di mercato; in fondo le quote da controllare. Una quota scritta
+  dopo il caricamento non cambia le partite.
+- **Quota totale** e **probabilità stimata che esca**: prodotto delle quote e delle
+  probabilità finali.
+- **Margine perso stimato** = 1 − prodotto di (probabilità di mercato senza margine ×
+  quota). Usa il mercato e non la probabilità finale: il 15% del modello non è un
+  vantaggio dimostrato e non deve far sparire una perdita (v. `BACKTEST_SPEC.md`).
+  Senza media di mercato vale il margine tipico delle quote stimate; se la quota è vera,
+  "non verificato".
+
 ## Alert: soglie (calibrate sul backtest reale, non più provvisorie)
 
 `<10%` nessun alert, `10–20%` interessante, `>20%` forte
