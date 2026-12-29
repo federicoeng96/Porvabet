@@ -49,8 +49,9 @@ from app.models.stats import TeamMatchStats
 ALL_SEASONS = {
     "2015/2016", "2016/2017", "2017/2018", "2018/2019", "2019/2020",
     "2020/2021", "2021/2022", "2022/2023", "2023/2024", "2024/2025",
+    "2025/2026", "2026/2027",
 }
-VERSION_LABEL = "2026.09.12b-full-history"  # ModelVersion.version_label is varchar(32)
+VERSION_LABEL = "2026.12.29-12-seasons"  # ModelVersion.version_label is varchar(32)
 
 
 def _season_matches(db, competition_code: str) -> list[Match]:

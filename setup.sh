@@ -170,10 +170,10 @@ echo "    Senza storico, il motore rifiuta di calcolare previsioni (servono alme
 echo "    alcune decine di partite passate per stimare la forza delle squadre - il"
 echo "    messaggio d'errore che vedresti e' proprio questo, non un bug)."
 echo "    Scarica risultati, corner, cartellini, falli e quote di chiusura reali per"
-echo "    Premier League e Serie A (10 stagioni, 2015/16-2024/25) da"
+echo "    Premier League e Serie A (dal 2015/16 alla stagione in corso) da"
 echo "    football-data.co.uk - non serve nessuna chiave/registrazione (fonte diversa"
-echo "    da football-data.org usata per le partite future), richiede solo qualche"
-echo "    minuto e una connessione internet. Sicuro da rilanciare piu' volte (non"
+echo "    da football-data.org usata per le partite future), richiede una decina di"
+echo "    minuti e una connessione internet. Sicuro da rilanciare piu' volte (non"
 echo "    duplica le partite gia' presenti)."
 read -rp "    Scaricare lo storico ora? [S/n] " HIST_ANSWER
 if [[ -z "$HIST_ANSWER" || "$HIST_ANSWER" =~ ^[sS] ]]; then

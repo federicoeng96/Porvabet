@@ -73,3 +73,19 @@ def test_parse_csv_skips_a_single_malformed_row_instead_of_failing_the_whole_sea
     assert len(records) == 2  # the malformed row is skipped, not the whole season
     home_teams = {r.home_team_name for r in records}
     assert home_teams == {"Synthetic United", "Synthetic Town"}
+
+
+def test_parse_csv_reads_legacy_betbrain_market_odds():
+    """Until 2018/19 the market average/maximum are published as BbAv/BbMx, and
+    they are the only Over/Under 2.5 prices in the file."""
+    csv_text = (
+        "Div,Date,HomeTeam,AwayTeam,FTHG,FTAG,BbMxH,BbMxD,BbMxA,BbAvH,BbAvD,BbAvA,"
+        "BbMx>2.5,BbAv>2.5,BbMx<2.5,BbAv<2.5\n"
+        "E0,13/08/16,Synthetic United,Synthetic City,1,1,2.10,3.50,4.00,2.00,3.40,3.80,"
+        "2.05,1.95,1.95,1.85\n"
+    )
+    record = FootballDataCoUkProvider().parse_csv(csv_text, "EPL", "2016/2017")[0]
+
+    assert record.closing_odds_1x2["Market Average"] == {"H": 2.00, "D": 3.40, "A": 3.80}
+    assert record.closing_odds_over_under_2_5["Market Average"] == {"OVER": 1.95, "UNDER": 1.85}
+    assert record.closing_odds_over_under_2_5["Market Max"] == {"OVER": 2.05, "UNDER": 1.95}

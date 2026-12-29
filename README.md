@@ -35,8 +35,8 @@ funzionanti in questo progetto:
 
 - **Dati reali**: `backend/scripts/ingest_football_data.py` scarica da
   football-data.co.uk (nessuna chiave richiesta) risultati storici + quote di
-  più bookmaker per Premier League e Serie A. Verificato in questa sessione con
-  7.600 partite reali (10 stagioni per competizione, 2015/16–2024/25) — analisi,
+  più bookmaker per Premier League e Serie A, dal 2015/16 alla stagione in
+  corso. Verificato con 8.690 partite reali (fino al 27/12/2026) — analisi,
   backtest, API e frontend testati con successo su questi dati (v.
   `BACKTEST_SPEC.md` per i risultati reali del backtest).
 - **Dati sintetici** (`backend/scripts/seed_dev_fixture.py`): squadre fittizie

@@ -217,10 +217,10 @@ Write-Host "    Senza storico, il motore rifiuta di calcolare previsioni (servon
 Write-Host "    alcune decine di partite passate per stimare la forza delle squadre - il"
 Write-Host "    messaggio d'errore che vedresti e' proprio questo, non un bug)."
 Write-Host "    Scarica risultati, corner, cartellini, falli e quote di chiusura reali per"
-Write-Host "    Premier League e Serie A (10 stagioni, 2015/16-2024/25) da"
+Write-Host "    Premier League e Serie A (dal 2015/16 alla stagione in corso) da"
 Write-Host "    football-data.co.uk - non serve nessuna chiave/registrazione (fonte diversa"
-Write-Host "    da football-data.org usata per le partite future), richiede solo qualche"
-Write-Host "    minuto e una connessione internet. Sicuro da rilanciare piu' volte (non"
+Write-Host "    da football-data.org usata per le partite future), richiede una decina di"
+Write-Host "    minuti e una connessione internet. Sicuro da rilanciare piu' volte (non"
 Write-Host "    duplica le partite gia' presenti)."
 $histAnswer = Read-Host "    Scaricare lo storico ora? [S/n]"
 if ($histAnswer -eq "" -or $histAnswer -match "^[sS]") {

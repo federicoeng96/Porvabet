@@ -43,6 +43,11 @@ BOOKMAKER_PREFERENCE = [
     "Market Average",
     "Bet365",
 ]
+# football-data.co.uk (data.php): since this date Pinnacle's feed is
+# "systematically out of date relative to odds for other bookmakers, including
+# both the pre-closing and closing odds". Betting into stale prices would
+# fabricate an edge that never existed, so Pinnacle is ignored from here on.
+PINNACLE_UNRELIABLE_SINCE = date(2025, 7, 23)
 
 
 @dataclass(frozen=True)
@@ -75,7 +80,13 @@ def _to_goal_input(m: HistoricalMatchRecord) -> GoalMatchInput:
     )
 
 
-def _pick_odds(odds_by_bookmaker: dict[str, dict[str, float]]) -> dict[str, float] | None:
+def _pick_odds(
+    odds_by_bookmaker: dict[str, dict[str, float]], match_date: date
+) -> dict[str, float] | None:
+    if match_date >= PINNACLE_UNRELIABLE_SINCE:
+        odds_by_bookmaker = {
+            name: odds for name, odds in odds_by_bookmaker.items() if not name.startswith("Pinnacle")
+        }
     if not odds_by_bookmaker:
         return None
     for name in BOOKMAKER_PREFERENCE:
@@ -219,7 +230,7 @@ def _build_candidates(
 ) -> list[Candidate]:
     candidates: list[Candidate] = []
 
-    result_odds = _pick_odds(m.closing_odds_1x2)
+    result_odds = _pick_odds(m.closing_odds_1x2, m.kickoff_utc.date())
     if result_odds:
         probs = model.match_result_probabilities(m.home_team_name, m.away_team_name)
         for code, label in (("H", "HOME"), ("D", "DRAW"), ("A", "AWAY")):
@@ -248,7 +259,7 @@ def _build_candidates(
                 )
             )
 
-    ou_odds = _pick_odds(m.closing_odds_over_under_2_5)
+    ou_odds = _pick_odds(m.closing_odds_over_under_2_5, m.kickoff_utc.date())
     if ou_odds:
         probs = model.total_goals_probabilities(m.home_team_name, m.away_team_name, line=total_goals_line)
         for code, label in (("OVER", "OVER"), ("UNDER", "UNDER")):

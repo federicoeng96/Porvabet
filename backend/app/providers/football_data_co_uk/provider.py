@@ -172,7 +172,7 @@ def _parse_kickoff(date_value: object, time_value: object) -> datetime:
     time_str = str(time_value).strip() if time_value is not None and str(time_value) != "nan" else "15:00"
     for date_fmt in ("%d/%m/%Y", "%d/%m/%y"):
         try:
-            dt = datetime.strptime(f"{date_str} {time_str}", f"{date_fmt} %H:%M")  # noqa: DTZ007
+            dt = datetime.strptime(f"{date_str} {time_str}", f"{date_fmt} %H:%M")
             return dt.replace(tzinfo=UTC)
         except ValueError:
             continue
@@ -209,6 +209,11 @@ _KNOWN_BOOKMAKER_PREFIXES = {
     "WH": "William Hill",
     "Max": "Market Max",
     "Avg": "Market Average",
+    # Same market-wide maximum/average, sourced from Betbrain until 2018/19 and
+    # published under these prefixes instead of Max/Avg. For those seasons they
+    # are the ONLY Over/Under 2.5 prices in the file.
+    "BbMx": "Market Max",
+    "BbAv": "Market Average",
     "BFE": "Betfair Exchange",
 }
 

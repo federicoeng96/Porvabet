@@ -70,14 +70,14 @@ procedere, per essere sicuro di avere l'ultima versione degli script
    ancora, lascia il file com'è e chiudilo, potrai completarlo più tardi
    (vedi sotto).
 6. Verso la fine, lo script chiede: **"Scaricare lo storico ora? [S/n]"** —
-   rispondi con **Invio** (o `S`) per scaricare automaticamente ~10 stagioni
-   di partite passate (Premier League + Serie A, risultati/corner/
-   cartellini/falli/quote di chiusura) da football-data.co.uk. **Questo
+   rispondi con **Invio** (o `S`) per scaricare automaticamente tutte
+   le partite dal 2015/16 alla stagione in corso (Premier League + Serie A,
+   risultati/corner/cartellini/falli/quote di chiusura) da football-data.co.uk. **Questo
    passaggio è necessario**: senza storico il motore statistico rifiuta di
    calcolare previsioni (serve un minimo di partite passate per stimare la
    forza delle squadre) — non serve nessuna chiave per questo passo (fonte
    diversa da football-data.org, usata invece per le partite future). Ci
-   vogliono un paio di minuti; puoi anche saltarlo e farlo più tardi (te lo
+   vuole una decina di minuti; puoi anche saltarlo e farlo più tardi (te lo
    ripete lo script stesso, con il comando esatto da copiare).
 
 Se qualcosa va storto, lo script stampa in rosso cosa non ha funzionato e
@@ -231,6 +231,14 @@ rosso, quello spiega cosa non ha funzionato. Due cause comuni:
    scaricata** (l'errore lo nomina esplicitamente, es. "chiave non
    valida") — verifica che `FOOTBALL_DATA_ORG_API_KEY` sia compilata in
    `backend\.env` e rilancia `.\start.ps1`.
+
+**Le previsioni non tengono conto delle ultime giornate** — lo storico non si
+aggiorna da solo. Ogni tanto (una volta a settimana basta) scarica i risultati
+della stagione in corso, dalla cartella `backend`:
+```powershell
+.venv\Scripts\python.exe scripts\ingest_football_data.py --seasons 2026 2026
+```
+Il numero è l'anno in cui la stagione inizia: 2026 per la 2026/27.
 
 **Ho chiuso per sbaglio una finestra, e ora?** — nessun danno: rilancia
 `.\start.ps1`, riapre solo quello che manca (non tocca ciò che è già

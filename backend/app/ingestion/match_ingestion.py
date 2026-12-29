@@ -98,7 +98,8 @@ def resolve_understat_team_name(db: Session, understat_name: str) -> Team | None
 # VERIFICATION_LOG.md for the concrete before/after. Extend this map, the same
 # way UNDERSTAT_TEAM_NAME_ALIASES already gets extended, whenever a newly
 # promoted/relegated club or a fixture from a season not yet seen introduces
-# another mismatch.
+# another mismatch. Covers every club football-data.org lists for both leagues
+# from 2023/24 to 2026/27 (names read from its /teams endpoint).
 FOOTBALL_DATA_ORG_TEAM_NAME_ALIASES: dict[str, str] = {
     "Manchester United FC": "Man United",
     "Manchester City FC": "Man City",
@@ -108,6 +109,38 @@ FOOTBALL_DATA_ORG_TEAM_NAME_ALIASES: dict[str, str] = {
     "Nottingham Forest FC": "Nott'm Forest",
     "Wolverhampton Wanderers FC": "Wolves",
     "West Bromwich Albion FC": "West Brom",
+    "AFC Bournemouth": "Bournemouth",
+    "Arsenal FC": "Arsenal",
+    "Aston Villa FC": "Aston Villa",
+    "Brentford FC": "Brentford",
+    "Burnley FC": "Burnley",
+    "Chelsea FC": "Chelsea",
+    "Coventry City FC": "Coventry",
+    "Crystal Palace FC": "Crystal Palace",
+    "Everton FC": "Everton",
+    "Fulham FC": "Fulham",
+    "Hull City AFC": "Hull",
+    "Ipswich Town FC": "Ipswich",
+    "Leicester City FC": "Leicester",
+    "Liverpool FC": "Liverpool",
+    "Luton Town FC": "Luton",
+    "Sheffield United FC": "Sheffield United",
+    "Southampton FC": "Southampton",
+    "Sunderland AFC": "Sunderland",
+    "Tottenham Hotspur FC": "Tottenham",
+    "West Ham United FC": "West Ham",
+    "AC Pisa 1909": "Pisa",
+    "ACF Fiorentina": "Fiorentina",
+    "Atalanta BC": "Atalanta",
+    "Cagliari Calcio": "Cagliari",
+    "Empoli FC": "Empoli",
+    "Frosinone Calcio": "Frosinone",
+    "Genoa CFC": "Genoa",
+    "Hellas Verona FC": "Verona",
+    "SS Lazio": "Lazio",
+    "US Cremonese": "Cremonese",
+    "US Salernitana 1919": "Salernitana",
+    "Venezia FC": "Venezia",
     "US Lecce": "Lecce",
     "AC Monza": "Monza",
     "SSC Napoli": "Napoli",
@@ -195,6 +228,21 @@ def ingest_historical_match(db: Session, record: HistoricalMatchRecord) -> Match
     away_team = get_or_create_team(db, record.away_team_name)
 
     match = db.scalar(select(Match).where(Match.external_ref == record.external_ref))
+    if match is None:
+        # The same match may already exist as an upcoming fixture ingested from
+        # football-data.org under that source's own external_ref: complete that
+        # row instead of adding a duplicate and leaving it SCHEDULED forever.
+        match = db.scalar(
+            select(Match).where(
+                Match.season_id == season.id,
+                Match.home_team_id == home_team.id,
+                Match.away_team_id == away_team.id,
+                Match.status != MatchStatus.FINISHED,
+            )
+        )
+        if match is not None:
+            match.external_ref = record.external_ref
+            match.kickoff_utc = record.kickoff_utc
     if match is None:
         match = Match(
             season_id=season.id,

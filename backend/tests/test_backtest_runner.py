@@ -11,10 +11,10 @@ the walk-forward/risk-ladder wiring — never real data.
 """
 
 import random
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from app.backtest.metrics import segment
-from app.backtest.runner import MIN_TRAINING_MATCHES, run_walk_forward_backtest
+from app.backtest.runner import MIN_TRAINING_MATCHES, _pick_odds, run_walk_forward_backtest
 from app.providers.base.dto import HistoricalMatchRecord
 
 SYNTHETIC_TEAMS = ["Synth A", "Synth B", "Synth C", "Synth D", "Synth E", "Synth F"]
@@ -104,3 +104,14 @@ def test_run_walk_forward_backtest_returns_nothing_below_min_training():
     matches = _synthetic_matches(n_rounds=3)
     resolved = run_walk_forward_backtest(matches)
     assert resolved == []
+
+
+def test_pick_odds_ignores_pinnacle_once_its_feed_went_stale():
+    odds = {
+        "Pinnacle (closing)": {"H": 2.5},
+        "Pinnacle": {"H": 2.4},
+        "Market Average (closing)": {"H": 2.0},
+    }
+    assert _pick_odds(odds, date(2025, 7, 22)) == {"H": 2.5}
+    assert _pick_odds(odds, date(2025, 7, 23)) == {"H": 2.0}
+    assert _pick_odds({"Pinnacle": {"H": 2.4}}, date(2025, 8, 1)) is None

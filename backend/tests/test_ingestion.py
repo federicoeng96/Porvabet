@@ -395,3 +395,66 @@ def test_ingest_upcoming_fixture_never_reverts_a_finished_match(db_session):
     assert result.status == MatchStatus.FINISHED
     assert result.home_goals_ft == 2  # untouched
     assert result.kickoff_utc != datetime(2099, 1, 1, tzinfo=UTC)
+
+
+def test_historical_result_completes_the_upcoming_fixture_instead_of_duplicating(db_session):
+    """The two sources use different external_refs for the same match: without
+    matching on season+teams, the fixture stayed SCHEDULED forever next to a
+    second, FINISHED copy of itself."""
+    fixture = ingest_upcoming_fixture(
+        db_session,
+        UpcomingFixtureRecord(
+            competition_code="EPL",
+            season_label="2026/2027",
+            kickoff_utc=datetime(2026, 9, 13, 13, 0, tzinfo=UTC),
+            home_team_name="Synth Fixture Home",
+            away_team_name="Synth Fixture Away",
+            external_ref="football_data_org:synthetic:1",
+        ),
+    )
+    result = HistoricalMatchRecord(
+        competition_code="EPL",
+        season_label="2026/2027",
+        kickoff_utc=datetime(2026, 9, 14, 19, 0, tzinfo=UTC),
+        home_team_name="Synth Fixture Home",
+        away_team_name="Synth Fixture Away",
+        home_goals_ft=2,
+        away_goals_ft=1,
+        home_goals_ht=None,
+        away_goals_ht=None,
+        external_ref="EPL:2026/2027:Synth Fixture Home:Synth Fixture Away:14/09/2026",
+    )
+
+    completed = ingest_historical_match(db_session, result)
+    again = ingest_historical_match(db_session, result)
+
+    assert completed.id == again.id == fixture.id
+    assert completed.status == MatchStatus.FINISHED
+    assert completed.home_goals_ft == 2
+    assert completed.kickoff_utc == datetime(2026, 9, 14, 19, 0, tzinfo=UTC)
+
+
+def test_every_current_club_resolves_from_football_data_org_to_football_data_co_uk():
+    """Real 2026/27 names from both sources. An unmapped club silently becomes
+    a second Team with no history, and its fixtures cannot be analyzed."""
+    football_data_org = [
+        "AFC Bournemouth", "Arsenal FC", "Aston Villa FC", "Brentford FC",
+        "Brighton & Hove Albion FC", "Chelsea FC", "Coventry City FC", "Crystal Palace FC",
+        "Everton FC", "Fulham FC", "Hull City AFC", "Ipswich Town FC", "Leeds United FC",
+        "Liverpool FC", "Manchester City FC", "Manchester United FC", "Newcastle United FC",
+        "Nottingham Forest FC", "Sunderland AFC", "Tottenham Hotspur FC",
+        "AC Milan", "AC Monza", "ACF Fiorentina", "AS Roma", "Atalanta BC", "Bologna FC 1909",
+        "Cagliari Calcio", "Como 1907", "FC Internazionale Milano", "Frosinone Calcio",
+        "Genoa CFC", "Juventus FC", "Parma Calcio 1913", "SS Lazio", "SSC Napoli", "Torino FC",
+        "US Lecce", "US Sassuolo Calcio", "Udinese Calcio", "Venezia FC",
+    ]
+    football_data_co_uk = {
+        "Arsenal", "Aston Villa", "Bournemouth", "Brentford", "Brighton", "Chelsea", "Coventry",
+        "Crystal Palace", "Everton", "Fulham", "Hull", "Ipswich", "Leeds", "Liverpool",
+        "Man City", "Man United", "Newcastle", "Nott'm Forest", "Sunderland", "Tottenham",
+        "Atalanta", "Bologna", "Cagliari", "Como", "Fiorentina", "Frosinone", "Genoa", "Inter",
+        "Juventus", "Lazio", "Lecce", "Milan", "Monza", "Napoli", "Parma", "Roma", "Sassuolo",
+        "Torino", "Udinese", "Venezia",
+    }
+    resolved = {FOOTBALL_DATA_ORG_TEAM_NAME_ALIASES.get(name, name) for name in football_data_org}
+    assert resolved == football_data_co_uk

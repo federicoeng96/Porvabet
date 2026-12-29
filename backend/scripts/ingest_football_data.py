@@ -12,11 +12,15 @@ Usage:
 
 `--seasons START END` ingests season labels "START/START+1" through
 "END/END+1" inclusive (e.g. `--seasons 2015 2024` ingests 2015/2016 through
-2024/2025, 10 seasons).
+2024/2025, 10 seasons). Without it, END is the season currently being played,
+so the model never silently trains on a history that stops years ago. The site
+updates twice a week: refresh just the current season with e.g.
+`--seasons 2026 2026`.
 """
 
 import argparse
 import sys
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -32,10 +36,21 @@ def season_labels(start_year: int, end_year: int) -> list[str]:
     return [f"{y}/{y + 1}" for y in range(start_year, end_year + 1)]
 
 
+def current_season_start_year(today: date) -> int:
+    """Seasons run July to June, same convention as `get_or_create_season`."""
+    return today.year if today.month >= 7 else today.year - 1
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--competitions", nargs="+", default=["EPL", "SERIE_A"], choices=["EPL", "SERIE_A"])
-    parser.add_argument("--seasons", nargs=2, type=int, metavar=("START", "END"), default=(2015, 2024))
+    parser.add_argument(
+        "--seasons",
+        nargs=2,
+        type=int,
+        metavar=("START", "END"),
+        default=(2015, current_season_start_year(date.today())),
+    )
     args = parser.parse_args()
 
     labels = season_labels(*args.seasons)
