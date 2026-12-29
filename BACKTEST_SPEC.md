@@ -83,6 +83,88 @@ Player props non sono ancora nel backtest (nessun modello player-level
 implementato, v. MODEL_SPEC.md/ROADMAP) — la funzione `segment` è già pronta a
 riceverli quando esisteranno.
 
+## Risultati attuali — 12 stagioni, fino al 27/12/2026
+
+Backtest walk-forward (refit ogni 7 giorni) su **8.690 partite reali**: 2015/16–
+2025/26 complete più la 2026/27 in corso. 8.498 valutate (4.255 Premier League,
+4.243 Serie A), le altre servono da allenamento iniziale o riguardano squadre
+appena promosse. Riproducibile con `scripts/backtest_report.py`. Questa sezione
+sostituisce le conclusioni generali delle sezioni seguenti, lasciate come storico.
+
+**In breve: il modello non batte il mercato.** Le sue probabilità sono ragionevoli,
+ma meno precise di quelle implicite nelle quote di chiusura, e scommettere dove
+vede "valore" ha perso denaro in entrambi i campionati.
+
+### Modello contro mercato (Brier e log loss: più basso è meglio)
+
+Mercato = probabilità implicite nella quota di chiusura, tolto il margine.
+
+| Segmento | Esiti | Brier modello | Brier mercato | Log loss modello | Log loss mercato |
+|---|---|---|---|---|---|
+| EPL 1X2 | 12.765 | 0.1941 | **0.1892** | 0.5762 | **0.5607** |
+| EPL O/U 2.5 | 8.510 | 0.2487 | **0.2413** | 0.6920 | **0.6755** |
+| Serie A 1X2 | 12.729 | 0.1922 | **0.1868** | 0.5717 | **0.5552** |
+| Serie A O/U 2.5 | 8.486 | 0.2498 | **0.2420** | 0.6981 | **0.6769** |
+| EPL 1X2, solo dal 2025/26 | 1.647 | 0.2062 | **0.2041** | 0.6058 | **0.5948** |
+| EPL O/U, solo dal 2025/26 | 1.098 | 0.2515 | **0.2464** | 0.6986 | **0.6860** |
+| Serie A 1X2, solo dal 2025/26 | 1.617 | 0.1931 | **0.1904** | 0.5711 | **0.5646** |
+| Serie A O/U, solo dal 2025/26 | 1.078 | 0.2532 | **0.2471** | 0.7004 | **0.6875** |
+
+Il mercato è migliore in tutti gli 8 confronti. Sull'Over/Under il modello vale
+quanto tirare una moneta (log loss 0.6931): poco meglio in Premier League, peggio
+in Serie A, peggio in entrambi dal 2025/26.
+
+### ROI per valore stimato (puntata fissa, ogni esito contato una volta)
+
+IC95% = intervallo di confidenza al 95%, bootstrap per partita.
+
+| Selezione | EPL: n | EPL: ROI (IC95%) | Serie A: n | Serie A: ROI (IC95%) |
+|---|---|---|---|---|
+| Tutti gli esiti (= margine del bookmaker) | 21.275 | −3.8% (−4.8, −2.7) | 21.215 | −5.3% (−6.3, −4.3) |
+| **Valore > 0** | 8.768 | **−3.9%** (−7.2, −0.5) | 8.438 | **−7.2%** (−10.5, −4.0) |
+| Valore 0–5% | 2.277 | −4.9% (−10.0, +0.8) | 2.463 | −4.3% (−9.4, +0.5) |
+| Valore 5–15% | 2.873 | +2.6% (−2.7, +8.1) | 2.952 | −6.4% (−11.5, −1.1) |
+| Valore > 15% | 3.618 | −8.5% (−14.3, −2.3) | 3.023 | −10.3% (−16.8, −4.1) |
+| Valore > 0, solo dal 2025/26 | 951 | −0.3% (−9.3, +8.8) | 896 | −8.1% (−17.5, +1.9) |
+
+Il +2.6% della fascia 5–15% in Premier League è compatibile con il caso
+(l'intervallo include lo zero) e in Serie A la stessa fascia perde: non è un
+segnale su cui puntare. Le fasce con valore oltre il 15% sono tra le peggiori,
+come già visto calibrando le soglie degli alert.
+
+### Corner, cartellini (12 stagioni) contro la scelta banale
+
+| Segmento | n | Hit rate modello | Dicendo sempre l'esito più frequente | Brier |
+|---|---|---|---|---|
+| EPL corner 9.5 | 4.256 | 57.6% | 57.8% | 0.2480 |
+| EPL cartellini 3.5 | 4.256 | 56.9% | 50.7% | 0.2437 |
+| Serie A corner 9.5 | 4.243 | 57.5% | 52.8% | 0.2443 |
+| Serie A cartellini 3.5 | 4.243 | 68.1% | 67.1% | 0.2142 |
+
+Il modello aggiunge qualcosa su cartellini EPL e corner Serie A, quasi nulla
+sugli altri due. Il 68.9% dei cartellini di Serie A, prima presentato come il
+risultato migliore, dipende dal fatto che l'Over esce comunque nel 67% delle
+partite. Stessa cautela per i falli: 72.9% in EPL contro 72.4% della scelta banale,
+65.4% in Serie A contro 59.1%.
+
+### Correzioni ai risultati precedenti
+
+- **Hit rate e ROI aggregati sui 10 livelli di rischio non misurano il modello.**
+  Con 5 esiti quotati per partita ognuno occupa sempre esattamente 2 livelli,
+  quindi l'hit rate è 33.3% sull'1X2 e 50.0% sull'O/U per costruzione, e il ROI è
+  il margine del bookmaker. Anche i conteggi (74.100 predizioni) contano ogni
+  esito due o più volte: gli esiti distinti sono meno della metà.
+- **Quote Over/Under mancanti dal 2015/16 al 2018/19** (colonne `BbAv`/`BbMx` non
+  lette): in quelle stagioni c'erano 3 esiti per partita invece di 5. È questa la
+  causa del calo di hit rate 33.3%→31.0% attribuito prima a "stagioni meno
+  prevedibili". Escludendo di nuovo quelle quote si riottengono i conteggi e i
+  Brier pubblicati per tutti e 4 i segmenti (es. EPL 1X2: n=27.964, 0.1872): il
+  resto del calcolo era corretto.
+- **Pinnacle escluso dal 23/07/2025**, perché la fonte ne segnala le quote come non
+  aggiornate. Sulle stesse 407 partite usarle avrebbe mostrato un ROI migliore di
+  circa 3 punti (EPL −4.4% invece di −7.3%, Serie A −3.0% invece di −6.1%), in parte
+  perché Pinnacle ha un margine più basso della media di mercato.
+
 ## Validazione empirica — RISULTATI REALI (EPL + Serie A, 2019/20–2024/25)
 
 Una volta ottenuto accesso di rete in questa sessione, sono state ingerite
@@ -128,9 +210,8 @@ probabilità Dixon-Coles) dovrebbe correggere — non ancora implementata (v.
 MODEL_SPEC.md "fair_odds ... raffinamenti ... non ancora implementato").
 
 **Per mercato**: TOTAL_GOALS hit rate 50.0% (per costruzione, essendo un
-mercato a 2 esiti circa equiprobabili) vs MATCH_RESULT 33.3% (3 esiti, la
-selezione "principale" per livello di rischio non è sempre l'esito più
-probabile in assoluto). Brier score comparabile tra i due mercati (~0.20–0.25).
+mercato a 2 esiti circa equiprobabili) vs MATCH_RESULT 33.3% (anche questo per
+costruzione, v. "Risultati attuali"). Brier score comparabile tra i due mercati (~0.20–0.25).
 
 **Home/away**: le selezioni sull'esito HOME hanno hit rate leggermente più
 alto (43.5% EPL, 40.6% Serie A) rispetto alle altre selezioni — coerente con
@@ -179,8 +260,8 @@ stagioni di storia (refit invariato a 7 giorni tra le due colonne) — nella
 direzione attesa, non sorprendente. Hit rate MATCH_RESULT combinato scende
 leggermente (33.3%→31.0% EPL, 33.3%→30.6% Serie A): non è una regressione del
 modello, riflette le 4 stagioni più vecchie (2015/16–2018/19) ora incluse,
-probabilmente meno prevedibili o con dati quote di qualità inferiore — non
-ancora indagato nel dettaglio.
+in cui mancavano le quote Over/Under (causa trovata il 29/12/2026, v. "Risultati
+attuali").
 
 Calibrazione nel bin più alto (0.9–1.0), lo stesso che mostrava overconfidence
 marcata sopra:
@@ -216,9 +297,12 @@ quando ogni bet ha `bookmaker_odds=None`, invece di un numero fabbricato.
 | Serie A cartellini (linea 3.5) | 2.191 | **68.9%** | 0.2105 | 0.6128 |
 | **Combinato** | 8.802 | 59.9% | 0.2383 | 0.6718 |
 
-Hit rate sistematicamente sopra il 50% su tutti e 4 i segmenti — il modello ha
-un potere predittivo reale, non casuale, anche nella sua forma più semplice
-(Poisson puro, nessuna correzione arbitro/tattica). Serie A cartellini si
+> **Corretto il 29/12/2026**: il 50% non è il confronto giusto, perché Over e
+> Under non sono equiprobabili. Contro la scelta banale il vantaggio è netto solo
+> su due segmenti (v. "Risultati attuali").
+
+Hit rate sistematicamente sopra il 50% su tutti e 4 i segmenti (Poisson puro,
+nessuna correzione arbitro/tattica). Serie A cartellini si
 distingue nettamente in meglio (68.9% vs 55.9-58.4% altrove) — un'osservazione
 grezza dal backtest, non ancora spiegata (potrebbe riflettere arbitraggio più
 consistente, stile di gioco più prevedibile, o semplice rumore campionario;

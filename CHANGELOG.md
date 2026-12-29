@@ -770,8 +770,8 @@ completi — è un indice.
   la separazione hit-rate tra livelli di rischio migliora leggermente
   spostando peso verso odds_magnitude (le quote di chiusura reali predicono
   l'esito meglio di questo Dixon-Coles senza feature tattiche attive di
-  default), ma `value = probability * odds - 1` è per costruzione cieco a
-  odds_magnitude e sensibile a improbability — seguire il segnale fino in
+  default), ma a parità di quota `value = probability * odds - 1` cresce con la
+  probabilità del modello, che odds_magnitude non vede — seguire il segnale fino in
   fondo renderebbe risk_raw ridondante con la sola quota di mercato e
   penalizzerebbe come "alto rischio" proprio le value bet genuine.
   **`WEIGHTS` non modificato** — decisione basata sui numeri E su questo
@@ -896,3 +896,19 @@ completi — è un indice.
     ARCHITECTURE.md (aggiornata la sezione value-betting: ora due fonti
     quote reali, non solo Betfair, una raggiungibile da questa sandbox).
     264 test passano (256+8), lint pulito.
+- **29/12/2026 — ingestione completata fino alla stagione in corso, backtest
+  rifatto su 12 stagioni.** 8.690 partite reali (aggiunte 2025/26 completa e
+  2026/27 fino al 27/12). Esito: il modello non batte le quote di chiusura in
+  nessun confronto e le selezioni con valore > 0 perdono (EPL −3.9%, Serie A
+  −7.2%). Nuovo `scripts/backtest_report.py` per rigenerare le tabelle.
+  Problemi trovati e corretti:
+  - quote Over/Under 2015/16–2018/19 mai lette dal parser;
+  - 21 squadre su 40 non agganciate allo storico dalle fixture future;
+  - fixture future mai completate dal risultato (restavano doppie);
+  - Pinnacle ignorato dal 23/07/2025, quote segnalate come non aggiornate;
+  - cache di The Odds API senza effetto e bookmaker di riserva inesistenti nella
+    regione richiesta: il costo reale era ~60 crediti a giro, non 4;
+  - conclusioni sbagliate in BACKTEST_SPEC.md: hit rate e ROI aggregati sui 10
+    livelli misurano solo il margine del bookmaker.
+  Fonti riverificate: understat offline, PGMOL raggiungibile su `proref.co.uk`,
+  football-data.co.uk riservato a uso privato. 271 test passano, lint pulito.

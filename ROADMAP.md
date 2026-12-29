@@ -9,9 +9,22 @@ Richiesto esplicitamente dall'utente per capire dove siamo davvero, non solo
 cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
 "verificato dal vivo":
 
+**Stato al 29/12/2026**
+- Dati: 8.690 partite reali, 2015/16–2025/26 complete più 2026/27 in corso, con
+  quote 1X2 e Over/Under e statistiche in ogni partita.
+- Backtest su questi dati: **il modello non batte le quote di chiusura** in nessuno
+  degli 8 confronti e le selezioni con valore > 0 perdono (EPL −3.9%, Serie A
+  −7.2%). La colonna "Value" non va letta come un vantaggio dimostrato (v.
+  `BACKTEST_SPEC.md`, "Risultati attuali").
+- Prossimo turno reale: 20 partite su 20 analizzate, dopo aver completato gli alias
+  di 21 squadre che prima non si agganciavano allo storico.
+- Fonti: understat offline; sito PGMOL di nuovo raggiungibile (`proref.co.uk`), da
+  valutare per l'arbitro nel modello cartellini. Dettagli in `DATA_SOURCES.md`.
+
 **✅ Verificato end-to-end con dati reali** (non solo unit test/mock):
 - Ingestione storica football-data.co.uk: 7.600 partite reali (EPL+Serie A,
-  2015/16–2024/25), analisi/backtest/API/frontend testati su questi dati.
+  2015/16–2024/25), poi estese a 8.690; analisi/backtest/API/frontend testati su
+  questi dati.
 - Motore statistico (Dixon-Coles, `PoissonCountModel`): fit e predizioni
   reali su queste 7.600 partite **e, dal 13/09, su fixture reali future**
   (Man United–Man City, Napoli–Bologna: probabilità 1X2/O-U sensate, v.
