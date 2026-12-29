@@ -55,10 +55,14 @@ Vuoi cambiare le fasce? Sono in un solo punto: `risk_band_starts` in
    c'è value: serve quella vera.
 3. **"Controlla la quota"** (value oltre il 15%): di solito è un errore di
    battitura o una quota vecchia. Correggila: conta sempre l'ultima.
-4. Per togliere una quota svuota il campo. Dopo il calcio d'inizio non si può più
+4. **"Fuori fascia"**: la quota inserita non appartiene al livello di rischio scelto
+   (al livello 5, per esempio, 2.10). La selezione resta lì; passa al livello giusto
+   solo quando premi AGGIORNA ANALISI.
+5. Per togliere una quota svuota il campo. Dopo il calcio d'inizio non si può più
    inserire nulla.
-5. Le altre selezioni di una partita, con lo stesso campo, sono nella sua pagina
-   (clic sul nome) o cambiando il rischio.
+6. Le altre selezioni di una partita, con lo stesso campo, sono nella sua pagina
+   (clic sul nome) o cambiando il rischio. Nella pagina ci sono anche corner,
+   cartellini e falli.
 
 **Registro giocate simulate** (in alto a destra): nessun soldo. Ogni quota che
 inserisci finisce lì, e conta come giocata quando il value è tra 0 e 15%. Esito e

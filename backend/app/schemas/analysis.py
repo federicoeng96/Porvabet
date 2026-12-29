@@ -47,6 +47,9 @@ class NoOddsEstimateOut(BaseModel):
     """A corners/cards/fouls estimate: no source publishes their odds, so there is
     no value and no risk level. One row per outcome."""
 
+    market_outcome_id: int
+    eplay24_odds: float | None = None
+    eplay24_entered_at: datetime | None = None
     market_category: str
     market_label: str
     outcome_label: str

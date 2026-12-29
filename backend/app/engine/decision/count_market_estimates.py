@@ -84,11 +84,7 @@ def compute_count_market_estimates(
     )
     estimates = [
         _try_fit_and_estimate(db, match, category, extractor, (competition_id, n_prior), model_fit_cache)
-        for category, extractor in (
-            ("CORNERS", _corners_extractor),
-            ("CARDS", _cards_extractor),
-            ("FOULS", _fouls_extractor),
-        )
+        for category, extractor in COUNT_EXTRACTORS.items()
     ]
     return [e for e in estimates if e is not None]
 
@@ -144,6 +140,10 @@ def _cards_extractor(stats: TeamMatchStats) -> int | None:
 
 def _fouls_extractor(stats: TeamMatchStats) -> int | None:
     return stats.fouls_committed
+
+
+# What each market counts, for one team in one match. None: not in the data.
+COUNT_EXTRACTORS = {"CORNERS": _corners_extractor, "CARDS": _cards_extractor, "FOULS": _fouls_extractor}
 
 
 def _load_count_training_matches(db: Session, match: Match, extractor) -> list[CountMatchInput]:

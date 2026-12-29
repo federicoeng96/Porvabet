@@ -75,6 +75,7 @@ export default function MatchDetailPage() {
             selection={sel}
             typed={typedOdds}
             onChange={changeOdds}
+            level={current}
           />
         </div>
         <div className="field-row">
@@ -158,9 +159,15 @@ export default function MatchDetailPage() {
                 {ests[0].line != null ? ` (linea ${ests[0].line})` : ""}
               </div>
               {ests.map((est) => (
-                <div key={est.outcome_label}>
-                  {outcomeName(est.outcome_label)}: {percent(est.probability)} · quota equa {est.fair_odds.toFixed(2)} ·{" "}
-                  <strong>non verificato</strong>
+                <div className="field-row" key={est.outcome_label}>
+                  {outcomeName(est.outcome_label)}: {percent(est.probability)} · quota equa {est.fair_odds.toFixed(2)} ·
+                  quota ePlay24:
+                  <OddsField
+                    key={est.market_outcome_id}
+                    selection={est}
+                    typed={typedOdds}
+                    onChange={changeOdds}
+                  />
                 </div>
               ))}
               <p className="muted" style={{ fontStyle: "italic" }}>

@@ -204,6 +204,7 @@ export default function HomePage() {
                               selection={sel}
                               typed={typedOdds}
                               onChange={changeOdds}
+                              level={riskLevelData}
                             />
                           </td>
                           <td>

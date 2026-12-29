@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from app.backtest.metrics import weekly_interval
+from app.engine.decision.count_market_estimates import COUNT_EXTRACTORS
 from app.engine.decision.final_probability import REFERENCE_BOOKMAKER, market_fair_probabilities
 from app.engine.decision.goal_markets import GoalMarket
 from app.engine.decision.value import MAX_PLAUSIBLE_VALUE, expected_value
@@ -21,6 +22,7 @@ from app.models.eplay24 import EPlay24Odds
 from app.models.market import Market, MarketOutcome, OddsQuote
 from app.models.match import Match
 from app.models.prediction import AnalysisVersion, Prediction
+from app.models.stats import TeamMatchStats
 
 CLOSING_REFERENCE = f"{REFERENCE_BOOKMAKER} (closing)"
 MIN_BETS_FOR_INTERVAL = 30
@@ -79,7 +81,7 @@ class RegisterRow:
     value: float | None  # None = not verified
     check_odds: bool
     is_bet: bool
-    won: bool | None  # None = not played yet
+    won: bool | None  # None = result not known yet
     clv: float | None
 
 
@@ -132,14 +134,21 @@ def register(db: Session) -> list[RegisterRow]:
                 value=value,
                 check_odds=check,
                 is_bet=value is not None and value > 0 and not check,
-                won=_won(market, outcome.code, match) if played else None,
+                won=_won(db, market, outcome.code, match) if played else None,
                 clv=expected_value(fair_closing, entry.decimal_odds) if fair_closing is not None else None,
             )
         )
     return rows
 
 
-def _won(market: Market, code: str, match: Match) -> bool:
+def _won(db: Session, market: Market, code: str, match: Match) -> bool | None:
+    count_of = COUNT_EXTRACTORS.get(market.category.value)
+    if count_of is not None:
+        stats = db.scalars(select(TeamMatchStats).where(TeamMatchStats.match_id == match.id))
+        counts = [count_of(s) for s in stats]
+        if len(counts) != 2 or None in counts:
+            return None
+        return (sum(counts) > market.line) == (code == "OVER")
     team = {None: None, match.home_team_id: "HOME", match.away_team_id: "AWAY"}[market.team_id]
     return bool(GoalMarket(market.category, market.line, team).wins(code, match.home_goals_ft, match.away_goals_ft))
 

@@ -258,6 +258,11 @@ non affrontata. V. BACKTEST_SPEC.md per la tabella completa.
   possono vederle. Decidono solo la fascia di rischio e il value, dalla prima
   AGGIORNA ANALISI dopo l'inserimento.
 - Per i mercati senza quota di chiusura (tutti tranne 1X2 e O/U 2.5) il CLV è "–".
+- Il campo c'è per ogni selezione mostrata, anche corner, cartellini e falli: lì il
+  value resta "non verificato". L'esito viene dalle statistiche della partita
+  (cartellini = gialli + rossi) e resta "in attesa" se mancano.
+- Una quota fuori dalla fascia del livello mostra "fuori fascia". La selezione non
+  cambia finché non si preme AGGIORNA ANALISI.
 
 ## Alert: soglie (calibrate sul backtest reale, non più provvisorie)
 

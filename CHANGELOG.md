@@ -988,3 +988,8 @@ completi — è un indice.
   - Dopo l'aggiornamento la tabella è vuota finché non si preme AGGIORNA ANALISI: le
     analisi vecchie avevano livelli con un altro significato.
   - Tolti `risk_score.py`, `reliability.py` e `scripts/calibrate_risk_weights.py`.
+- **29/12/2026 — quota ePlay24 per tutte le selezioni.**
+  - Campo quota anche per corner, cartellini e falli (value sempre "non verificato");
+    nel registro l'esito viene dalle statistiche della partita.
+  - "Fuori fascia" quando la quota inserita non appartiene al livello scelto, in
+    tabella e nella pagina della partita. La selezione non cambia da sola.

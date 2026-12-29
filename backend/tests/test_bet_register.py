@@ -18,7 +18,7 @@ from app.models.market import Market, MarketOutcome
 from app.models.prediction import AnalysisVersion, Prediction
 from app.providers.base.dto import HistoricalMatchRecord, UpcomingFixtureRecord
 from tests.test_analysis_runner import _seed_matches
-from tests.test_matches_api import _NoOpOddsProvider
+from tests.test_matches_api import _NoOpOddsProvider, _seed_matches_with_count_stats
 
 SEASON = "2026/2027"
 KICKOFF = datetime.now(UTC).replace(microsecond=0) + timedelta(days=3)
@@ -162,6 +162,41 @@ def test_every_goals_market_is_settled(db_session, match, category, line, home_t
     (row,) = register(db_session)
     assert row.won is won
     assert row.clv is None  # nobody publishes closing odds for these
+
+
+def test_corners_cards_and_fouls_are_settled_from_the_match_statistics(db_session, client):
+    _seed_matches_with_count_stats(db_session, n_rounds=26)
+    fixture = UpcomingFixtureRecord("EPL", SEASON, KICKOFF, "Count A", "Count B", "count:next")
+    match = ingest_upcoming_fixture(db_session, fixture)
+    db_session.flush()
+    run_analysis_for_match(db_session, match.id, odds_provider=_NoOpOddsProvider())
+    db_session.flush()
+
+    estimates = client.get(f"/matches/{match.id}").json()["additional_estimates"]
+    assert len(estimates) == 6
+    for e in estimates:
+        payload = {"market_outcome_id": e["market_outcome_id"], "odds": 1.85}
+        assert client.post("/eplay24/odds", json=payload).status_code == 200
+    assert {e["eplay24_odds"] for e in client.get(f"/matches/{match.id}").json()["additional_estimates"]} == {1.85}
+    assert all(r.value is None and not r.is_bet and r.won is None for r in register(db_session))
+
+    # 11 corners (line 9.5), 3 cards (3.5); fouls are missing from the file.
+    ingest_historical_match(
+        db_session,
+        HistoricalMatchRecord(
+            "EPL", SEASON, KICKOFF, "Count A", "Count B", 1, 0, None, None,
+            home_corners=7, away_corners=4, home_yellow_cards=1, away_yellow_cards=2,
+            home_red_cards=0, away_red_cards=0, external_ref="count:played",
+        ),
+    )  # fmt: skip
+    db_session.flush()
+    db_session.expire_all()
+    won = {(r.market_label.split()[1], r.outcome_label): r.won for r in register(db_session)}
+    assert won == {
+        ("corner", "OVER"): True, ("corner", "UNDER"): False,
+        ("cartellini", "OVER"): False, ("cartellini", "UNDER"): True,
+        ("falli", "OVER"): None, ("falli", "UNDER"): None,
+    }  # fmt: skip
 
 
 def test_no_price_after_kickoff(db_session, match):

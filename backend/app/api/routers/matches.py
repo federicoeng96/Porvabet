@@ -79,6 +79,7 @@ def _no_odds_estimates_out(db: Session, analysis_version_id: int) -> list[NoOdds
         .order_by(Prediction.id)
     ).all()
 
+    entered = last_odds(db, [p.market_outcome_id for p in predictions])
     out = []
     for pred in predictions:
         outcome = db.get(MarketOutcome, pred.market_outcome_id)
@@ -86,6 +87,9 @@ def _no_odds_estimates_out(db: Session, analysis_version_id: int) -> list[NoOdds
         category = market.category.value if hasattr(market.category, "value") else market.category
         out.append(
             NoOddsEstimateOut(
+                market_outcome_id=outcome.id,
+                eplay24_odds=entered[outcome.id].decimal_odds if outcome.id in entered else None,
+                eplay24_entered_at=entered[outcome.id].entered_at if outcome.id in entered else None,
                 market_category=category,
                 market_label=market.label,
                 outcome_label=outcome.code,
