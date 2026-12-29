@@ -11,14 +11,16 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from app.engine.decision.goal_markets import (
+from app.engine.decision.markets import (
     MATCH_RESULT,
     OVER_UNDER_2_5,
     Outcome,
     outcome_probabilities,
+    outcome_probabilities_by_match,
 )
 from app.engine.statistical.coherent_scores import coherent_score_matrices
-from app.engine.statistical.market_ratings import remove_margin
+from app.engine.statistical.dixon_coles import DixonColesModel
+from app.engine.statistical.market_ratings import remove_margin, score_matrices
 
 # Share of the model, chosen on 2017/18-2024/25 only by
 # `scripts/blend_and_simulate.py` (BACKTEST_SPEC.md). The gain over the market alone
@@ -78,3 +80,12 @@ def goal_probabilities(
         return targets[3] in market and (outcome[0] == OVER_UNDER_2_5 or targets[0] in market)
 
     return {o: GoalProbability(final[o], model[o], market_all[o] if has_reference(o) else None) for o in model}
+
+
+def league_goal_probabilities(
+    model: DixonColesModel, home_teams: list[str], away_teams: list[str]
+) -> dict[Outcome, np.ndarray]:
+    """The model's probability of every goals market in many matches, to know what is
+    usual in a league."""
+    goals = np.array([model.expected_goals(h, a) for h, a in zip(home_teams, away_teams, strict=True)])
+    return outcome_probabilities_by_match(score_matrices(*goals.T))

@@ -14,9 +14,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from app.backtest.metrics import weekly_interval
-from app.engine.decision.count_market_estimates import COUNT_EXTRACTORS
+from app.engine.decision.count_markets import COUNTED_COLUMNS, count_of
 from app.engine.decision.final_probability import REFERENCE_BOOKMAKER, market_fair_probabilities
-from app.engine.decision.goal_markets import GoalMarket
+from app.engine.decision.markets import MatchMarket
 from app.engine.decision.value import MAX_PLAUSIBLE_VALUE, expected_value
 from app.models.eplay24 import EPlay24Odds
 from app.models.market import Market, MarketOutcome, OddsQuote
@@ -141,16 +141,20 @@ def register(db: Session) -> list[RegisterRow]:
     return rows
 
 
+def market_of(row: Market, match: Match) -> MatchMarket:
+    team = {None: None, match.home_team_id: "HOME", match.away_team_id: "AWAY"}[row.team_id]
+    return MatchMarket(row.category, row.line, team)
+
+
 def _won(db: Session, market: Market, code: str, match: Match) -> bool | None:
-    count_of = COUNT_EXTRACTORS.get(market.category.value)
-    if count_of is not None:
+    home, away = match.home_goals_ft, match.away_goals_ft
+    if market.category in COUNTED_COLUMNS:
         stats = db.scalars(select(TeamMatchStats).where(TeamMatchStats.match_id == match.id))
-        counts = [count_of(s) for s in stats]
-        if len(counts) != 2 or None in counts:
+        counts = {s.is_home: count_of(s, market.category) for s in stats}
+        home, away = counts.get(True), counts.get(False)
+        if home is None or away is None:
             return None
-        return (sum(counts) > market.line) == (code == "OVER")
-    team = {None: None, match.home_team_id: "HOME", match.away_team_id: "AWAY"}[market.team_id]
-    return bool(GoalMarket(market.category, market.line, team).wins(code, match.home_goals_ft, match.away_goals_ft))
+    return bool(market_of(market, match).wins(code, home, away))
 
 
 def _closing_probabilities(db: Session, market_ids: set[int]) -> dict[int, float]:

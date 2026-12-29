@@ -4,21 +4,21 @@ import { useState } from "react";
 import { saveEplay24Odds } from "../lib/api";
 import { formatDateTime } from "../lib/format";
 import { type ChangeOdds, isOutOfBand, oddsEntry, parseOdds, type TypedOdds } from "../lib/odds";
-import type { Priceable, RiskLevelOut } from "../lib/types";
+import type { RiskBandOut, SelectionOut } from "../lib/types";
 
 // Every keystroke updates the page; leaving the field (or Enter) saves the price.
-// `level` is the risk level the selection is shown at: a price outside its band is
-// reported, never acted on.
+// `band` is the risk level the selection is shown at: a price outside it is reported,
+// never acted on.
 export default function OddsField({
   selection,
   typed,
   onChange,
-  level,
+  band,
 }: {
-  selection: Priceable;
+  selection: SelectionOut;
   typed: TypedOdds;
   onChange: ChangeOdds;
-  level?: RiskLevelOut;
+  band?: RiskBandOut;
 }) {
   const { odds, savedOdds, savedAt } = oddsEntry(selection, typed);
   const [text, setText] = useState(odds !== null ? odds.toFixed(2) : "");
@@ -59,10 +59,10 @@ export default function OddsField({
         onBlur={save}
         onKeyDown={(e) => e.key === "Enter" && save()}
       />
-      {level && odds !== null && isOutOfBand(odds, level) && (
+      {band && odds !== null && isOutOfBand(odds, band) && (
         <span
           className="odds-source odds-error"
-          title={`Questa quota non è del livello ${level.risk_level}. La selezione resta qui finché non premi AGGIORNA ANALISI.`}
+          title={`Questa quota non è del livello ${band.risk_level}. La selezione resta qui finché non premi AGGIORNA ANALISI.`}
         >
           fuori fascia
         </span>

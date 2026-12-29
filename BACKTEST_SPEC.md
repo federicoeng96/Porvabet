@@ -129,6 +129,17 @@ Nessuno migliora in modo misurabile, quindi **il modello non usa l'xG**. Il moti
 l'xG sposta le previsioni di pochi centesimi di punto. I dati restano salvati: con
 una o due stagioni intere si può rifare la prova.
 
+## Perché vincevano sempre gli under/over
+
+Con la regola precedente, sulle 6.054 partite dal 2017/18 al 2024/25, i gol erano il 67%
+delle selezioni principali (over/under 49%, gol di squadra 18%), 1X2 e doppia chance il
+30%, goal/no goal il 3%. Due motivi:
+- quasi tutte le quote sono stimate dalla probabilità, quindi a parità di fascia il value
+  è identico e decideva l'errore tipico del mercato: il più piccolo è dell'over/under;
+- corner, cartellini e falli non erano nemmeno candidati.
+
+La regola nuova è in `MODEL_SPEC.md`, "Rischio 1–10".
+
 ## Livelli di rischio: verifica sulle stagioni passate
 
 Riproducibile con `scripts/risk_level_report.py` (circa 25 secondi). Per ogni partita

@@ -65,6 +65,7 @@ body {
 
 .controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   background: var(--panel);
@@ -336,4 +337,60 @@ tbody tr:hover {
   border-radius: 8px;
   padding: 16px;
   margin-top: 12px;
+}
+
+.family-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.family-filter button {
+  background: none;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  color: var(--text);
+  cursor: pointer;
+  font-size: 13px;
+  padding: 5px 12px;
+}
+
+.family-filter button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+  font-weight: 600;
+}
+
+.alternative {
+  color: var(--muted);
+  display: block;
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.section-title {
+  font-size: 16px;
+  margin: 28px 0 12px;
+}
+
+.market-family {
+  margin-bottom: 10px;
+}
+
+.market-family summary {
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+  padding: 10px 14px;
+}
+
+.market-table tr {
+  cursor: default;
+}
+
+.market-table td {
+  vertical-align: top;
 }

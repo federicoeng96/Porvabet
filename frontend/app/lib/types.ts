@@ -13,18 +13,18 @@ export interface AlertOut {
   explanation: string;
 }
 
-// Anything the user can type an ePlay24 price for.
-export interface Priceable {
+export type Family = "RESULT" | "GOALS" | "CORNERS" | "CARDS" | "FOULS" | "SHOTS";
+
+export interface SelectionOut {
   market_outcome_id: number;
   eplay24_odds: number | null; // last price typed in by the user
   eplay24_entered_at: string | null;
+  family: Family;
   market_category: string;
   market_label: string;
   outcome_label: string;
-}
-
-export interface SelectionOut extends Priceable {
   probability: number; // final: model and market blended
+  usual_probability: number | null; // average in the matches of the league
   model_probability: number | null;
   // Fair market probability. null = no reference odds: "non verificato", no value, no alert.
   market_probability: number | null;
@@ -36,23 +36,21 @@ export interface SelectionOut extends Priceable {
   value: number | null;
   uncertainty: number;
   confidence: number;
-  rationale: string;
   alert: AlertOut | null;
 }
 
-export interface RiskLevelOut {
+// Odds from min_odds up to, but not including, max_odds (null = no limit).
+export interface RiskBandOut {
   risk_level: number;
   min_odds: number;
-  max_odds: number | null; // not included; null = no limit
-  main: SelectionOut | null; // null = no selection has odds in this band
-  alternatives: SelectionOut[];
+  max_odds: number | null;
 }
 
-export interface NoOddsEstimateOut extends Priceable {
-  line: number | null;
-  probability: number;
-  fair_odds: number;
-  note: string;
+export interface MarketOut {
+  family: Family;
+  label: string;
+  reliable: boolean; // false = never chosen automatically
+  outcomes: SelectionOut[];
 }
 
 export interface MatchSummaryOut {
@@ -68,8 +66,11 @@ export interface MatchSummaryOut {
 export interface MatchDetailOut extends MatchSummaryOut {
   analysis_version_id: number | null;
   computed_at: string | null;
-  risk_levels: RiskLevelOut[];
-  additional_estimates: NoOddsEstimateOut[];
+  bands: RiskBandOut[];
+  markets: MarketOut[];
+  // market_outcome_ids chosen at each level (first the main selection, then the
+  // alternatives), among all the families or inside one.
+  choices: Partial<Record<Family | "ALL", number[][]>>;
 }
 
 export interface RefreshResultOut {

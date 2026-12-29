@@ -40,6 +40,8 @@ cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
 - 7. ✅ Schedina con numero di partite a scelta (predefinito 3), partite da togliere o
   aggiungere, quota totale, probabilità e margine perso stimato. Restano fuori più
   selezioni della stessa partita (non sono indipendenti) e il salvataggio della schedina.
+- 8. ✅ Scelta più varia (29/12/2026): principale e alternative da famiglie diverse,
+  filtro per tipo di mercato, pagina della partita con tutti i mercati.
 - Fonti escluse dall'utente: BSD, FotMob, Understat, OddsPapi.
 
 **✅ Verificato end-to-end con dati reali** (non solo unit test/mock):

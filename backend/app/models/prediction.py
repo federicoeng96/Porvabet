@@ -4,7 +4,7 @@ from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Te
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, TimestampMixin
-from app.models.enums import AlertLevel, ModelFamily
+from app.models.enums import AlertLevel, MarketFamily, ModelFamily
 
 
 class ModelVersion(Base, TimestampMixin):
@@ -61,9 +61,11 @@ class Prediction(Base, TimestampMixin):
     model_probability: Mapped[float | None] = mapped_column(Float, nullable=True)
     # Fair market probability. None = no reference odds, so nothing to verify against.
     market_probability: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Average probability of the same outcome in the matches of the league.
+    usual_probability: Mapped[float | None] = mapped_column(Float, nullable=True)
     fair_odds: Mapped[float] = mapped_column(Float)  # 1 / probability
     bookmaker_odds: Mapped[float | None] = mapped_column(Float, nullable=True)  # used for the level: see bookmaker_name
-    # "ePlay24", "Market Average" or "stimata" (risk_level.py). None: no odds (corners, cards, fouls).
+    # "ePlay24", "Market Average" or "stimata" (risk_level.py).
     bookmaker_name: Mapped[str | None] = mapped_column(String(64), nullable=True)
     value: Mapped[float | None] = mapped_column(Float, nullable=True)  # EV = p * odds - 1
     uncertainty: Mapped[float] = mapped_column(Float)  # 0..1, higher = less confident
@@ -72,7 +74,7 @@ class Prediction(Base, TimestampMixin):
 
 class RiskSelection(Base, TimestampMixin):
     """The precomputed main pick (rank 1) and up to 2 alternatives (rank 2, 3) for one
-    risk level (1-10) on one match.
+    risk level (1-10) on one match, choosing inside one family of markets or among all.
 
     A level has no rows when no selection has odds in its band. Changing the displayed
     risk level in the UI only changes which rows are shown, it never recomputes them.
@@ -82,6 +84,7 @@ class RiskSelection(Base, TimestampMixin):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     analysis_version_id: Mapped[int] = mapped_column(ForeignKey("analysis_versions.id"), index=True)
+    family: Mapped[MarketFamily | None] = mapped_column(nullable=True)  # None = all the families
     risk_level: Mapped[int] = mapped_column(Integer, index=True)  # 1..10
     rank: Mapped[int] = mapped_column(Integer)  # 1 = main selection, 2/3 = alternatives
     prediction_id: Mapped[int] = mapped_column(ForeignKey("predictions.id"))

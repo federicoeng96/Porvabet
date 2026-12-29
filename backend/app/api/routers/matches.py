@@ -3,12 +3,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
+from app.config import settings
 from app.engine.decision import analysis_runner
 from app.engine.decision.analysis_runner import InsufficientDataError, run_analysis_for_match
-from app.engine.decision.bet_register import last_odds
-from app.engine.decision.count_market_estimates import NO_ODDS_NOTE
+from app.engine.decision.bet_register import last_odds, market_of
+from app.engine.decision.count_markets import UNRELIABLE_MARKETS
+from app.engine.decision.markets import MARKETS, MatchMarket
 from app.engine.decision.risk_level import risk_band
-from app.models.enums import MarketCategory, MatchStatus
+from app.models.enums import MarketFamily, MatchStatus
 from app.models.market import Market, MarketOutcome
 from app.models.match import Match
 from app.models.prediction import Alert, AnalysisVersion, Prediction, RiskSelection
@@ -17,89 +19,97 @@ from app.schemas.analysis import (
     BatchAnalyzeRequest,
     BatchRefreshItemOut,
     BatchRefreshResultOut,
+    MarketOut,
     MatchDetailOut,
     MatchSummaryOut,
     MatchTableRowOut,
-    NoOddsEstimateOut,
     RefreshResultOut,
-    RiskLevelOut,
+    RiskBandOut,
     SelectionOut,
 )
 
 router = APIRouter(prefix="/matches", tags=["matches"])
 
 
-def _selection_out(db: Session, prediction: Prediction, rationale: str) -> SelectionOut:
-    outcome = db.get(MarketOutcome, prediction.market_outcome_id)
-    market = db.get(Market, outcome.market_id)
-    alert = db.scalar(select(Alert).where(Alert.prediction_id == prediction.id))
-    category = market.category.value if hasattr(market.category, "value") else market.category
-    # Analyses made before the market reference existed have none: nothing to verify.
-    verified = prediction.market_probability is not None
-    eplay24 = last_odds(db, [outcome.id]).get(outcome.id)
-    return SelectionOut(
-        market_outcome_id=outcome.id,
-        eplay24_odds=eplay24.decimal_odds if eplay24 else None,
-        eplay24_entered_at=eplay24.entered_at if eplay24 else None,
-        market_category=category,
-        market_label=market.label,
-        outcome_label=outcome.code,
-        probability=prediction.probability,
-        bookmaker_odds=prediction.bookmaker_odds,
-        bookmaker_name=prediction.bookmaker_name,
-        fair_odds=prediction.fair_odds,
-        model_probability=prediction.model_probability,
-        market_probability=prediction.market_probability,
-        value=prediction.value,
-        uncertainty=prediction.uncertainty,
-        confidence=prediction.confidence,
-        rationale=rationale,
-        alert=(
-            AlertOut(
-                level=alert.level.value if hasattr(alert.level, "value") else alert.level,
-                discrepancy_pct=alert.discrepancy_pct,
-                explanation=alert.explanation,
-            )
-            if alert and verified
-            else None
-        ),
-    )
-
-
-def _no_odds_estimates_out(db: Session, analysis_version_id: int) -> list[NoOddsEstimateOut]:
-    """Corners, cards and fouls: no source publishes their odds, so they have no level."""
-    predictions = db.scalars(
-        select(Prediction)
-        .join(MarketOutcome, MarketOutcome.id == Prediction.market_outcome_id)
-        .join(Market, Market.id == MarketOutcome.market_id)
-        .where(
-            Prediction.analysis_version_id == analysis_version_id,
-            Market.category.in_([MarketCategory.CORNERS, MarketCategory.CARDS, MarketCategory.FOULS]),
-        )
-        .order_by(Prediction.id)
-    ).all()
-
-    entered = last_odds(db, [p.market_outcome_id for p in predictions])
+def _selections_out(db: Session, rows: list[tuple[Prediction, MarketOutcome, Market]]) -> list[SelectionOut]:
+    alerts = {
+        a.prediction_id: a
+        for a in db.scalars(select(Alert).where(Alert.prediction_id.in_([prediction.id for prediction, _, _ in rows])))
+    }
+    typed = last_odds(db, [outcome.id for _, outcome, _ in rows])
     out = []
-    for pred in predictions:
-        outcome = db.get(MarketOutcome, pred.market_outcome_id)
-        market = db.get(Market, outcome.market_id)
-        category = market.category.value if hasattr(market.category, "value") else market.category
+    for prediction, outcome, market in rows:
+        eplay24, alert = typed.get(outcome.id), alerts.get(prediction.id)
         out.append(
-            NoOddsEstimateOut(
+            SelectionOut(
                 market_outcome_id=outcome.id,
-                eplay24_odds=entered[outcome.id].decimal_odds if outcome.id in entered else None,
-                eplay24_entered_at=entered[outcome.id].entered_at if outcome.id in entered else None,
-                market_category=category,
+                eplay24_odds=eplay24.decimal_odds if eplay24 else None,
+                eplay24_entered_at=eplay24.entered_at if eplay24 else None,
+                family=MatchMarket(market.category).family,
+                market_category=market.category.value,
                 market_label=market.label,
                 outcome_label=outcome.code,
-                line=market.line,
-                probability=pred.probability,
-                fair_odds=pred.fair_odds,
-                note=NO_ODDS_NOTE,
+                probability=prediction.probability,
+                usual_probability=prediction.usual_probability,
+                bookmaker_odds=prediction.bookmaker_odds,
+                bookmaker_name=prediction.bookmaker_name,
+                fair_odds=prediction.fair_odds,
+                model_probability=prediction.model_probability,
+                market_probability=prediction.market_probability,
+                value=prediction.value,
+                uncertainty=prediction.uncertainty,
+                confidence=prediction.confidence,
+                alert=(
+                    AlertOut(
+                        level=alert.level.value,
+                        discrepancy_pct=alert.discrepancy_pct,
+                        explanation=alert.explanation,
+                    )
+                    # Without a market reference there is nothing to be alarmed about.
+                    if alert and prediction.market_probability is not None
+                    else None
+                ),
             )
         )
     return out
+
+
+def _markets_out(db: Session, match: Match, analysis_version_id: int) -> list[MarketOut]:
+    """Every market of the analysis, in the order of `MARKETS`."""
+    rows = db.execute(
+        select(Prediction, MarketOutcome, Market)
+        .join(MarketOutcome, MarketOutcome.id == Prediction.market_outcome_id)
+        .join(Market, Market.id == MarketOutcome.market_id)
+        .where(Prediction.analysis_version_id == analysis_version_id)
+        .order_by(Prediction.id)
+    ).all()
+    by_market: dict[MatchMarket, list[SelectionOut]] = {}
+    for (_, _, market), selection in zip(rows, _selections_out(db, rows), strict=True):
+        by_market.setdefault(market_of(market, match), []).append(selection)
+    return [
+        MarketOut(
+            family=market.family,
+            label=by_market[market][0].market_label,
+            reliable=market not in UNRELIABLE_MARKETS,
+            outcomes=by_market[market],
+        )
+        for market in MARKETS
+        if market in by_market
+    ]
+
+
+def _choices_out(db: Session, analysis_version_id: int) -> dict[str, list[list[int]]]:
+    n_levels = len(settings.risk_band_starts)
+    choices = {name: [[] for _ in range(n_levels)] for name in ("ALL", *(f.value for f in MarketFamily))}
+    rows = db.execute(
+        select(RiskSelection.family, RiskSelection.risk_level, Prediction.market_outcome_id)
+        .join(Prediction, Prediction.id == RiskSelection.prediction_id)
+        .where(RiskSelection.analysis_version_id == analysis_version_id)
+        .order_by(RiskSelection.rank)
+    )
+    for family, risk_level, outcome_id in rows:
+        choices[family.value if family else "ALL"][risk_level - 1].append(outcome_id)
+    return choices
 
 
 def _match_summary(db: Session, match: Match, has_analysis: bool) -> MatchSummaryOut:
@@ -141,6 +151,7 @@ def list_matches_at_risk_level(risk_level: int = 5, db: Session = Depends(get_db
         main_selection = db.scalar(
             select(RiskSelection).where(
                 RiskSelection.analysis_version_id == analysis_version.id,
+                RiskSelection.family.is_(None),
                 RiskSelection.risk_level == risk_level,
                 RiskSelection.rank == 1,
             )
@@ -148,7 +159,8 @@ def list_matches_at_risk_level(risk_level: int = 5, db: Session = Depends(get_db
         selection = None
         if main_selection is not None:
             prediction = db.get(Prediction, main_selection.prediction_id)
-            selection = _selection_out(db, prediction, main_selection.rationale)
+            outcome = db.get(MarketOutcome, prediction.market_outcome_id)
+            (selection,) = _selections_out(db, [(prediction, outcome, db.get(Market, outcome.market_id))])
         rows.append(
             MatchTableRowOut(
                 id=match.id,
@@ -198,40 +210,22 @@ def get_match_detail(match_id: int, db: Session = Depends(get_db)):
         )
     )
     summary = _match_summary(db, match, analysis_version is not None)
+    bands = [
+        RiskBandOut(risk_level=level, min_odds=low, max_odds=high)
+        for level in range(1, len(settings.risk_band_starts) + 1)
+        for low, high in [risk_band(level)]
+    ]
 
     if analysis_version is None:
-        return MatchDetailOut(
-            **summary.model_dump(), analysis_version_id=None, computed_at=None, risk_levels=[]
-        )
-
-    risk_levels_out = []
-    for level in range(1, 11):
-        selections = db.scalars(
-            select(RiskSelection)
-            .where(
-                RiskSelection.analysis_version_id == analysis_version.id,
-                RiskSelection.risk_level == level,
-            )
-            .order_by(RiskSelection.rank)
-        ).all()
-        picks = [_selection_out(db, db.get(Prediction, s.prediction_id), s.rationale) for s in selections]
-        min_odds, max_odds = risk_band(level)
-        risk_levels_out.append(
-            RiskLevelOut(
-                risk_level=level,
-                min_odds=min_odds,
-                max_odds=max_odds,
-                main=picks[0] if picks else None,
-                alternatives=picks[1:],
-            )
-        )
+        return MatchDetailOut(**summary.model_dump(), analysis_version_id=None, computed_at=None, bands=bands)
 
     return MatchDetailOut(
         **summary.model_dump(),
         analysis_version_id=analysis_version.id,
         computed_at=analysis_version.computed_at,
-        risk_levels=risk_levels_out,
-        additional_estimates=_no_odds_estimates_out(db, analysis_version.id),
+        bands=bands,
+        markets=_markets_out(db, match, analysis_version.id),
+        choices=_choices_out(db, analysis_version.id),
     )
 
 

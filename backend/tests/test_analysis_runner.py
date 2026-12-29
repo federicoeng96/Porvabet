@@ -22,7 +22,7 @@ from app.ingestion.match_ingestion import (
     get_or_create_team,
     ingest_historical_match,
 )
-from app.models.enums import MarketCategory, MatchStatus
+from app.models.enums import MarketCategory, MarketFamily, MatchStatus
 from app.models.market import Market, MarketOutcome, OddsQuote
 from app.models.match import Match
 from app.models.prediction import Alert, AnalysisVersion, ModelVersion, Prediction, RiskSelection
@@ -86,7 +86,9 @@ def test_run_analysis_produces_full_ladder(db_session):
     selections = db_session.scalars(
         select(RiskSelection).where(RiskSelection.analysis_version_id == analysis_version.id)
     ).all()
-    assert len(selections) == sum(1 + len(lvl.alternatives) for lvl in result.risk_levels if lvl.main)
+    among_all = [s for s in selections if s.family is None]
+    assert len(among_all) == sum(len(lvl.picks) for lvl in result.risk_levels)
+    assert {s.family for s in selections} == {None, MarketFamily.RESULT, MarketFamily.GOALS}  # no statistics here
     # The odds shown are really in the band of the level they are shown at.
     for s in selections:
         low, high = risk_band(s.risk_level)
@@ -128,7 +130,7 @@ def test_eplay24_odds_decide_the_level_but_not_the_probability(db_session):
 
 
 def _predictions(db_session, match, **kwargs) -> dict:
-    """Goals markets only, by (category, line, team, outcome)."""
+    """By (category, line, team, outcome)."""
     result = run_analysis_for_match(db_session, match.id, **kwargs)
     rows = db_session.execute(
         select(Market, MarketOutcome.code, Prediction)
@@ -294,6 +296,35 @@ def test_model_fit_cache_reuses_the_fit_across_matches_sharing_a_kickoff_slot(db
     assert fit_calls == 1  # shared, not refit for match_2
     assert len(result_1.risk_levels) == 10
     assert len(result_2.risk_levels) == 10
+
+
+def test_upcoming_matches_share_the_loading_of_the_past_ones(db_session, monkeypatch):
+    """On different days the fits differ, but the matches to learn from are the same."""
+    from app.engine.decision import analysis_runner
+    from tests.test_matches_api import _NoOpOddsProvider, _seed_matches_with_count_stats
+
+    upcoming = _seed_matches_with_count_stats(db_session, n_rounds=(MIN_TRAINING_MATCHES // 2) + 6)[-1:]
+    last = upcoming[0]
+    last.status = MatchStatus.SCHEDULED
+    last.kickoff_utc += timedelta(days=1)  # after the other matches of its round
+    later = Match(
+        season_id=last.season_id, home_team_id=last.away_team_id, away_team_id=last.home_team_id,
+        kickoff_utc=last.kickoff_utc + timedelta(days=5), status=MatchStatus.SCHEDULED, external_ref="synth:later",
+    )  # fmt: skip
+    db_session.add(later)
+    db_session.flush()
+    loads = []
+    load_played = analysis_runner.load_played
+    monkeypatch.setattr(analysis_runner, "load_played", lambda *args: loads.append(args) or load_played(*args))
+
+    options = {"odds_provider": _NoOpOddsProvider()}
+    cache: dict = {}
+    _predictions(db_session, last, model_fit_cache=cache, **options)
+    shared = _predictions(db_session, later, model_fit_cache=cache, **options)
+    assert len(loads) == 1
+    alone = _predictions(db_session, later, **options)
+    assert ("CORNERS", 9.5, None, "OVER") in alone
+    assert {k: p.probability for k, p in shared.items()} == {k: p.probability for k, p in alone.items()}
 
 
 def test_model_fit_cache_omitted_still_refits_every_time(db_session, monkeypatch):

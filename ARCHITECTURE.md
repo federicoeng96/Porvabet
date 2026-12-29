@@ -102,15 +102,9 @@ testare il Value Engine con dati storici, andrebbe comunque etichettato
 esplicitamente come tale (es. "TEST — quota non ePlay24"), non semplicemente
 attribuito a "quota bookmaker" generica.
 
-**Lo stesso limite si applica, per una ragione diversa, a corner e
-cartellini**: qui non è ePlay24 a essere irraggiungibile — è che **nessuna
-fonte dati integrata (nemmeno football-data.co.uk) pubblica quote per questi
-due mercati** (verificato contro lo schema colonne reale — solo 1X2, O/U 2.5
-gol e handicap asiatico hanno prezzi). Il modello (`PoissonCountModel`, v.
-MODEL_SPEC.md) produce comunque una probabilità reale, esposta via API/
-frontend come stima esplicitamente "senza quota" (`additional_estimates`,
-mai nella risk ladder) — stesso principio del punto sopra: mostrare il lavoro
-di stima senza fingere un value che nessun prezzo di mercato reale supporta.
+**Corner, cartellini e falli** hanno un limite diverso: nessuna fonte integrata pubblica
+le loro quote. Entrano nelle fasce con una quota "stimata", senza value né allarme e con
+la scritta "non verificato" (v. MODEL_SPEC.md).
 
 ## ⚠️ Limite d'ambiente: nessun browser headless funzionante in questa sessione
 
@@ -253,9 +247,11 @@ una nuova `AnalysisVersion` (marcando la precedente `is_current=False`, mai
 cancellata — storia limitata implicitamente da quante versioni si tengono, non
 serve una cronologia infinita) e per ognuno dei 10 livelli di rischio scrive 1
 riga `rank=1` (principale) + fino a 2 `rank=2/3` (alternative), o nessuna se nella
-fascia di quota non c'è niente. L'endpoint
-`GET /matches/{id}` restituisce **tutti e 10 i livelli già calcolati**: il
-frontend cambia solo quale livello mostra, mai chiamando l'endpoint di analisi.
+fascia di quota non c'è niente. Lo fa una volta tra tutte le famiglie di mercati
+(`family` nullo) e una dentro ogni famiglia. L'endpoint `GET /matches/{id}` restituisce
+tutti i mercati (`markets`) e **tutte le scelte già calcolate** (`choices`, id delle
+selezioni per famiglia e livello): filtro e cursore del rischio cambiano solo cosa si
+mostra, senza chiamare l'endpoint di analisi.
 Il pulsante "AGGIORNA ANALISI" è l'unico trigger di `POST /matches/{id}/analyze`.
 
 ## Motore Live (non implementato, solo predisposto)
@@ -279,9 +275,9 @@ backend/
     providers/       # 5 interfacce astratte + implementazioni per categoria (v. DATA_SOURCES.md)
     ingestion/        # mapping DTO provider -> righe DB, idempotente
     engine/
-      statistical/    # Dixon-Coles Poisson (1X2/O-U/BTTS), forza squadre da quote passate + PoissonCountModel (corner/cartellini)
+      statistical/    # gol: Dixon-Coles e forza squadre da quote passate; count_ratings.py: corner, cartellini, falli
       decision/       # fair odds, value, livelli di rischio, selezione, riconciliazione formazioni,
-                      # count_market_estimates.py (stime corner/cartellini SENZA value — v. sotto)
+                      # markets.py (elenco dei mercati e famiglie), count_markets.py (corner, cartellini, falli)
       intelligence/   # segnali qualitativi (interfaccia, non ancora popolata — v. ROADMAP)
     backtest/         # runner walk-forward + metriche (gol) + count_market_runner.py (corner/cartellini)
     api/              # FastAPI routers

@@ -165,12 +165,9 @@ dell'utente per il test end-to-end reale — v. `RUNNING_LOCALLY.md`.
   vanno inserite a mano.
   Senza la tua quota il sito usa la media di mercato di football-data.co.uk (1X2 e
   over/under 2.5) o, per gli altri mercati, una quota stimata, scritta "stimata".
-- Corner/cartellini hanno un modello reale (`PoissonCountModel`, backtestato
-  su dati storici reali) ma **nessuna fonte di quote li copre ancora**
-  (né football-data.co.uk né Betfair, per quanto verificabile — v.
-  `DATA_SOURCES.md`): il modello mostra sempre la propria probabilità, ma
-  Value/Alert restano "n/d" per questi due mercati specificamente. Falli e
-  player props non hanno né modello né dati ingeriti.
+- Per corner, cartellini e falli nessuna fonte pubblica le quote: il sito mostra
+  probabilità e quota equa, con la scritta "non verificato".
+- Non ha un modello per i singoli giocatori.
 - Non ha un motore live (solo l'architettura lo prevede, per design).
 - Non promette vincite: sulle stagioni 2017/18–2024/25 nessun livello di rischio ha un
   guadagno dimostrato (v. `BACKTEST_SPEC.md`): le probabilità sono corrette quasi

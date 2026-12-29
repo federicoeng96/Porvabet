@@ -59,6 +59,18 @@ class MarketCategory(str, enum.Enum):
     PLAYER_PASSES = "PLAYER_PASSES"
 
 
+class MarketFamily(str, enum.Enum):
+    """What a bet is about. The main selection and its alternatives come from
+    different families."""
+
+    RESULT = "RESULT"
+    GOALS = "GOALS"
+    CORNERS = "CORNERS"
+    CARDS = "CARDS"
+    FOULS = "FOULS"
+    SHOTS = "SHOTS"  # shots and shots on target
+
+
 class LineupConfidence(str, enum.Enum):
     """Confidence in a pre-match lineup projection."""
 

@@ -8,9 +8,7 @@
 | Over/Under gol | Stessa distribuzione di punteggio del modello Dixon-Coles, sommata sulla matrice di score | Nessun motivo di usare un modello diverso: O/U è una proiezione della stessa distribuzione congiunta dei gol. | **Implementato** |
 | Both Teams To Score | Idem, proiezione della stessa matrice | Idem | **Implementato** |
 | Handicap asiatico | Stessa matrice di score, soglia sulla differenza gol | Stessa distribuzione, cambia solo l'evento aggregato | Non ancora esposto nel Decision Layer (v. ROADMAP) |
-| Corner | Poisson log-lineare attacco/difesa (Maher-style, senza il termine `rho` di Dixon-Coles — non pertinente ai conteggi corner) | I corner non condividono il problema di correlazione a basso punteggio dei gol; una struttura attacco/difesa log-lineare separata, fittata sui dati storici corner reali, è sufficiente come primo modello. | **Implementato** (`app/engine/statistical/count_market_model.py`) — dati storici reali ingeriti da football-data.co.uk (colonne HC/AC), 15.200 righe `TeamMatchStats` popolate su 7.600 partite reali EPL+Serie A. Overdispersione non ancora modellata (Poisson puro, non binomiale negativa) — v. nota sotto. |
-| Cartellini | Stessa struttura Poisson attacco/difesa, **senza correzione arbitro** | I cartellini dipendono fortemente dall'arbitro, ma nessun dato arbitro è ancora ingerito (v. DATA_SOURCES.md su AIA-FIGC/PGMOL) — un modello che lo ignori è deliberatamente incompleto, non mal specificato per omissione: la varianza spiegata dall'arbitro resta fuori dal modello finché quella feature non esiste, ed è documentato così invece di essere nascosto. | **Implementato** (stessa classe `PoissonCountModel`, cartellini = gialli+rossi combinati), dati storici reali ingeriti (colonne HY/AY/HR/AR). |
-| Falli | Stessa struttura Poisson attacco/difesa (`PoissonCountModel`), stessa classe di corner/cartellini | I falli sono un conteggio per squadra come corner/cartellini, stessa forma statistica — nessun motivo per un modello diverso. | **Implementato** (audit di performance/qualità, sessione successiva): backtest reale su tutta la storia ingerita (EPL: 3709 predizioni risolte, hit-rate 72.9%, Brier 0.188; Serie A: 3705, hit-rate 65.4%, Brier 0.219) mostra una calibrazione **molto migliore** di corner/cartellini nelle fasce alte (gap di 1-5 punti percentuali contro i 15-25 punti di corner/cartellini) — v. BACKTEST_SPEC.md per i numeri completi. Linea standard 24.5 (vicina alla media reale osservata ~24.0 falli/partita). |
+| Corner, cartellini, falli | Forza di ogni squadra nel produrre e nel concedere l'evento, livello del campionato, vantaggio casa, dispersione misurata (v. "Corner, cartellini e falli") | Stessa struttura per tutti i conteggi; un Poisson semplice sbagliava la dispersione. | **Implementato** (`app/engine/statistical/count_ratings.py`), dal 29/12/2026 al posto di `PoissonCountModel`. L'arbitro non è nel modello: il dato manca per la Serie A. |
 | Player props (tiri, assist, cartellini) | Modelli specifici per giocatore (es. Poisson per tiri/gol individuali, corretto per minutaggio atteso), NON lo stesso modello di squadra applicato al singolo giocatore | Il volume di un giocatore dipende da minutaggio, ruolo, sistema di gioco — serve un layer che stimi prima il minutaggio atteso (dipendente da formazione, v. `lineup_reconciliation.py`) e poi la produzione condizionata. | Non implementato (richiede dati minutaggio/formazioni affidabili, v. ROADMAP) |
 
 Nessun "unico modello monolitico": ogni famiglia di mercato ha (o avrà) il proprio
@@ -111,7 +109,7 @@ Over/Under. Metodo adattato da Popepo-Bet (licenza MIT, v.
   verificata oltre): l'attacco/difesa già fittati da `PoissonCountModel`
   catturano implicitamente lo stesso segnale, per cui la correzione aggiunge
   rumore, non informazione. `compute_deep_completions_adjustment_factor`
-  resta nel codice, testato, non collegato a `count_market_estimates.py`.
+  resta nel codice, testato, non collegato all'analisi dal vivo.
 - **Intelligence Engine — solo il livello di validazione, non un generatore
   di segnali**: `app/engine/intelligence/validation.py` confronta
   un'ipotesi qualitativa (`IntelligenceSignal`, es. "pressing più aggressivo
@@ -123,70 +121,32 @@ Over/Under. Metodo adattato da Popepo-Bet (licenza MIT, v.
   collegato) — il layer quantitativo di validazione esiste ed è testato, il
   layer qualitativo che dovrebbe alimentarlo no.
 
-## Corner e cartellini: modello e limite strutturale sul value
+## Corner, cartellini e falli
 
-`PoissonCountModel` (`app/engine/statistical/count_market_model.py`) fitta,
-separatamente per corner e per cartellini, un rating attacco/difesa/vantaggio
-casa via massima verosimiglianza Poisson — stessa idea di Dixon-Coles ma senza
-il termine di correlazione `rho` (specifico alla sotto-stima dei punteggi
-bassi nei gol, non pertinente a un conteggio come i corner). Proprietà usata:
-la somma di due Poisson indipendenti è essa stessa Poisson(λ+μ), quindi il
-mercato "totale partita" (es. Over/Under 9.5 corner) non richiede costruire
-una matrice congiunta come per i gol.
+`app/engine/statistical/count_ratings.py`, attivo dal 29/12/2026. Per ogni conteggio e
+campionato:
 
-**Limite strutturale, non implementativo**: **nessuna fonte di quote oggi
-integrata in questo progetto** pubblica prezzi per corner o cartellini —
-football-data.co.uk (solo 1X2, Over/Under 2.5 gol e handicap asiatico hanno
-colonne quota nel CSV, ri-verificato dal vivo su un file fresco 2024/25, v.
-DATA_SOURCES.md) e Betfair Exchange (indagine approfondita, non verificabile
-da questa sandbox se offra questi mercati, v. DATA_SOURCES.md) sono entrambe
-escluse per motivi diversi, non per la stessa causa. Di conseguenza:
-- Il modello produce una **probabilità reale**, stimata su dati storici reali
-  (15.200 righe `TeamMatchStats`, 7.600 partite EPL+Serie A).
-- Ma **non esiste un prezzo di mercato con cui calcolare value/edge** per
-  questi due mercati in nessuna fonte dati oggi integrata.
-- Queste stime (`app/engine/decision/count_market_estimates.py`) sono quindi
-  **volutamente escluse dai livelli di rischio** (senza una quota non c'è fascia) e esposte separatamente via API (`additional_estimates`) e
-  frontend, etichettate esplicitamente come "stima statistica, nessuna quota
-  di mercato disponibile" — mai presentate come una selezione scommettibile
-  con value calcolato.
-- Le linee usate (9.5 corner, 3.5 cartellini, 24.5 falli) sono le **linee
-  convenzionali note nel mercato delle scommesse sportive** (dominio
-  pubblico, non il prezzo proprietario di un bookmaker — 24.5 è inoltre
-  vicina alla media reale osservata in questo stesso dataset, ~24.0
-  falli/partita), scelte solo per esprimere la probabilità del modello a un
-  livello riconoscibile — non sono una quota inventata.
+- **Squadre**: ognuna ha una forza nel produrre l'evento e una nel concederlo, stimate
+  insieme su tutte le partite passate: conta quindi l'avversario incontrato. Le partite
+  recenti pesano di più (metà peso dopo 240 giorni); una squadra con poche partite resta
+  vicina alla media.
+- **Casa e trasferta**: un vantaggio per campionato.
+- **Livello del campionato**: quanti cartellini o falli si vedono cambia da una stagione
+  all'altra più in fretta delle squadre; ha una memoria sua, più corta (45 giorni).
+- **Dispersione** (varianza diviso media) misurata separatamente per casa, ospite e
+  totale: i corner di una squadra oscillano più di un Poisson, i cartellini meno.
+- **Totale smorzato** per i corner (0,8): le partite con molti corner attesi e quelle con
+  pochi sono meno diverse di quanto dica la somma delle due squadre.
 
-**Poisson vs binomiale negativa — testato, non solo ipotizzato.** Un primo
-backtest reale aveva mostrato overconfidence marcata nelle probabilità sopra
-0.7 (v. BACKTEST_SPEC.md), suggerendo overdispersione non catturata da un
-Poisson puro. `NegativeBinomialCountModel`
-(`app/engine/statistical/count_market_model.py`, stessa struttura
-attacco/difesa + un parametro di dispersione `alpha` condiviso, fittato via
-MLE) è stato implementato e backtestato sugli stessi dati/periodo per
-verificarlo — **risultato: la binomiale negativa migliora marginalmente
-Brier/log loss aggregati, ma NON risolve in modo consistente la
-calibrazione nelle fasce alte** (in alcuni bin migliora, in altri peggiora, in
-un segmento converge quasi esattamente a Poisson) — v. BACKTEST_SPEC.md per
-la tabella completa. **`PoissonCountModel` resta il modello in produzione**;
-`NegativeBinomialCountModel` resta nel codice come alternativa testata e
-funzionante, non come modello "in attesa di essere attivato" — l'ipotesi più
-plausibile ora è che l'overconfidence osservata venga più dalla struttura
-media (mancanza di feature come l'arbitro per i cartellini) che dalla forma
-Poisson vs NB della distribuzione stessa.
+Parametri scelti solo sul 2017/18–2024/25. Il cartellino rosso conta uno, come il giallo.
 
-**Ipotesi di dispersione per singola squadra — retestata in una sessione
-successiva, stesso verdetto di fondo.** `NegativeBinomialPerTeamCountModel`
-(un `alpha` per squadra invece che condiviso) è stato implementato e
-backtestato sugli stessi 4 segmenti: migliora Brier/log loss aggregati in
-modo più netto della NB condivisa (specialmente sui corner) e migliora la
-calibrazione nelle fasce alte **in modo consistente**, non misto, nei bin
-con abbastanza osservazioni — ma il gap residuo resta sostanziale (4-18
-punti percentuali) e il costo computazionale è reale (10-25x più lento per
-singolo fit). **Decisione invariata**: `PoissonCountModel` resta in
-produzione — un miglioramento parziale non giustifica ancora il costo,
-finché la causa più probabile (feature mancanti: arbitro, tattica) resta
-non affrontata. V. BACKTEST_SPEC.md per la tabella completa.
+**Nessuna quota di riferimento.** Nessuna fonte integrata pubblica quote per questi
+mercati: la quota è sempre "stimata" (o quella di ePlay24 inserita a mano), niente
+allarme, scritta "non verificato". Si può controllare solo se le probabilità si avverano.
+
+**Modelli precedenti.** `PoissonCountModel` e le due varianti con binomiale negativa
+(`count_market_model.py`) restano per gli esperimenti di `BACKTEST_SPEC.md`; l'analisi
+dal vivo non li usa più.
 
 ## Probabilità → quota fair → value
 
@@ -198,7 +158,7 @@ non affrontata. V. BACKTEST_SPEC.md per la tabella completa.
   Il peso è scelto sul 2017/18–2024/25; il suo vantaggio sul solo mercato non è
   distinguibile da zero (v. `BACKTEST_SPEC.md`).
 - **Senza quota media di riferimento** (corner, cartellini, falli; 1X2 e O/U di
-  partite non ancora pubblicate): solo probabilità e quota equa del modello, niente
+  partite non ancora pubblicate): probabilità e quota equa del modello, niente
   value né allarme, scritta "non verificato".
 - **Quota usata** (per il livello di rischio e per il value): quella di ePlay24 se
   inserita, altrimenti la media di mercato, altrimenti una stima, scritta "stimata"
@@ -314,14 +274,24 @@ bookmaker**. Il vecchio punteggio a sette pesi è stato tolto.
   misurato sulle quote medie over/under 2.5 del 2025/26 e 2026/27). Come fanno i
   bookmaker, toglie di più alle quote alte. Quanto somigli alle quote vere di ePlay24
   su questi mercati non è verificabile: conta solo per scegliere la fascia.
-- **Scelta nella fascia** (`app/engine/decision/selection.py`): vince il rendimento
-  atteso più alto, calcolato dopo aver tolto alla probabilità l'errore tipico del
-  mercato (`TYPICAL_ERROR`: 0,3 punti per l'over/under, 0,8 per 1X2 e doppia chance,
-  1,0 per i gol di squadra, 1,4 per goal/no goal). Una quota da controllare (value
-  oltre il 15%) passa in fondo.
-- **Alternative**: fino a due, una per famiglia di mercato. 1X2 e doppia chance sono
-  la stessa famiglia, come tutte le linee dell'over/under: 1 e 1X non compaiono mai
-  insieme.
+- **Famiglie**: Risultato (1X2, doppia chance), Gol, Corner, Cartellini, Falli. Le
+  selezioni si calcolano con il filtro su "Tutti" e dentro ogni famiglia.
+- **Scelta nella fascia** (`app/engine/decision/selection.py`), nell'ordine:
+  1. il rendimento atteso più alto con una quota vera, dopo aver tolto alla probabilità
+     l'errore tipico del mercato (`TYPICAL_ERROR`). Una quota da controllare (value oltre
+     il 15%) passa in fondo;
+  2. senza un value vero, la selezione **più insolita**: quella la cui probabilità in
+     questa partita supera di più quella delle altre partite del campionato. Il confronto
+     è con tutti gli accoppiamenti tra le squadre della stagione, e tiene conto di quante
+     scommesse diverse ha ogni famiglia, altrimenti vincerebbe quella con più mercati.
+  Sotto il 3% di probabilità non si propone nulla: lì l'errore è grande quanto la stima.
+- **Perché così**: quasi tutte le quote sono stimate dalla probabilità stessa, quindi
+  nella fascia hanno tutte lo stesso value. Prima il pareggio lo decideva l'errore tipico
+  più piccolo, cioè sempre l'over/under gol. Essere insolita **non** vuol dire essere
+  conveniente: dice solo dove questa partita è diversa dalle altre.
+- **Alternative**: fino a due, da famiglie diverse tra loro e dalla principale quando
+  nella fascia ce ne sono abbastanza; altrimenti un'altra scommessa della stessa
+  famiglia. Mai due linee della stessa scommessa (over 2.5 e under 3.5).
 - **Fascia vuota**: "nessuna selezione in questa fascia". Non si prende mai dalla
   fascia vicina.
 - Quanto i livelli mantengono quello che dicono: `BACKTEST_SPEC.md`, "Livelli di

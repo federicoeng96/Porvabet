@@ -34,13 +34,20 @@ diventa arancione e dice cosa fare.
 ### Il livello di rischio
 
 Da 1 a 10, dipende solo dalla quota: accanto al cursore c'è la fascia, per esempio
-"quota da 1.70 a 2.00". Per ogni partita vedi la selezione migliore con una quota in
-quella fascia; nella pagina della partita ci sono anche due alternative. Se non c'è
+"quota da 1.70 a 2.00". Per ogni partita vedi una selezione con una quota in quella
+fascia e, sotto, due alternative ("oppure…") di tipo diverso quando esistono. Se non c'è
 nulla leggi "nessuna selezione in questa fascia".
 
+Con i pulsanti in alto scegli il **tipo di mercato**: Tutti, Risultato, Gol, Corner,
+Cartellini, Falli. Selezione, alternative e schedina vengono solo da lì.
+
+Quando manca una quota vera, la selezione è quella che distingue di più la partita dalle
+altre: se di solito un esito capita il 45% delle volte e qui il 70%, viene prima. Non
+vuol dire che convenga: vuol dire che qui è più probabile del solito.
+
 La quota usata è quella di ePlay24 se l'hai inserita, altrimenti la media di mercato,
-altrimenti una "stimata" (di doppia chance, goal/no goal e delle altre linee nessuno
-pubblica la media).
+altrimenti una "stimata" (di doppia chance, goal/no goal, corner, cartellini, falli e
+delle altre linee nessuno pubblica la media).
 
 Vuoi cambiare le fasce? Sono in un solo punto: `risk_band_starts` in
 `backend/app/config.py`. Poi riavvia e premi AGGIORNA ANALISI.
@@ -60,9 +67,8 @@ Vuoi cambiare le fasce? Sono in un solo punto: `risk_band_starts` in
    solo quando premi AGGIORNA ANALISI.
 5. Per togliere una quota svuota il campo. Dopo il calcio d'inizio non si può più
    inserire nulla.
-6. Le altre selezioni di una partita, con lo stesso campo, sono nella sua pagina
-   (clic sul nome) o cambiando il rischio. Nella pagina ci sono anche corner,
-   cartellini e falli.
+6. Nella pagina della partita (clic sul nome) c'è **Tutti i mercati**, divisi per tipo:
+   apri un riquadro per vedere probabilità e quota equa di ogni linea e inserire la quota.
 
 ### La schedina
 

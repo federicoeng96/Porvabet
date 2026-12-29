@@ -8,11 +8,13 @@ and serializes the result.
 
 No-leakage boundary: the goals model is fit only on FINISHED matches in the same
 competition whose kickoff is strictly before the target match's kickoff, and on the
-closing odds of those same matches.
+closing odds of those same matches. Corners, cards, fouls and shots too are fit only
+on the matches played before.
 The target match's own odds are its average pre-match ones, never the closing ones.
 """
 
 import logging
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 
@@ -21,21 +23,21 @@ from sqlalchemy.orm import Session
 
 from app.backtest.data_loading import load_quotes_by_match
 from app.engine.decision.bet_register import last_odds
-from app.engine.decision.count_market_estimates import (
-    CountMarketEstimate,
-    compute_count_market_estimates,
-)
+from app.engine.decision.count_markets import UNRELIABLE_MARKETS, CountPredictor, load_played
 from app.engine.decision.final_probability import (
     REFERENCE_BOOKMAKER,
     GoalProbability,
     goal_probabilities,
+    league_goal_probabilities,
 )
-from app.engine.decision.goal_markets import GOAL_MARKETS, MATCH_RESULT, OVER_UNDER_2_5, Outcome
+from app.engine.decision.markets import COUNT_MARKETS, MATCH_RESULT, OVER_UNDER_2_5, Outcome
 from app.engine.decision.selection import (
     Candidate,
     RiskLevelSelection,
+    Usual,
     build_candidates,
-    build_risk_ladder,
+    build_risk_ladders,
+    pairings,
 )
 from app.engine.decision.value import classify_alert, discrepancy_pct
 from app.engine.statistical.dixon_coles import DixonColesModel, GoalMatchInput
@@ -45,13 +47,9 @@ from app.engine.statistical.market_ratings import (
     active_goals_model,
     implied_goals_from_quotes,
 )
-from app.ingestion.match_ingestion import (
-    get_or_create_market,
-    get_or_create_outcome,
-    ingest_live_odds_quotes,
-)
-from app.models.enums import AlertLevel, MarketCategory, MatchStatus, ModelFamily
-from app.models.market import MarketOutcome, OddsQuote
+from app.ingestion.match_ingestion import ingest_live_odds_quotes
+from app.models.enums import AlertLevel, MatchStatus, ModelFamily
+from app.models.market import Market, MarketOutcome, OddsQuote
 from app.models.match import Match
 from app.models.prediction import Alert, AnalysisVersion, ModelVersion, Prediction, RiskSelection
 from app.providers.base import build_default_odds_provider_chain
@@ -59,11 +57,6 @@ from app.providers.base.odds_provider import OddsProvider
 
 logger = logging.getLogger(__name__)
 
-COUNT_MARKET_LABELS = {
-    "CORNERS": "Over/Under corner totali",
-    "CARDS": "Over/Under cartellini totali",
-    "FOULS": "Over/Under falli totali",
-}
 MIN_TRAINING_MATCHES = 40
 
 
@@ -75,8 +68,7 @@ class InsufficientDataError(RuntimeError):
 @dataclass(frozen=True)
 class AnalysisResult:
     analysis_version_id: int
-    risk_levels: list[RiskLevelSelection]
-    count_market_estimates_computed: int  # CORNERS/CARDS/FOULS: probability-only, no odds — see count_market_estimates.py
+    risk_levels: list[RiskLevelSelection]  # choosing among all the families
 
 
 def run_analysis_for_match(
@@ -86,20 +78,9 @@ def run_analysis_for_match(
     odds_provider: OddsProvider | None = None,
     model_fit_cache: dict | None = None,
 ) -> AnalysisResult:
-    """`model_fit_cache`, when provided, lets `analyze_matches_batch` share one
-    fitted DixonColesModel/count-market fit across every match in the batch
-    that has the exact same (competition_id, kickoff_utc) — i.e. shares a
-    kickoff slot, a common real-world case (several fixtures kick off at the
-    same time). Refitting per match was measured at ~2.2s (goals model) +
-    ~3.7s (corners+cards) against this project's real 10-season dataset — a
-    real, significant cost for a batch of many real fixtures (see
-    CHANGELOG.md's performance-audit entry). Left as `None` (no caching, fit
-    fresh every call) for the single-match `/analyze` endpoint and every
-    existing test, so this is purely additive: identical behavior unless a
-    caller opts in. Keying on the exact kickoff timestamp (not just the date)
-    is what keeps this always correct — two matches only share a cache entry
-    when `_load_training_matches`/`_load_count_training_matches` would
-    deterministically produce the exact same training set for both."""
+    """`model_fit_cache`, when provided, lets `analyze_matches_batch` share the fitted
+    models between the matches of one league that kick off at the same time: they have
+    the same past matches, so the fits would be identical."""
     match = db.get(Match, match_id)
     if match is None:
         raise ValueError(f"Match {match_id} not found")
@@ -125,29 +106,32 @@ def run_analysis_for_match(
             f"prediction from insufficient history."
         )
 
-    goals_cache_key = ("goals", competition_id, match.kickoff_utc)
-    if model_fit_cache is not None and goals_cache_key in model_fit_cache:
-        model = model_fit_cache[goals_cache_key]
+    cache = {} if model_fit_cache is None else model_fit_cache
+    as_of = match.kickoff_utc.date()
+    cache_key = (competition_id, match.kickoff_utc)
+    if cache_key in cache:
+        model, usual, counts = cache[cache_key]
     else:
         model = active_goals_model()
         if isinstance(model, MarketRatingsModel):
-            oldest = model.oldest_useful_odds(match.kickoff_utc.date())
+            oldest = model.oldest_useful_odds(as_of)
             training_matches = _with_market_goals(db, training_matches, oldest)
-        model.fit([goals for _, goals in training_matches], as_of=match.kickoff_utc.date())
-        if model_fit_cache is not None:
-            model_fit_cache[goals_cache_key] = model
-
-    model_version = _get_or_create_model_version(db, match, model)
+        model.fit([goals for _, goals in training_matches], as_of=as_of)
+        league = pairings([(m.match_date, m.home_team, m.away_team) for _, m in training_matches])
+        usual = {o: Usual.among(p) for o, p in league_goal_probabilities(model, *league).items()}
+        # Upcoming matches share the past ones, whatever their kickoff.
+        played_key = ("played", competition_id, len(training_matches))
+        if played_key not in cache:
+            cache[played_key] = load_played(db, competition_id, match.kickoff_utc)
+        counts = CountPredictor(cache[played_key], as_of)
+        cache[cache_key] = model, usual, counts
 
     home_name, away_name = match.home_team.name, match.away_team.name
     if home_name not in model.params.teams or away_name not in model.params.teams:
         raise InsufficientDataError(
             f"'{home_name}' or '{away_name}' has no prior match history in this "
-            f"competition before {match.kickoff_utc.date()} — cannot fit team strength."
+            f"competition before {as_of} — cannot fit team strength."
         )
-
-    train_n = len(training_matches)
-    uncertainty = max(0.0, 1.0 - min(train_n, 300) / 300)
 
     _mark_previous_versions_superseded(db, match_id)
     analysis_version = AnalysisVersion(
@@ -159,32 +143,24 @@ def run_analysis_for_match(
     db.add(analysis_version)
     db.flush()
 
-    prediction_rows = _persist_goal_predictions(db, match, model, model_version, analysis_version, uncertainty)
-    ladder = build_risk_ladder([candidate for candidate, _ in prediction_rows.values()])
-    for level in ladder:
-        picks = [level.main, *level.alternatives] if level.main else []
-        for rank, pick in enumerate(picks, start=1):
-            db.add(
-                RiskSelection(
-                    analysis_version_id=analysis_version.id,
-                    risk_level=level.risk_level,
-                    rank=rank,
-                    prediction_id=prediction_rows[pick.market, pick.code][1].id,
-                    rationale=_rationale(pick, match),
-                )
-            )
-
-    count_estimates = compute_count_market_estimates(db, match, model_fit_cache=model_fit_cache)
-    for estimate in count_estimates:
-        count_model_version = _get_or_create_count_model_version(db, match, estimate)
-        _persist_count_market_estimate(db, match, count_model_version, analysis_version, estimate)
-
-    db.flush()
-    return AnalysisResult(
-        analysis_version_id=analysis_version.id,
-        risk_levels=ladder,
-        count_market_estimates_computed=len(count_estimates),
+    prediction_rows = _persist_predictions(db, match, competition_id, model, usual, counts, analysis_version)
+    candidates = [c for c, _ in prediction_rows.values() if c.market not in UNRELIABLE_MARKETS]
+    ladders = build_risk_ladders(candidates)
+    db.add_all(
+        RiskSelection(
+            analysis_version_id=analysis_version.id,
+            family=family,
+            risk_level=level.risk_level,
+            rank=rank,
+            prediction_id=prediction_rows[pick.market, pick.code][1].id,
+            rationale=_rationale(pick, match),
+        )
+        for family, ladder in ladders.items()
+        for level in ladder
+        for rank, pick in enumerate(level.picks, start=1)
     )
+    db.flush()
+    return AnalysisResult(analysis_version_id=analysis_version.id, risk_levels=ladders[None])
 
 
 def _refresh_live_odds_for_match(db: Session, match: Match, odds_provider: OddsProvider) -> int:
@@ -213,81 +189,6 @@ def _refresh_live_odds_for_match(db: Session, match: Match, odds_provider: OddsP
         )
         return 0
     return ingest_live_odds_quotes(db, match, records)
-
-
-def _get_or_create_count_model_version(
-    db: Session, match: Match, estimate: CountMarketEstimate
-) -> ModelVersion:
-    """Separate ModelVersion per count market (CORNERS/CARDS/FOULS have independently
-    fitted attack/defense ratings) — never reuses the Dixon-Coles ModelVersion,
-    which would misrepresent which model actually produced the prediction."""
-    from app.models.core import Season
-
-    season = db.get(Season, match.season_id)
-    version_label = (
-        f"poisson_count-{estimate.market_category}-{match.kickoff_utc.date().isoformat()}"
-    )
-    existing = db.scalar(
-        select(ModelVersion).where(
-            ModelVersion.competition_id == season.competition_id,
-            ModelVersion.version_label == version_label,
-        )
-    )
-    if existing:
-        return existing
-    mv = ModelVersion(
-        family=ModelFamily.POISSON_COUNT_MODEL,
-        market_category=estimate.market_category,
-        competition_id=season.competition_id,
-        version_label=version_label,
-        trained_at=datetime.now(UTC),
-        training_data_cutoff=datetime.combine(
-            match.kickoff_utc.date(), datetime.min.time(), tzinfo=UTC
-        ),
-        notes=f"n_training_matches={estimate.n_training_matches}, line={estimate.line}",
-    )
-    db.add(mv)
-    db.flush()
-    return mv
-
-
-def _persist_count_market_estimate(
-    db: Session,
-    match: Match,
-    model_version: ModelVersion,
-    analysis_version: AnalysisVersion,
-    estimate: CountMarketEstimate,
-) -> None:
-    """Persists a CORNERS/CARDS/FOULS probability estimate as a Prediction with
-    `bookmaker_odds=None` / `value=None` — deliberately never given a
-    `Candidate`/RiskSelection, since those require a real price (see
-    count_market_estimates.py docstring)."""
-    category = MarketCategory[estimate.market_category]
-    market = get_or_create_market(
-        db, match, category, COUNT_MARKET_LABELS[estimate.market_category], line=estimate.line
-    )
-    outcomes = {
-        code: get_or_create_outcome(db, market, code, f"{code.title()} {estimate.line}")
-        for code in ("OVER", "UNDER")
-    }
-
-    uncertainty = max(0.0, 1.0 - min(estimate.n_training_matches, 300) / 300)
-    for code, probability in (("OVER", estimate.probability_over), ("UNDER", estimate.probability_under)):
-        db.add(
-            Prediction(
-                analysis_version_id=analysis_version.id,
-                market_outcome_id=outcomes[code].id,
-                model_version_id=model_version.id,
-                probability=probability,
-                model_probability=probability,
-                fair_odds=1.0 / probability,
-                bookmaker_odds=None,
-                bookmaker_name=None,
-                value=None,
-                uncertainty=uncertainty,
-                confidence=1.0 - uncertainty,
-            )
-        )
 
 
 def _load_training_matches(db: Session, match: Match) -> list[tuple[int, GoalMatchInput]]:
@@ -334,34 +235,57 @@ def _with_market_goals(
     ]
 
 
-def _get_or_create_model_version(db: Session, match: Match, model: DixonColesModel) -> ModelVersion:
-    from app.models.core import Season
-
-    season = db.get(Season, match.season_id)
-    name = "market_ratings" if isinstance(model, MarketRatingsModel) else "dixon_coles"
-    version_label = f"{name}-{model.params.training_cutoff.isoformat()}"
-    existing = db.scalar(
+def _get_or_create_model_version(
+    db: Session, competition_id: int, family: ModelFamily, name: str, categories: str, cutoff: date, notes: str
+) -> ModelVersion:
+    version_label = f"{name}-{cutoff.isoformat()}"
+    version = db.scalar(
         select(ModelVersion).where(
-            ModelVersion.competition_id == season.competition_id,
-            ModelVersion.version_label == version_label,
+            ModelVersion.competition_id == competition_id, ModelVersion.version_label == version_label
         )
     )
-    if existing:
-        return existing
-    mv = ModelVersion(
-        family=ModelFamily.DIXON_COLES_POISSON,
-        market_category="MATCH_RESULT,TOTAL_GOALS",
-        competition_id=season.competition_id,
-        version_label=version_label,
-        trained_at=model.params.fitted_at,
-        training_data_cutoff=datetime.combine(
-            model.params.training_cutoff, datetime.min.time(), tzinfo=UTC
-        ),
-        notes=f"xi={model.xi}, n_matches={model.params.n_matches}, home_adv={model.params.home_advantage:.3f}, rho={model.params.rho:.3f}",
-    )
-    db.add(mv)
+    if version is None:
+        version = ModelVersion(
+            family=family,
+            market_category=categories,
+            competition_id=competition_id,
+            version_label=version_label,
+            trained_at=datetime.now(UTC),
+            training_data_cutoff=datetime.combine(cutoff, datetime.min.time(), tzinfo=UTC),
+            notes=notes,
+        )
+        db.add(version)
+        db.flush()
+    return version
+
+
+def _outcome_rows(db: Session, match: Match, outcomes: Iterable[Outcome]) -> dict[Outcome, MarketOutcome]:
+    """The database row of each outcome of this match, created when missing."""
+    team_ids = {None: None, "HOME": match.home_team_id, "AWAY": match.away_team_id}
+    markets = {(m.category, m.line, m.team_id): m for m in db.scalars(select(Market).where(Market.match_id == match.id))}
+    known = db.scalars(select(MarketOutcome).where(MarketOutcome.market_id.in_([m.id for m in markets.values()])))
+    rows = {(row.market_id, row.code): row for row in known}
+
+    wanted = {(o[0], o[0].category, o[0].line, team_ids[o[0].team]): None for o in outcomes}
+    for market, *key in wanted:
+        label = market.label(match.home_team.name, match.away_team.name)
+        row = markets.get(tuple(key))
+        if row is None:
+            category, line, team_id = key
+            row = markets[tuple(key)] = Market(match_id=match.id, category=category, line=line, team_id=team_id)
+            db.add(row)
+        row.label = label
     db.flush()
-    return mv
+
+    out = {}
+    for market, code in outcomes:
+        market_id = markets[market.category, market.line, team_ids[market.team]].id
+        if (market_id, code) not in rows:
+            rows[market_id, code] = MarketOutcome(market_id=market_id, code=code, label=code)
+            db.add(rows[market_id, code])
+        out[market, code] = rows[market_id, code]
+    db.flush()
+    return out
 
 
 def _average_odds(db: Session, outcomes: dict[Outcome, MarketOutcome]) -> dict[Outcome, float]:
@@ -375,59 +299,78 @@ def _average_odds(db: Session, outcomes: dict[Outcome, MarketOutcome]) -> dict[O
     return {by_id[q.market_outcome_id]: q.decimal_odds for q in quotes}
 
 
-def _persist_goal_predictions(
+def _persist_predictions(
     db: Session,
     match: Match,
+    competition_id: int,
     model: DixonColesModel,
-    model_version: ModelVersion,
+    usual_goals: dict[Outcome, Usual],
+    count_predictor: CountPredictor,
     analysis_version: AnalysisVersion,
-    uncertainty: float,
 ) -> dict[Outcome, tuple[Candidate, Prediction]]:
-    """One prediction for every outcome of every goals market, with the odds that
-    decide its risk level."""
+    """One prediction for every outcome of every market, with the odds that decide its
+    risk level."""
     home_name, away_name = match.home_team.name, match.away_team.name
-    team_ids = {None: None, "HOME": match.home_team_id, "AWAY": match.away_team_id}
-    outcomes: dict[Outcome, MarketOutcome] = {}
-    for market in GOAL_MARKETS:
-        row = get_or_create_market(
-            db, match, market.category, market.label(home_name, away_name), market.line, team_ids[market.team]
-        )
-        for code in market.codes:
-            outcomes[market, code] = get_or_create_outcome(db, row, code, code)
-
+    counts = count_predictor.predict(home_name, away_name)
+    outcomes = _outcome_rows(db, match, [*usual_goals, *counts])
     average_odds = _average_odds(db, outcomes)
     typed = last_odds(db, [outcome.id for outcome in outcomes.values()])
-    probabilities = goal_probabilities(model.score_matrix(home_name, away_name), average_odds)
+    goals = goal_probabilities(model.score_matrix(home_name, away_name), average_odds)
     candidates = build_candidates(
-        {o: p.final for o, p in probabilities.items()},
+        {o: p.final for o, p in goals.items()} | {o: c.probability for o, c in counts.items()},
         average_odds,
         # The user's own prices decide the level and the value, never the probability.
         {o: typed[row.id].decimal_odds for o, row in outcomes.items() if row.id in typed},
-        {o: p.market is not None for o, p in probabilities.items()},
+        # Nothing to compare corners, cards, fouls and shots with.
+        {o: p.market is not None for o, p in goals.items()} | dict.fromkeys(counts, False),
+        usual_goals | {o: c.usual for o, c in counts.items()},
+    )
+
+    params = model.params
+    goals_version = _get_or_create_model_version(
+        db,
+        competition_id,
+        ModelFamily.DIXON_COLES_POISSON,
+        "market_ratings" if isinstance(model, MarketRatingsModel) else "dixon_coles",
+        "MATCH_RESULT,TOTAL_GOALS",
+        params.training_cutoff,
+        f"xi={model.xi}, n_matches={params.n_matches}, home_adv={params.home_advantage:.3f}, rho={params.rho:.3f}",
+    )
+    counts_version = _get_or_create_model_version(
+        db,
+        competition_id,
+        ModelFamily.POISSON_COUNT_MODEL,
+        "count_ratings",
+        ",".join(dict.fromkeys(m.category.value for m in COUNT_MARKETS)),
+        match.kickoff_utc.date(),
+        ", ".join(f"{category.value}: {r.n_matches}" for category, r in count_predictor.ratings.items()),
     )
 
     rows: dict[Outcome, tuple[Candidate, Prediction]] = {}
     for candidate in candidates:
         outcome = (candidate.market, candidate.code)
+        n_matches = counts[outcome].n_matches if outcome in counts else params.n_matches
+        confidence = min(n_matches, 300) / 300
         rows[outcome] = candidate, Prediction(
             analysis_version_id=analysis_version.id,
             market_outcome_id=outcomes[outcome].id,
-            model_version_id=model_version.id,
+            model_version_id=(counts_version if outcome in counts else goals_version).id,
             probability=candidate.probability,
-            model_probability=probabilities[outcome].model,
-            market_probability=probabilities[outcome].market,
+            model_probability=goals[outcome].model if outcome in goals else candidate.probability,
+            market_probability=goals[outcome].market if outcome in goals else None,
+            usual_probability=candidate.usual.mean,
             fair_odds=1.0 / candidate.probability,
             bookmaker_odds=candidate.odds,
             bookmaker_name=candidate.odds_source,
             value=candidate.value,
-            uncertainty=uncertainty,
-            confidence=1.0 - uncertainty,
+            uncertainty=1.0 - confidence,
+            confidence=confidence,
         )
     db.add_all(prediction for _, prediction in rows.values())
     db.flush()
     for market in (MATCH_RESULT, OVER_UNDER_2_5):
         for code in market.codes:
-            _add_alert(db, rows[market, code][1], probabilities[market, code], f"{market.label('', '')} {code}")
+            _add_alert(db, rows[market, code][1], goals[market, code], f"{market.label('', '')} {code}")
     return rows
 
 
@@ -455,7 +398,10 @@ def _add_alert(db: Session, prediction: Prediction, probability: GoalProbability
 def _rationale(pick: Candidate, match: Match) -> str:
     label = pick.market.label(match.home_team.name, match.away_team.name)
     value = f"value {pick.value:+.1%}" if pick.value is not None else "value non calcolabile"
-    return f"{label} {pick.code}: probabilità {pick.probability:.1%}, quota {pick.odds:.2f} ({pick.odds_source}), {value}."
+    return (
+        f"{label} {pick.code}: probabilità {pick.probability:.1%} (di solito {pick.usual.mean:.1%}), "
+        f"quota {pick.odds:.2f} ({pick.odds_source}), {value}."
+    )
 
 
 def _mark_previous_versions_superseded(db: Session, match_id: int) -> None:

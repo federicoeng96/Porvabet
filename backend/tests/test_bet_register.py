@@ -164,6 +164,14 @@ def test_every_goals_market_is_settled(db_session, match, category, line, home_t
     assert row.clv is None  # nobody publishes closing odds for these
 
 
+# With 7 corners to 4 and 1 card to 2.
+SETTLED = {
+    "Over/Under 9.5 corner": True,
+    "Over/Under 3.5 cartellini": False,
+    "Over/Under 24.5 falli": None,
+}
+
+
 def test_corners_cards_and_fouls_are_settled_from_the_match_statistics(db_session, client):
     _seed_matches_with_count_stats(db_session, n_rounds=26)
     fixture = UpcomingFixtureRecord("EPL", SEASON, KICKOFF, "Count A", "Count B", "count:next")
@@ -172,15 +180,18 @@ def test_corners_cards_and_fouls_are_settled_from_the_match_statistics(db_sessio
     run_analysis_for_match(db_session, match.id, odds_provider=_NoOpOddsProvider())
     db_session.flush()
 
-    estimates = client.get(f"/matches/{match.id}").json()["additional_estimates"]
-    assert len(estimates) == 6
-    for e in estimates:
+    def estimates():
+        markets = client.get(f"/matches/{match.id}").json()["markets"]
+        return [o for m in markets if m["label"] in SETTLED for o in m["outcomes"]]
+
+    assert len(estimates()) == 2 * len(SETTLED)
+    for e in estimates():
         payload = {"market_outcome_id": e["market_outcome_id"], "odds": 1.85}
         assert client.post("/eplay24/odds", json=payload).status_code == 200
-    assert {e["eplay24_odds"] for e in client.get(f"/matches/{match.id}").json()["additional_estimates"]} == {1.85}
+    assert {e["eplay24_odds"] for e in estimates()} == {1.85}
     assert all(r.value is None and not r.is_bet and r.won is None for r in register(db_session))
 
-    # 11 corners (line 9.5), 3 cards (3.5); fouls are missing from the file.
+    # Fouls are missing from the file.
     ingest_historical_match(
         db_session,
         HistoricalMatchRecord(
@@ -191,12 +202,11 @@ def test_corners_cards_and_fouls_are_settled_from_the_match_statistics(db_sessio
     )  # fmt: skip
     db_session.flush()
     db_session.expire_all()
-    won = {(r.market_label.split()[1], r.outcome_label): r.won for r in register(db_session)}
-    assert won == {
-        ("corner", "OVER"): True, ("corner", "UNDER"): False,
-        ("cartellini", "OVER"): False, ("cartellini", "UNDER"): True,
-        ("falli", "OVER"): None, ("falli", "UNDER"): None,
-    }  # fmt: skip
+    won = {(r.market_label, r.outcome_label): r.won for r in register(db_session)}
+    assert {label: won[label, "OVER"] for label in SETTLED} == SETTLED
+    assert {label: won[label, "UNDER"] for label in SETTLED} == {
+        label: None if over is None else not over for label, over in SETTLED.items()
+    }
 
 
 def test_no_price_after_kickoff(db_session, match):
@@ -221,9 +231,9 @@ def test_api_round_trip(db_session, match, client):
     saved = client.post(url, json=body)
     assert saved.status_code == 200 and saved.json()["entered_at"]
 
-    levels = client.get(f"/matches/{match.id}").json()["risk_levels"]
-    selections = [s for level in levels if level["main"] for s in (level["main"], *level["alternatives"])]
-    shown = {s["eplay24_odds"] for s in selections if s["market_outcome_id"] == home.market_outcome_id}
+    markets = client.get(f"/matches/{match.id}").json()["markets"]
+    outcomes = [o for m in markets for o in m["outcomes"]]
+    shown = {o["eplay24_odds"] for o in outcomes if o["market_outcome_id"] == home.market_outcome_id}
     assert shown == {2.05}
 
     page = client.get("/eplay24/register").json()

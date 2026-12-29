@@ -998,3 +998,14 @@ completi — è un indice.
     in tabella cambia i totali, mai le partite.
   - Quota totale, probabilità stimata che esca, margine perso stimato. Quest'ultimo usa
     le probabilità di mercato: sulle selezioni passate 5,5% stimato contro 6,9% vero.
+- **29/12/2026 — scelta più varia.**
+  - Perché vincevano gli under/over: con quote stimate il value è uguale per tutti e
+    decideva il mercato con l'errore tipico più piccolo; corner, cartellini e falli non
+    erano candidati. Erano il 67% delle selezioni principali.
+  - Ora, senza un value vero, vince la selezione più insolita per il campionato.
+    Principale e alternative da famiglie diverse, quando esistono nella fascia.
+  - Filtro Tutti, Risultato, Gol, Corner, Cartellini, Falli; alternative anche in tabella;
+    nella pagina della partita tutti i mercati per famiglia, con probabilità e quota equa.
+  - Nuovo modello per corner, cartellini e falli (`count_ratings.py`): avversario,
+    casa/trasferta, livello del campionato e dispersione misurata.
+  - Migrazione: le analisi vecchie non si vedono più, serve AGGIORNA ANALISI.

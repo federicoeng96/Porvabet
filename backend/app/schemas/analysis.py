@@ -2,6 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
+from app.models.enums import MarketFamily
+
 
 class AlertOut(BaseModel):
     level: str
@@ -14,10 +16,12 @@ class SelectionOut(BaseModel):
     # Last ePlay24 price typed in by the user, if any (see bet_register.py).
     eplay24_odds: float | None = None
     eplay24_entered_at: datetime | None = None
+    family: MarketFamily
     market_category: str
     market_label: str
     outcome_label: str
     probability: float  # final: model and market blended
+    usual_probability: float | None = None  # average in the matches of the league
     model_probability: float | None = None
     # Fair market probability; None = no reference odds, shown as "non verificato"
     # with no value and no alert.
@@ -30,33 +34,23 @@ class SelectionOut(BaseModel):
     value: float | None
     uncertainty: float
     confidence: float
-    rationale: str
     alert: AlertOut | None = None
 
 
-class RiskLevelOut(BaseModel):
+class RiskBandOut(BaseModel):
+    """Odds from min_odds up to, but not including, max_odds (None: no limit)."""
+
     risk_level: int
-    # The band: odds from min_odds up to, but not including, max_odds (None: no limit).
     min_odds: float
     max_odds: float | None
-    main: SelectionOut | None  # None: no selection has odds in this band
-    alternatives: list[SelectionOut]
 
 
-class NoOddsEstimateOut(BaseModel):
-    """A corners/cards/fouls estimate: no source publishes their odds, so there is
-    no value and no risk level. One row per outcome."""
-
-    market_outcome_id: int
-    eplay24_odds: float | None = None
-    eplay24_entered_at: datetime | None = None
-    market_category: str
-    market_label: str
-    outcome_label: str
-    line: float | None
-    probability: float
-    fair_odds: float
-    note: str
+class MarketOut(BaseModel):
+    family: MarketFamily
+    label: str
+    # False: its past probabilities were too often wrong, so it is never chosen.
+    reliable: bool
+    outcomes: list[SelectionOut]
 
 
 class MatchSummaryOut(BaseModel):
@@ -72,8 +66,11 @@ class MatchSummaryOut(BaseModel):
 class MatchDetailOut(MatchSummaryOut):
     analysis_version_id: int | None
     computed_at: datetime | None
-    risk_levels: list[RiskLevelOut]
-    additional_estimates: list[NoOddsEstimateOut] = []
+    bands: list[RiskBandOut]
+    markets: list[MarketOut] = []
+    # For "ALL" and for each family, the market_outcome_ids chosen at each of the ten
+    # levels: the main selection first, then the alternatives. Empty: nothing in the band.
+    choices: dict[str, list[list[int]]] = {}
 
 
 class MatchTableRowOut(BaseModel):

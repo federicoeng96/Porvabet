@@ -4,10 +4,13 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import AlertPopover from "../../components/AlertPopover";
+import FamilyFilter from "../../components/FamilyFilter";
+import MarketTable from "../../components/MarketTable";
 import OddsField from "../../components/OddsField";
 import RiskPill from "../../components/RiskPill";
 import ValueCell from "../../components/ValueCell";
 import { analyzeMatch, getMatchDetail } from "../../lib/api";
+import { choiceOf, FAMILIES, type FamilyFilter as Filter } from "../../lib/choices";
 import { bandText, EMPTY_BAND, outcomeName, percent, sourceName } from "../../lib/format";
 import { useTypedOdds } from "../../lib/odds";
 import type { MatchDetailOut, SelectionOut } from "../../lib/types";
@@ -16,6 +19,7 @@ export default function MatchDetailPage() {
   const params = useParams<{ id: string }>();
   const matchId = Number(params.id);
   const [match, setMatch] = useState<MatchDetailOut | null>(null);
+  const [family, setFamily] = useState<Filter>("ALL");
   const [riskLevel, setRiskLevel] = useState(5);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -46,7 +50,7 @@ export default function MatchDetailPage() {
 
   if (loading || !match) return <div className="container">Caricamento…</div>;
 
-  const current = match.risk_levels.find((rl) => rl.risk_level === riskLevel);
+  const { band, main, alternatives } = choiceOf(match, family, riskLevel);
 
   function renderSelection(sel: SelectionOut, keySuffix: string, label: string) {
     return (
@@ -64,6 +68,9 @@ export default function MatchDetailPage() {
             </span>
           )}
         </div>
+        {sel.usual_probability !== null && (
+          <div className="muted">Di solito in questo campionato: {percent(sel.usual_probability)}</div>
+        )}
         <div>
           Quota ({sourceName(sel.bookmaker_name)}): <strong>{sel.bookmaker_odds.toFixed(2)}</strong>
         </div>
@@ -75,7 +82,7 @@ export default function MatchDetailPage() {
             selection={sel}
             typed={typedOdds}
             onChange={changeOdds}
-            level={current}
+            band={band}
           />
         </div>
         <div className="field-row">
@@ -118,7 +125,7 @@ export default function MatchDetailPage() {
       <div className="controls" style={{ marginBottom: 16 }}>
         <label>
           Risk: {riskLevel}
-          {current && ` (${bandText(current)})`}
+          {` (${bandText(band)})`}
         </label>
         <input
           className="risk-slider"
@@ -129,54 +136,26 @@ export default function MatchDetailPage() {
           onChange={(e) => setRiskLevel(Number(e.target.value))}
         />
         <RiskPill level={riskLevel} />
+        <FamilyFilter value={family} onChange={setFamily} />
       </div>
 
-      {!current && <p>Nessuna analisi: premi AGGIORNA ANALISI.</p>}
-      {current?.main === null && <p>{EMPTY_BAND}</p>}
-      {current?.main && (
-        <>
-          {renderSelection(current.main, "main", "Selezione principale")}
-          {current.alternatives.map((alt, i) => renderSelection(alt, `alt-${i}`, `Alternativa ${i + 1}`))}
-        </>
-      )}
+      {match.markets.length === 0 && <p>Nessuna analisi: premi AGGIORNA ANALISI.</p>}
+      {match.markets.length > 0 && main === null && <p>{EMPTY_BAND}</p>}
+      {main && renderSelection(main, "main", "Selezione principale")}
+      {alternatives.map((alt, i) => renderSelection(alt, `alt-${i}`, `Alternativa ${i + 1}`))}
 
-      {match.additional_estimates.length > 0 && (
-        <>
-          <h2 style={{ fontSize: 14, marginTop: 24 }}>Corner, cartellini e falli: non verificato</h2>
-          {Object.entries(
-            match.additional_estimates.reduce<Record<string, typeof match.additional_estimates>>(
-              (acc, est) => {
-                const key = `${est.market_category}:${est.line ?? ""}`;
-                (acc[key] ??= []).push(est);
-                return acc;
-              },
-              {}
-            )
-          ).map(([key, ests]) => (
-            <div className="detail-card" key={key}>
-              <div style={{ fontSize: 16, fontWeight: 700, margin: "4px 0" }}>
-                {ests[0].market_label}
-                {ests[0].line != null ? ` (linea ${ests[0].line})` : ""}
-              </div>
-              {ests.map((est) => (
-                <div className="field-row" key={est.outcome_label}>
-                  {outcomeName(est.outcome_label)}: {percent(est.probability)} · quota equa {est.fair_odds.toFixed(2)} ·
-                  quota ePlay24:
-                  <OddsField
-                    key={est.market_outcome_id}
-                    selection={est}
-                    typed={typedOdds}
-                    onChange={changeOdds}
-                  />
-                </div>
-              ))}
-              <p className="muted" style={{ fontStyle: "italic" }}>
-                {ests[0].note}
-              </p>
-            </div>
-          ))}
-        </>
-      )}
+      {match.markets.length > 0 && <h2 className="section-title">Tutti i mercati</h2>}
+      {match.markets.length > 0 &&
+        FAMILIES.filter((f) => family === "ALL" || f.family === family).map((f) => (
+          <MarketTable
+            key={`${f.family}-${family}`}
+            name={f.name}
+            markets={match.markets.filter((market) => market.family === f.family)}
+            open={f.family === family}
+            typed={typedOdds}
+            onChange={changeOdds}
+          />
+        ))}
     </div>
   );
 }

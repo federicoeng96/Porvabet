@@ -5,10 +5,12 @@ import { useEffect, useState } from "react";
 import AlertPopover from "./components/AlertPopover";
 import BetSlip from "./components/BetSlip";
 import DataStatus from "./components/DataStatus";
+import FamilyFilter from "./components/FamilyFilter";
 import OddsField from "./components/OddsField";
 import RiskPill from "./components/RiskPill";
 import ValueCell from "./components/ValueCell";
 import { analyzeMatchesBatch, getMatchDetail, listFixtures } from "./lib/api";
+import { choiceOf, type FamilyFilter as Filter } from "./lib/choices";
 import { bandText, EMPTY_BAND, outcomeName, percent, sourceName } from "./lib/format";
 import { useTypedOdds } from "./lib/odds";
 import { useSlip } from "./lib/slip";
@@ -18,6 +20,7 @@ export default function HomePage() {
   const [matches, setMatches] = useState<MatchDetailOut[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [family, setFamily] = useState<Filter>("ALL");
   const [groupRisk, setGroupRisk] = useState(5);
   const [perMatchRisk, setPerMatchRisk] = useState<Record<number, number>>({});
   const [refreshing, setRefreshing] = useState(false);
@@ -78,12 +81,12 @@ export default function HomePage() {
   const slip = useSlip(
     matches.flatMap((match) => {
       const riskLevel = effectiveRisk(match.id);
-      const selection = match.risk_levels.find((rl) => rl.risk_level === riskLevel)?.main;
+      const selection = choiceOf(match, family, riskLevel).main;
       return selection ? [{ match, riskLevel, selection }] : [];
     })
   );
 
-  const groupBand = matches[0]?.risk_levels.find((rl) => rl.risk_level === groupRisk);
+  const groupBand = matches[0]?.bands[groupRisk - 1];
 
   return (
     <div className="container">
@@ -115,6 +118,7 @@ export default function HomePage() {
           value={groupRisk}
           onChange={(e) => handleGroupRiskChange(Number(e.target.value))}
         />
+        <FamilyFilter value={family} onChange={setFamily} />
       </div>
 
       {loading && <p>Caricamento…</p>}
@@ -144,9 +148,7 @@ export default function HomePage() {
               <tbody>
                 {matches.map((m) => {
                   const level = effectiveRisk(m.id);
-                  const riskLevelData = m.risk_levels.find((rl) => rl.risk_level === level);
-                  if (!riskLevelData) return null;
-                  const sel = riskLevelData.main;
+                  const { band, main: sel, alternatives } = choiceOf(m, family, level);
                   return (
                     <tr key={m.id}>
                       <td>
@@ -187,6 +189,12 @@ export default function HomePage() {
                             {sel.market_label}
                             <br />
                             <strong>{outcomeName(sel.outcome_label)}</strong>
+                            {alternatives.map((alt) => (
+                              <span className="alternative" key={alt.market_outcome_id}>
+                                oppure {alt.market_label} · {outcomeName(alt.outcome_label)} ·{" "}
+                                {percent(alt.probability)} · quota {alt.bookmaker_odds.toFixed(2)}
+                              </span>
+                            ))}
                           </td>
                           <td>{percent(sel.probability)}</td>
                           <td>{sel.fair_odds.toFixed(2)}</td>
@@ -202,7 +210,7 @@ export default function HomePage() {
                               selection={sel}
                               typed={typedOdds}
                               onChange={changeOdds}
-                              level={riskLevelData}
+                              band={band}
                             />
                           </td>
                           <td>

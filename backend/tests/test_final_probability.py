@@ -14,7 +14,7 @@ from app.engine.decision.final_probability import (
     goal_probabilities,
     market_fair_probabilities,
 )
-from app.engine.decision.goal_markets import MATCH_RESULT, OVER_UNDER_2_5, WINNING_SCORES
+from app.engine.decision.markets import MATCH_RESULT, OVER_UNDER_2_5, WINNING_SCORES
 from app.engine.decision.value import classify_alert, discrepancy_pct
 from app.ingestion.match_ingestion import ingest_upcoming_fixture
 from app.models.enums import AlertLevel, MarketCategory

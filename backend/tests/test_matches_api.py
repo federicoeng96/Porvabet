@@ -205,18 +205,25 @@ def test_match_detail_has_ten_bands_and_only_real_prices_have_a_value(db_session
     assert resp.status_code == 200
     body = resp.json()
 
-    levels = body["risk_levels"]
-    assert [lvl["risk_level"] for lvl in levels] == list(range(1, 11))
-    assert [lvl["max_odds"] for lvl in levels[:-1]] == [lvl["min_odds"] for lvl in levels[1:]]
-    assert (levels[0]["min_odds"], levels[-1]["max_odds"]) == (1.1, None)
-    for lvl in levels:
-        for sel in [lvl["main"], *lvl["alternatives"]] if lvl["main"] else []:
-            assert lvl["min_odds"] <= sel["bookmaker_odds"] < (lvl["max_odds"] or 1000)
-            assert sel["bookmaker_name"] == "stimata"  # Betfair alone is not the average
-            assert sel["value"] is None
-            assert sel["alert"] is None
-    # Goals markets outside the shown selections are not "additional estimates".
-    assert body["additional_estimates"] == []
+    bands = body["bands"]
+    assert [band["risk_level"] for band in bands] == list(range(1, 11))
+    assert [band["max_odds"] for band in bands[:-1]] == [band["min_odds"] for band in bands[1:]]
+    assert (bands[0]["min_odds"], bands[-1]["max_odds"]) == (1.1, None)
+    outcomes = {o["market_outcome_id"]: o for market in body["markets"] for o in market["outcomes"]}
+    assert set(body["choices"]) == {"ALL", "RESULT", "GOALS", "CORNERS", "CARDS", "FOULS", "SHOTS"}
+    for family, levels in body["choices"].items():
+        assert len(levels) == 10
+        for band, ids in zip(bands, levels, strict=True):
+            assert len(ids) <= 3
+            for sel in (outcomes[i] for i in ids):
+                assert family in ("ALL", sel["family"])
+                assert band["min_odds"] <= sel["bookmaker_odds"] < (band["max_odds"] or 1000)
+                assert sel["bookmaker_name"] == "stimata"  # Betfair alone is not the average
+                assert sel["value"] is None
+                assert sel["alert"] is None
+    # These teams have no corners, cards and fouls in their data.
+    assert {market["family"] for market in body["markets"]} == {"RESULT", "GOALS"}
+    assert body["choices"]["CORNERS"] == [[]] * 10
 
 
 def test_list_matches_at_risk_level_rejects_invalid_risk_level(db_session):
@@ -300,8 +307,8 @@ def test_an_empty_band_is_shown_as_empty(db_session, monkeypatch):
     client = _client(db_session)
     row = next(r for r in client.get("/matches", params={"risk_level": 1}).json() if r["id"] == match.id)
     assert row["selection"] is None
-    level = client.get(f"/matches/{match.id}").json()["risk_levels"][0]
-    assert (level["main"], level["alternatives"]) == (None, [])
+    body = client.get(f"/matches/{match.id}").json()
+    assert all(levels[0] == [] for levels in body["choices"].values())
 
 
 def test_get_match_detail_404_for_unknown_match(db_session):
@@ -342,7 +349,8 @@ def test_get_match_detail_without_any_analysis_returns_empty_ladder(db_session):
     body = resp.json()
     assert body["analysis_version_id"] is None
     assert body["computed_at"] is None
-    assert body["risk_levels"] == []
+    assert body["markets"] == []
+    assert body["choices"] == {}
 
 
 def test_fixtures_endpoint_lists_scheduled_matches_with_no_analysis_yet(db_session, monkeypatch):
@@ -520,11 +528,8 @@ def test_analyze_match_unknown_match_returns_404(db_session):
 
 
 def _seed_matches_with_count_stats(db_session, n_rounds: int) -> list:
-    """Same pattern as `_seed_matches`, but also populates corners/cards stats
-    so `compute_count_market_estimates` (CORNERS/CARDS, no odds source —
-    see count_market_estimates.py) has enough training data to produce a real
-    estimate. Uses its own team set so it never interferes with the
-    corners/cards-free fixtures the other tests in this file rely on."""
+    """Same pattern as `_seed_matches`, with the match statistics too. Uses its own
+    team set so it never interferes with the other fixtures of this file."""
     rng = random.Random(654)
     strength = {t: rng.uniform(0.7, 1.8) for t in COUNT_MARKET_TEAMS}
     start = datetime(2024, 8, 1, 15, 0, tzinfo=UTC)
@@ -558,6 +563,10 @@ def _seed_matches_with_count_stats(db_session, n_rounds: int) -> list:
                 away_red_cards=0,
                 home_fouls=rng.randint(8, 16),
                 away_fouls=rng.randint(8, 16),
+                home_shots=rng.randint(8, 20),
+                away_shots=rng.randint(6, 16),
+                home_shots_on_target=rng.randint(2, 7),
+                away_shots_on_target=rng.randint(1, 6),
                 external_ref=f"api-count-synth:{round_i}:{home}:{away}",
             )
             matches.append(ingest_historical_match(db_session, record))
@@ -565,69 +574,32 @@ def _seed_matches_with_count_stats(db_session, n_rounds: int) -> list:
     return matches
 
 
-def test_match_detail_includes_corners_cards_and_fouls_additional_estimates(db_session):
-    """Closes the `_no_odds_estimates_out` gap: with real corners/cards/fouls
-    training data available, these predictions are real Prediction rows with
-    `bookmaker_odds=None` that never enter the risk ladder — they must show
-    up in `additional_estimates` instead, each labeled with `NO_ODDS_NOTE`."""
+def test_match_detail_has_every_market_by_family_and_the_choices_mix_them(db_session):
     from app.engine.decision.analysis_runner import run_analysis_for_match
-    from app.engine.decision.count_market_estimates import NO_ODDS_NOTE
-    from app.ingestion.match_ingestion import (
-        get_or_create_competition,
-        get_or_create_season,
-        get_or_create_team,
-    )
-    from app.models.enums import MatchStatus
-    from app.models.match import Match
-    from app.providers.base.dto import OddsQuoteRecord
+    from app.engine.decision.markets import MARKETS
 
-    n_rounds = (MIN_TRAINING_MATCHES // 2) + 6
-    matches = _seed_matches_with_count_stats(db_session, n_rounds=n_rounds)
-    last_kickoff = matches[-1].kickoff_utc
-
-    competition = get_or_create_competition(db_session, "EPL")
-    season = get_or_create_season(db_session, competition, "2024/2025")
-    home = get_or_create_team(db_session, "Count A")
-    away = get_or_create_team(db_session, "Count B")
-    future_match = Match(
-        season_id=season.id,
-        home_team_id=home.id,
-        away_team_id=away.id,
-        kickoff_utc=last_kickoff + timedelta(days=7),
-        status=MatchStatus.SCHEDULED,
-        external_ref="api-count-synth:future:additional-estimates",
-    )
-    db_session.add(future_match)
-    db_session.flush()
-
-    class _FakeProvider:
-        def is_available(self):
-            return True
-
-        def get_odds_for_match(self, home_team_name, away_team_name, kickoff_utc_iso):
-            now = last_kickoff + timedelta(days=6)
-            return [
-                OddsQuoteRecord("Betfair", "1X2", "HOME", 2.0, now, is_closing=False),
-                OddsQuoteRecord("Betfair", "1X2", "DRAW", 3.3, now, is_closing=False),
-                OddsQuoteRecord("Betfair", "1X2", "AWAY", 3.8, now, is_closing=False),
-                OddsQuoteRecord("Betfair", "OVER_UNDER_2_5", "OVER", 1.9, now, is_closing=False),
-                OddsQuoteRecord("Betfair", "OVER_UNDER_2_5", "UNDER", 1.9, now, is_closing=False),
-            ]
-
-    run_analysis_for_match(db_session, future_match.id, odds_provider=_FakeProvider())
+    match = _seed_matches_with_count_stats(db_session, n_rounds=(MIN_TRAINING_MATCHES // 2) + 6)[-1]
+    run_analysis_for_match(db_session, match.id)
     db_session.commit()
 
-    client = _client(db_session)
-    resp = client.get(f"/matches/{future_match.id}")
-    assert resp.status_code == 200
-    body = resp.json()
+    body = _client(db_session).get(f"/matches/{match.id}").json()
 
-    categories = {e["market_category"] for e in body["additional_estimates"]}
-    assert categories == {"CORNERS", "CARDS", "FOULS"}
-    for estimate in body["additional_estimates"]:
-        assert estimate["note"] == NO_ODDS_NOTE
-        assert estimate["probability"] > 0
-        assert estimate["fair_odds"] > 0
+    names = match.home_team.name, match.away_team.name
+    assert [m["label"] for m in body["markets"]] == [m.label(*names) for m in MARKETS]
+    for market in body["markets"]:
+        total = sum(o["probability"] for o in market["outcomes"])
+        assert total == pytest.approx(2 if market["label"] == "Doppia chance" else 1)
+        for o in market["outcomes"]:
+            assert o["fair_odds"] == pytest.approx(1 / o["probability"])
+            assert 0 < o["usual_probability"] < 1
+            if market["family"] not in ("RESULT", "GOALS"):  # nothing to compare them with
+                assert (o["market_probability"], o["value"], o["alert"]) == (None, None, None)
+
+    outcomes = {o["market_outcome_id"]: o for market in body["markets"] for o in market["outcomes"]}
+    for i, ids in enumerate(body["choices"]["ALL"]):
+        families = [outcomes[o]["family"] for o in ids]
+        available = [f for f, levels in body["choices"].items() if f != "ALL" and levels[i]]
+        assert len(set(families)) == min(3, len(available))
 
 
 def test_batch_analyze_shares_one_odds_provider_chain(db_session, monkeypatch):

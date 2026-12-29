@@ -1,4 +1,4 @@
-import type { RiskLevelOut } from "./types";
+import type { RiskBandOut } from "./types";
 
 export function formatDateTime(iso: string | null): string {
   if (iso === null) return "mai";
@@ -20,9 +20,9 @@ export function sourceName(bookmaker: string): string {
   return bookmaker === "Market Average" ? "media di mercato" : bookmaker;
 }
 
-export function bandText(level: RiskLevelOut): string {
-  const from = `quota da ${level.min_odds.toFixed(2)}`;
-  return level.max_odds === null ? `${from} in su` : `${from} a ${level.max_odds.toFixed(2)}`;
+export function bandText(band: RiskBandOut): string {
+  const from = `quota da ${band.min_odds.toFixed(2)}`;
+  return band.max_odds === null ? `${from} in su` : `${from} a ${band.max_odds.toFixed(2)}`;
 }
 
 export const EMPTY_BAND = "nessuna selezione in questa fascia";

@@ -1,25 +1,33 @@
 """Risk level = band of the odds; the best selection inside each band."""
 
+from datetime import date
+
 import numpy as np
 import pytest
 
 from app.config import settings
-from app.engine.decision.goal_markets import (
+from app.engine.decision.markets import (
     GOAL_MARKETS,
     MATCH_RESULT,
     OVER_UNDER_2_5,
-    GoalMarket,
+    MatchMarket,
     outcome_probabilities,
 )
 from app.engine.decision.risk_level import EPLAY24, ESTIMATED, estimated_odds, risk_band, risk_level
-from app.engine.decision.selection import Candidate, build_candidates, build_risk_ladder
+from app.engine.decision.selection import (
+    Candidate,
+    Usual,
+    build_candidates,
+    build_risk_ladders,
+    pairings,
+)
 from app.engine.statistical.coherent_scores import AWAY_GOALS, HOME_GOALS, coherent_score_matrices
 from app.engine.statistical.market_ratings import remove_margin
-from app.models.enums import MarketCategory
+from app.models.enums import MarketCategory, MarketFamily
 
 AVERAGE = "Market Average"
-DOUBLE_CHANCE = GoalMarket(MarketCategory.DOUBLE_CHANCE)
-GOAL = GoalMarket(MarketCategory.BOTH_TEAMS_TO_SCORE)
+DOUBLE_CHANCE = MatchMarket(MarketCategory.DOUBLE_CHANCE)
+GOAL = MatchMarket(MarketCategory.BOTH_TEAMS_TO_SCORE)
 
 
 @pytest.mark.parametrize(
@@ -72,45 +80,95 @@ def test_who_wins_each_market():
     assert {"MATCH_RESULT:DRAW", "DOUBLE_CHANCE:DRAW_AWAY", "BOTH_TEAMS_TO_SCORE:YES"} <= winners(1, 1)
 
 
+CORNERS = MatchMarket(MarketCategory.CORNERS, 9.5)
+CARDS = MatchMarket(MarketCategory.CARDS, 3.5)
+
+
 def _in_level_5(market, code, probability, odds=1.80, source=AVERAGE, **kwargs):
     return Candidate(market, code, probability, odds, source, **kwargs)
 
 
-def _level(candidates, level=5):
-    return build_risk_ladder(candidates)[level - 1]
+def _estimated(market, code, probability, usual, spread=0.1, odds=1.80):
+    return _in_level_5(market, code, probability, odds, ESTIMATED, verified=False, usual=Usual(usual, spread))
 
 
-def test_best_value_wins_and_reliability_decides_between_equals():
-    better = _in_level_5(MATCH_RESULT, "HOME", 0.56)
-    assert _level([_in_level_5(OVER_UNDER_2_5, "OVER", 0.54), better]).main == better
-    # Same price and probability: over/under has been the more precise market.
-    reliable = _in_level_5(OVER_UNDER_2_5, "OVER", 0.55)
-    assert _level([_in_level_5(GOAL, "YES", 0.55), reliable]).main == reliable
+def _level(candidates, level=5, family=None):
+    return build_risk_ladders(candidates)[family][level - 1]
 
 
-def test_alternatives_are_never_the_same_bet_as_another_one():
-    level = _level(
-        [
-            _in_level_5(MATCH_RESULT, "HOME", 0.56),
-            _in_level_5(DOUBLE_CHANCE, "DRAW_AWAY", 0.55),
-            _in_level_5(OVER_UNDER_2_5, "OVER", 0.54),
-            _in_level_5(GoalMarket(MarketCategory.TOTAL_GOALS, 3.5), "UNDER", 0.53),
-            _in_level_5(GOAL, "YES", 0.52),
-            _in_level_5(GoalMarket(MarketCategory.TEAM_GOALS, 1.5, "HOME"), "OVER", 0.40),
-        ]
-    )
-    assert [(c.market, c.code) for c in (level.main, *level.alternatives)] == [
-        (MATCH_RESULT, "HOME"),
-        (OVER_UNDER_2_5, "OVER"),
-        (GOAL, "YES"),
-    ]
+def test_a_real_value_comes_first():
+    value = _in_level_5(OVER_UNDER_2_5, "OVER", 0.58)  # +4%
+    better = _in_level_5(MATCH_RESULT, "HOME", 0.60)
+    unusual = _estimated(CORNERS, "OVER", 0.52, usual=0.20)
+    assert _level([unusual, value, better]).picks == (better, value, unusual)
+
+
+def test_a_value_smaller_than_the_usual_error_does_not_count():
+    noise = _in_level_5(GOAL, "YES", 0.56, usual=Usual(0.55, 0.1))  # +0.8%, the error is 1.4 points
+    unusual = _estimated(CORNERS, "OVER", 0.52, usual=0.40)
+    assert _level([noise, unusual]).main == unusual
+
+
+def test_without_a_value_the_most_unusual_for_this_match_wins():
+    """The prices are estimated from the probabilities: they cannot decide."""
+    ordinary = _estimated(OVER_UNDER_2_5, "OVER", 0.54, usual=0.53)
+    unusual = _estimated(CARDS, "OVER", 0.51, usual=0.35)
+    less_likely_than_usual = _estimated(CORNERS, "UNDER", 0.53, usual=0.60)
+    assert _level([less_likely_than_usual, ordinary, unusual]).picks == (unusual, ordinary, less_likely_than_usual)
+
+
+def test_families_with_more_bets_are_not_favoured():
+    """The best of the four goals bets stands out more than the only bet on the result
+    in an ordinary match: the same distance from the average is worth less."""
+    goals = _estimated(OVER_UNDER_2_5, "OVER", 0.53, usual=0.42)
+    result = _estimated(MATCH_RESULT, "HOME", 0.53, usual=0.43)
+    assert _level([goals, result]).main == result
+
+
+def test_main_and_alternatives_come_from_different_families():
+    over_corners = _estimated(CORNERS, "OVER", 0.53, usual=0.30)
+    team_corners = _estimated(MatchMarket(MarketCategory.CORNERS, 4.5, "HOME"), "OVER", 0.53, usual=0.31)
+    goals = _estimated(OVER_UNDER_2_5, "OVER", 0.53, usual=0.33)
+    cards = _estimated(CARDS, "OVER", 0.53, usual=0.52)
+    candidates = [over_corners, team_corners, goals, cards]
+    assert _level(candidates).picks == (over_corners, goals, cards)
+    # Only two families in the band: the third selection is another bet of the first.
+    assert _level([over_corners, team_corners, cards]).picks == (over_corners, cards, team_corners)
+
+
+def test_inside_a_family_only_its_markets_and_never_the_same_bet_twice():
+    over_goals = _estimated(OVER_UNDER_2_5, "OVER", 0.53, usual=0.40)
+    same_bet = _estimated(MatchMarket(MarketCategory.TOTAL_GOALS, 3.5), "UNDER", 0.53, usual=0.45)
+    both_score = _estimated(GOAL, "YES", 0.52, usual=0.48)
+    corners = _estimated(CORNERS, "OVER", 0.53, usual=0.20)
+    candidates = [over_goals, same_bet, both_score, corners]
+    assert _level(candidates, family=MarketFamily.GOALS).picks == (over_goals, both_score)
+    assert _level(candidates, family=MarketFamily.CORNERS).picks == (corners,)
+    assert _level(candidates, family=MarketFamily.CARDS).main is None
+    # The favourite and the double chance against it are two different bets.
+    home, against = _in_level_5(MATCH_RESULT, "HOME", 0.52), _in_level_5(DOUBLE_CHANCE, "DRAW_AWAY", 0.51)
+    assert set(_level([home, against], family=MarketFamily.RESULT).picks) == {home, against}
+
+
+def test_a_price_below_the_typical_one_is_passed_over():
+    low = _in_level_5(CORNERS, "OVER", 0.52, 1.72, EPLAY24, verified=False, usual=Usual(0.3, 0.1), typical_odds=1.80)
+    other = _estimated(CARDS, "OVER", 0.52, usual=0.50)
+    assert _level([low, other]).picks == (other, low)
+
+
+def test_what_is_usual_is_measured_on_the_teams_of_this_season():
+    played = [(date(2024, 1, 1), "Relegated", "A"), (date(2025, 12, 1), "A", "B"), (date(2025, 12, 8), "C", "A")]
+    homes, aways = pairings(played)
+    assert sorted(zip(homes, aways, strict=True)) == [("A", "B"), ("A", "C"), ("B", "A"), ("B", "C"), ("C", "A"), ("C", "B")]
 
 
 def test_an_empty_band_stays_empty():
-    ladder = build_risk_ladder([_in_level_5(MATCH_RESULT, "HOME", 0.56), _in_level_5(GOAL, "NO", 0.5, odds=1.05)])
+    ladder = build_risk_ladders([_in_level_5(MATCH_RESULT, "HOME", 0.56), _in_level_5(GOAL, "NO", 0.5, odds=1.05)])[None]
     assert [lvl.risk_level for lvl in ladder] == list(range(1, 11))
     assert [lvl.risk_level for lvl in ladder if lvl.main] == [5]
     assert ladder[4].alternatives == ()
+    # A chance in fifty is too close to the model's error to be proposed.
+    assert _level([_estimated(CORNERS, "UNDER", 0.02, usual=0.01, odds=40)], level=10).main is None
 
 
 def test_a_price_to_check_is_not_preferred():
@@ -126,7 +184,11 @@ def test_odds_used_eplay24_then_average_then_estimated():
     candidates = {
         (c.market, c.code): c
         for c in build_candidates(
-            probabilities, {home: 2.1, draw: 3.5}, {home: 2.05}, dict.fromkeys(probabilities, True)
+            probabilities,
+            {home: 2.1, draw: 3.5},
+            {home: 2.05},
+            dict.fromkeys(probabilities, True),
+            dict.fromkeys(probabilities, Usual(0.4, 0.1)),
         )
     }
     assert (candidates[home].odds, candidates[home].odds_source) == (2.05, EPLAY24)
