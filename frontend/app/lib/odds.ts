@@ -25,11 +25,22 @@ export function useTypedOdds(): [TypedOdds, ChangeOdds] {
   return [typed, change];
 }
 
+// How good a price is on average: it gains, it is nearly fair, or it is expensive
+// (`cost_grade` in value.py).
+export type Grade = "GREEN" | "YELLOW" | "RED";
+
+export function gradeOf(value: number, yellowMaxLoss: number): Grade {
+  const clean = Number(value.toFixed(9)); // removes only the noise of binary fractions
+  if (clean > 0) return "GREEN";
+  return clean >= -yellowMaxLoss ? "YELLOW" : "RED";
+}
+
 export interface Price {
   odds: number;
   source: string; // as in SelectionOut.bookmaker_name
-  value: number | null; // null without a real price
-  verified: boolean; // false = no market average to check it against: only indicative
+  value: number; // average gain (or loss, below zero) of 1 euro at these odds
+  grade: Grade;
+  verified: boolean; // false = no market average to check the probability against
   checkOdds: boolean;
 }
 
@@ -43,19 +54,19 @@ export function oddsEntry(sel: SelectionOut, typed: TypedOdds): OddsEntry {
   );
 }
 
-// Does the ePlay24 price pay enough? null = no ePlay24 price yet.
-export function reachesMinimum(sel: SelectionOut, typed: TypedOdds): boolean | null {
-  const { odds } = oddsEntry(sel, typed);
-  return odds === null ? null : odds >= sel.min_odds;
-}
-
 export function priceOf(sel: SelectionOut, typed: TypedOdds): Price {
   const own = oddsEntry(sel, typed).odds;
   const odds = own ?? sel.bookmaker_odds;
   const source = own !== null ? "ePlay24" : sel.bookmaker_name;
-  const value = source !== "stimata" ? sel.probability * odds - 1 : null;
-  const verified = sel.market_probability !== null;
-  return { odds, source, value, verified, checkOdds: verified && value !== null && value > CHECK_ODDS_ABOVE };
+  const value = sel.probability * odds - 1;
+  return {
+    odds,
+    source,
+    value,
+    grade: gradeOf(value, sel.yellow_max_loss),
+    verified: sel.market_probability !== null,
+    checkOdds: value > CHECK_ODDS_ABOVE,
+  };
 }
 
 export function isOutOfBand(odds: number, band: RiskBandOut): boolean {

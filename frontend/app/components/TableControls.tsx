@@ -2,6 +2,7 @@ import { bandText } from "../lib/format";
 import type { ChangeTable, TableState } from "../lib/stored";
 import type { MatchDetailOut } from "../lib/types";
 import FamilyFilter from "./FamilyFilter";
+import NumbersHelp from "./NumbersHelp";
 
 // Risk level and kind of market: the same choice for the table and the quick entry page.
 export default function TableControls({
@@ -30,6 +31,7 @@ export default function TableControls({
         onChange={(e) => change({ groupRisk: Number(e.target.value), perMatchRisk: {} })}
       />
       <FamilyFilter value={state.family} onChange={(family) => change({ family })} />
+      <NumbersHelp />
     </div>
   );
 }

@@ -81,25 +81,16 @@ export function slipOf(matches: MatchDetailOut[], available: SlipItem[], state: 
 export interface SlipTotals {
   odds: number;
   probability: number;
-  // Share of the stake the bookmaker keeps, against the market's own probabilities:
-  // our 15% is not a proven advantage, so it must not make a loss disappear.
-  // Negative = prices better than the market's; null = nothing to compare with.
-  loss: number | null;
+  value: number; // average gain (or loss, below zero) of 1 euro on the whole slip
 }
 
 // One selection per match, so the outcomes are independent and everything multiplies.
 export function slipTotals(items: SlipItem[], typed: TypedOdds): SlipTotals {
   let odds = 1;
   let probability = 1;
-  let returned = 1;
-  let comparable = true;
   for (const { selection } of items) {
-    const price = priceOf(selection, typed);
-    odds *= price.odds;
+    odds *= priceOf(selection, typed).odds;
     probability *= selection.probability;
-    returned *= (selection.market_probability ?? selection.probability) * price.odds;
-    // A real price against a probability that comes from the model alone says nothing.
-    if (selection.market_probability === null && price.source !== "stimata") comparable = false;
   }
-  return { odds, probability, loss: comparable ? 1 - returned : null };
+  return { odds, probability, value: probability * odds - 1 };
 }

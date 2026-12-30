@@ -5,7 +5,6 @@
   --text: #e6e8ec;
   --muted: #8b93a3;
   --accent: #3b82f6;
-  --odds-bg: #1c2b4a;
   --odds-border: #3b6bc9;
   --risk-low: #22c55e;
   --risk-mid: #eab308;
@@ -161,15 +160,6 @@ tbody tr:hover {
   color: #0f1115;
 }
 
-.odds-cell {
-  background: var(--odds-bg);
-  border: 1px solid var(--odds-border);
-  border-radius: 6px;
-  padding: 4px 8px;
-  font-weight: 700;
-  display: inline-block;
-}
-
 .odds-source {
   display: block;
   font-size: 10px;
@@ -215,6 +205,53 @@ tbody tr:hover {
   cursor: pointer;
   font-size: 16px;
   padding: 0;
+}
+
+.price-line {
+  color: var(--text);
+  display: block;
+  font-size: 12px;
+  margin-top: 3px;
+}
+
+.price-line > span {
+  white-space: nowrap;
+}
+
+.cost {
+  display: block;
+  font-size: 13px;
+}
+
+.cost-green,
+.cost-yellow,
+.cost-red {
+  font-weight: 700;
+}
+
+.cost-green {
+  color: var(--risk-low);
+}
+
+.cost-yellow {
+  color: var(--risk-mid);
+}
+
+.cost-red {
+  color: #f87171;
+}
+
+.help-btn {
+  background: none;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  height: 22px;
+  padding: 0;
+  width: 22px;
 }
 
 .value-positive {
@@ -304,14 +341,13 @@ tbody tr:hover {
 }
 
 .popover {
-  position: absolute;
-  z-index: 20;
   background: #1c1f27;
+  color: var(--text);
   border: 1px solid var(--panel-border);
   border-radius: 8px;
   padding: 14px;
-  width: 320px;
-  font-size: 12px;
+  width: min(360px, calc(100vw - 32px));
+  font-size: 13px;
   line-height: 1.5;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
 }
@@ -395,23 +431,6 @@ tbody tr:hover {
   vertical-align: top;
 }
 
-.min-odds {
-  color: var(--text);
-  display: block;
-  font-size: 12px;
-  margin-top: 3px;
-  white-space: nowrap;
-}
-
-.min-odds-reached {
-  color: var(--risk-low);
-  font-weight: 700;
-}
-
-.min-odds-missed {
-  color: var(--muted);
-}
-
 .reason {
   color: var(--muted);
   display: block;
@@ -430,9 +449,9 @@ tbody tr:hover {
   width: 100%;
 }
 
-.slip-warning {
-  color: var(--risk-mid);
-  font-size: 12px;
+.slip-cost {
+  font-size: 13px;
+  margin-top: 10px;
 }
 
 .saved-slip {

@@ -161,9 +161,8 @@ regola in `BACKTEST_SPEC.md`, "Linee poco affidabili".
 
 **Nessuna quota di riferimento.** Nessuna fonte integrata pubblica quote per questi
 mercati: la quota è "stimata", o quella di ePlay24 inserita a mano. Con quella di ePlay24
-si vede un "value indicativo" (probabilità × quota − 1) con la scritta "non verificato":
-niente allarme e non conta come giocata nel registro. Si può controllare solo se le
-probabilità si avverano.
+si vedono costo medio e colore con la scritta "non verificato". Solo il registro può dire,
+col tempo, se le probabilità si avverano.
 
 **Regole di conteggio.** Quelle del bookmaker possono essere diverse: v. `DATA_SOURCES.md`.
 
@@ -182,7 +181,7 @@ dal vivo non li usa più.
   distinguibile da zero (v. `BACKTEST_SPEC.md`).
 - **Senza quota media di riferimento** (corner, cartellini, falli, tiri; 1X2 e O/U di
   partite non ancora pubblicate): probabilità e quota equa del modello, niente allarme,
-  scritta "non verificato". Con una quota ePlay24 il value c'è, ma è "indicativo".
+  scritta "non verificato", che resta accanto al colore della quota ePlay24.
 - **Quota usata** (per il livello di rischio e per il value): quella di ePlay24 se
   inserita, altrimenti la media di mercato, altrimenti una stima, scritta "stimata"
   (v. "Rischio 1–10"). Le quote di un solo operatore (Betfair, The Odds API, Bet365)
@@ -214,11 +213,12 @@ dal vivo non li usa più.
   prova indiretta ma convergente che il problema è nella struttura media
   (feature mancanti), non nella forma della distribuzione o in una
   trasformazione scalare post-hoc.
-- **Quota minima** ("Gioca solo se paga almeno X", `minimum_odds` in `fair_odds.py`):
-  quota equa + 3% per risultato e gol, + 8% per corner, cartellini, falli e tiri, scelte
-  dall'utente e scritte in `config.py`. Arrotondata per eccesso al centesimo, così la quota
-  mostrata è esattamente quella con cui si confronta. Il registro continua a contare come
-  giocata ogni value tra 0 e 15%: la quota minima è un consiglio, non cambia lo storico.
+- **Costo medio e colori** (`cost_grade` in `value.py`; dal vivo `gradeOf` in
+  `frontend/app/lib/odds.ts`): con la quota ePlay24, `value` diventa "in media ±X € ogni
+  100 €". Verde sopra zero, giallo fino a −3% compreso (`yellow_max_loss` in `config.py`),
+  rosso oltre. Sopra +15% "controlla la quota", in tutti i mercati. Senza media di mercato
+  si aggiunge "non verificato". Ha sostituito la quota minima (+3% / +8%), quasi impossibile
+  da raggiungere. Frequenze storiche dei colori in `BACKTEST_SPEC.md`.
 - `value = probabilità finale * quota - 1` (EV per unità puntata), solo con una quota
   vera: una quota stimata nasce dalla probabilità stessa e non direbbe niente — scelta
   sugli altri possibili indicatori (es. rapporto tra quote) perché è la
@@ -237,9 +237,10 @@ dal vivo non li usa più.
   l'ultima inserita prima del calcio d'inizio; dopo, l'inserimento è rifiutato.
 - Con la quota si salva la probabilità finale di quel momento: un'analisi
   successiva non cambia il value registrato.
-- È una giocata simulata (1 unità) se il value è sopra zero e non oltre il 15%.
-  Oltre il 15% il sito scrive "controlla la quota" e la riga resta fuori dai
-  totali: nella simulazione con Bet365 è successo una volta su oltre 28.000 quote.
+- Ogni quota è una giocata simulata da 1 unità; i totali sono divisi per colore, per
+  vedere se le verdi vanno davvero meglio. Oltre il 15% il sito scrive "controlla la
+  quota" e la riga resta fuori da ogni totale: nella simulazione con Bet365 è successo
+  una volta su oltre 28.000 quote.
 - Esito dal risultato della partita; CLV = quota × probabilità di chiusura − 1, con
   la quota media di chiusura senza margine. Intervalli al 95% da 30 giocate in poi.
 - Queste quote non entrano mai nella tabella `odds`: né il modello né i backtest
@@ -262,11 +263,10 @@ scelto: gli esiti sono indipendenti e tutto si moltiplica.
   dopo il caricamento non cambia le partite.
 - **Quota totale** e **probabilità stimata che esca**: prodotto delle quote e delle
   probabilità finali.
-- **Margine perso stimato** = 1 − prodotto di (probabilità di mercato senza margine ×
-  quota). Usa il mercato e non la probabilità finale: il 15% del modello non è un
-  vantaggio dimostrato e non deve far sparire una perdita (v. `BACKTEST_SPEC.md`).
-  Senza media di mercato vale il margine tipico delle quote stimate; se la quota è vera,
-  "non verificato".
+- **Costo medio totale** = probabilità finale della schedina × quota totale − 1, con gli
+  stessi colori. Dal 30/12/2026 usa la probabilità finale, come le singole selezioni, e
+  non più quella di mercato; "non verificato" se manca la media di mercato per almeno una.
+- **La più cara**: la selezione con il costo medio peggiore, se è in perdita.
 
 ## Alert: soglie (calibrate sul backtest reale, non più provvisorie)
 

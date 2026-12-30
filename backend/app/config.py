@@ -58,10 +58,9 @@ class Settings(BaseSettings):
     # over/under 2.5 odds of 2025/26 and 2026/27 (6.7%).
     typical_margin: float = 0.067
 
-    # "Gioca solo se paga almeno X": how much more than the fair odds a price must pay.
-    # More for corners, cards, fouls and shots, never checked against real odds.
-    min_edge_result_goals: float = 0.03
-    min_edge_other_markets: float = 0.08
+    # Colour of an ePlay24 price: green when it gains on average, yellow when it loses up
+    # to this share of the stake, red beyond. The page reads it from the API.
+    yellow_max_loss: float = 0.03
 
     cors_allow_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
 

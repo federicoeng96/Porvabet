@@ -34,7 +34,7 @@ diventa arancione e dice cosa fare.
 ### Il livello di rischio
 
 Da 1 a 10, dipende solo dalla quota: accanto al cursore c'è la fascia, per esempio
-"quota da 1.70 a 2.00". Per ogni partita vedi una selezione con una quota in quella
+"quota da 1,70 a 2,00". Per ogni partita vedi una selezione con una quota in quella
 fascia e, sotto, due alternative ("oppure…") di tipo diverso quando esistono. Se non c'è
 nulla leggi "nessuna selezione in questa fascia".
 
@@ -45,53 +45,59 @@ Quando manca una quota vera, la selezione è quella che distingue di più la par
 altre: se di solito un esito capita il 45% delle volte e qui il 70%, viene prima. Non
 vuol dire che convenga: vuol dire che qui è più probabile del solito.
 
-**Perché** è stata scelta è scritto sotto la selezione: "value" (una quota vera paga più
-del giusto), "esito insolito, convenienza da verificare", oppure "esito nella norma,
+**Perché** è stata scelta è scritto sotto la selezione: "una quota vera paga più della quota
+giusta", "esito insolito, convenienza da verificare", oppure "esito nella norma,
 convenienza da verificare" quando nella fascia non c'era di meglio.
 
-La quota usata è quella di ePlay24 se l'hai inserita, altrimenti la media di mercato,
+La quota usata è quella di ePlay24 se l'hai inserita, altrimenti la media dei bookmaker,
 altrimenti una "stimata" (di doppia chance, goal/no goal, corner, cartellini, falli, tiri e
 delle altre linee nessuno pubblica la media).
 
 Vuoi cambiare le fasce? Sono in un solo punto: `risk_band_starts` in
 `backend/app/config.py`. Poi riavvia e premi AGGIORNA ANALISI.
 
-### La quota minima
+### I numeri accanto a ogni proposta
 
-Accanto a ogni selezione, alternativa e mercato leggi **"Gioca solo se paga almeno X"**.
-X è la quota equa più un margine: **3%** per risultato e gol, **8%** per corner,
-cartellini, falli e tiri, mai verificati su quote reali.
+> Probabilità 80,7% · Quota giusta 1,24 · Quota tipica 1,21 (stimata)
 
-Quando inserisci la quota ePlay24 la scritta diventa **verde** ("raggiunto") o **grigia**
-("non raggiunto"). Su 1X2 e over/under 2.5 il verde sarà raro: in passato ci arrivava
-circa una quota su 750. Su corner, cartellini, falli e tiri può essere più frequente, ma
-può voler dire che a sbagliare è il modello.
+- **Probabilità**: quante volte su 100 ci aspettiamo che esca.
+- **Quota giusta**: la quota alla pari, con cui alla lunga non vinci e non perdi.
+- **Quota tipica**: quanto pagano di solito i bookmaker, **non** la quota di ePlay24.
+  "(media bookmaker)" viene da quote vere, "(stimata)" è un nostro calcolo. Quando scrivi la
+  quota di ePlay24, al suo posto leggi "ePlay24 1,21".
 
-Le due percentuali sono in `backend/app/config.py`: `min_edge_result_goals` e
-`min_edge_other_markets`. Poi riavvia: non serve AGGIORNA ANALISI.
+Quando scrivi la quota di ePlay24 compare il **costo medio**, cioè quanto guadagni o perdi in
+media ogni 100 € giocati (probabilità × quota − 1):
+
+- 🟢 **Buona: in media +X €**: sopra zero.
+- 🟡 **Quasi giusta: in media -X €**: perdi fino a 3 € ogni 100.
+- 🔴 **Cara: in media -X €**: perdi di più.
+- **Controlla la quota**: oltre +15 €. Di solito è un errore di battitura o una quota vecchia.
+
+**"Non verificato"** (corner, cartellini, falli, tiri, doppia chance e i
+mercati dei gol diversi dall'over/under 2,5): nessuno pubblica quote medie con cui controllare la nostra probabilità.
+Il colore c'è lo stesso, ma può essere il modello a sbagliare.
+
+Che cosa aspettarsi: nelle quote Bet365 del passato su 1X2 e over/under 2,5 le verdi erano
+circa 1 su 100, le gialle 18, le rosse 81. Verde non vuol dire guadagno sicuro: vuol dire che
+non stai pagando il margine del bookmaker.
+
+Il **?** in alto riassume tutto. La soglia del 3% è `yellow_max_loss` in
+`backend/app/config.py`: poi riavvia, non serve AGGIORNA ANALISI.
 
 ### Le quote ePlay24
 
 1. Nella tabella, colonna **Quota ePlay24**, scrivi la quota che vedi su ePlay24
-   per quella selezione (`2.10` o `2,10`). Value e schedina cambiano subito; la
+   per quella selezione (`2,10` o `2.10`). Colore e schedina cambiano subito; la
    quota si salva quando premi Invio o esci dal campo, con data e ora.
-2. **Value** = probabilità finale × quota − 1. Finché non inserisci la tua quota è
-   calcolato con la media di mercato, ed è scritto sotto. Se la quota è "stimata" non
-   c'è value: serve quella vera.
-3. **"Controlla la quota"** (value oltre il 15%): di solito è un errore di
-   battitura o una quota vecchia. Correggila: conta sempre l'ultima.
-4. **"Fuori fascia"**: la quota inserita non appartiene al livello di rischio scelto
-   (al livello 5, per esempio, 2.10). La selezione resta lì; passa al livello giusto
+2. **"Fuori fascia"**: la quota inserita non appartiene al livello di rischio scelto
+   (al livello 5, per esempio, 2,10). La selezione resta lì; passa al livello giusto
    solo quando premi AGGIORNA ANALISI.
-5. Per togliere una quota svuota il campo. Dopo il calcio d'inizio non si può più
-   inserire nulla.
-6. Nella pagina della partita (clic sul nome) c'è **Tutti i mercati**, divisi per tipo:
-   apri un riquadro per vedere probabilità e quota equa di ogni linea e inserire la quota.
-   "Poco affidabile" segna le linee che in passato hanno sbagliato: il sito non le
-   propone mai da solo.
-7. **"Value indicativo … non verificato"** (corner, cartellini, falli, tiri): nessuno
-   pubblica una media di mercato con cui controllarlo. Non c'è allarme, quindi ricontrolla
-   da te le quote che sembrano troppo belle.
+3. Per correggere una quota riscrivila: conta sempre l'ultima. Per toglierla svuota il campo.
+   Dopo il calcio d'inizio non si può più inserire nulla.
+4. Nella pagina della partita (clic sul nome) c'è **Tutti i mercati**, divisi per tipo:
+   apri un riquadro per vedere ogni linea e inserire la quota. "Poco affidabile" segna le
+   linee che in passato hanno sbagliato: il sito non le propone mai da solo.
 
 **Attenzione a come si conta.** Il regolamento di ePlay24 può essere diverso dai dati del
 sito: rosso e doppio giallo, cartellini in panchina, pali e tiri ribattuti, corner non
@@ -110,8 +116,10 @@ A destra della tabella, una selezione per partita al livello di rischio scelto.
 - **Numero di partite**: parte da 3, le più convenienti. Cambialo, usa **togli** o
   **Aggiungi una partita**. "Torna alla scelta automatica" ricomincia da capo.
 - **Quota totale** e **probabilità stimata che esca** di tutta la schedina.
-- **Margine perso stimato**: quanto trattiene in media il bookmaker. 15% vuol dire che
-  su 10 € ne tornano in media 8,50. Più partite metti, più cresce.
+- **Costo medio totale**: quanto guadagni o perdi in media ogni 100 € su tutta la schedina, con
+  gli stessi colori. Più partite metti, più la perdita di solito cresce. Dove manca la quota
+  ePlay24 vale quella tipica, e il sito lo scrive.
+- **La più cara**: la selezione che pesa di più sul costo, con il pulsante per toglierla.
 
 **Resta com'è** se ricarichi il sito, apri una partita o riavvii Porvabet: la ricorda il
 browser, insieme a livello di rischio e filtro (se cambi browser riparte da capo). Una
@@ -121,8 +129,7 @@ si rifà.
 
 **Salva come giocata simulata**: scrivi un importo finto e premi il pulsante. La schedina
 finisce nel registro e non cambia più, qualunque cosa succeda a quote e analisi. Non si può
-nemmeno cancellare. Se una selezione è sotto la quota minima vedi un avviso giallo: puoi
-salvarla lo stesso. Dove manca la quota ePlay24 vale quella mostrata (media di mercato o
+nemmeno cancellare. Dove manca la quota ePlay24 vale quella mostrata (media bookmaker o
 stimata), e il registro lo segnala: il guadagno è solo indicativo.
 
 ### Il registro
@@ -133,16 +140,15 @@ selezione persa e la schedina è persa, anche se le altre partite devono ancora 
 partita rinviata la lascia "in attesa".
 
 Sotto ci sono le **giocate singole**, con conti separati: ogni quota che inserisci finisce
-lì, e conta come giocata quando il value è tra 0 e 15%. Esito e CLV compaiono dopo la
-partita, quando `Porvabet.cmd` scarica i risultati. Inserisci anche le quote senza value:
-servono per il confronto.
-
-"Non verificato" vuol dire che manca una quota media di mercato con cui
-confrontare il modello: il value è solo indicativo e non conta come giocata.
+lì come una giocata da 1 unità. Sono divise in **verdi, gialle e rosse**: se i colori
+funzionano, alla lunga le verdi vanno meglio delle gialle e le gialle meglio delle rosse.
+Inserisci quindi anche le quote care: servono per il confronto. Le quote da controllare
+(oltre +15 € ogni 100 €) restano fuori da ogni totale. Esito e CLV compaiono dopo la partita,
+quando `Porvabet.cmd` scarica i risultati.
 
 **Dove funziona il modello**: una riga per famiglia. Guarda prima "Previsto" e "Uscito",
 su tutte le quote inserite: se restano lontani dopo un centinaio di casi, lì il modello
-sbaglia. Poi il ROI delle quote con value sopra zero.
+sbaglia. Poi il ROI delle verdi.
 
 ### Spegnere
 

@@ -1043,3 +1043,15 @@ completi — è un indice.
 - **30/12/2026 — inserimento veloce.** Nuova pagina con tutte le selezioni del giorno: si
   scrive la quota ePlay24 e con Invio si passa alla successiva. Livello di rischio e tipo di
   mercato sono gli stessi della tabella. Sul telefono il registro non esce più dallo schermo.
+- **30/12/2026 — costo medio a colori al posto della quota minima.**
+  - Accanto a ogni proposta: "Probabilità 80,7% · Quota giusta 1,24 · Quota tipica 1,21
+    (stimata)". Tolte "Gioca solo se paga almeno X", le percentuali 3% / 8% e la colonna
+    `min_odds` delle schedine salvate (migration `e7a2c95d1b40`).
+  - Con la quota ePlay24: "Buona", "Quasi giusta" o "Cara", con quanto si guadagna o si
+    perde in media ogni 100 €. Soglia del 3% in `config.py` (`yellow_max_loss`).
+  - "Controlla la quota" oltre +15% ora vale anche per i mercati "non verificati".
+  - Schedina: costo medio totale (al posto del margine perso stimato) e selezione più cara,
+    con il pulsante per toglierla.
+  - Registro: totali divisi in verdi, gialle e rosse. Con quote Bet365 del 2019/20–2024/25
+    il CLV è 0,0%, −2,6% e −6,6% (`BACKTEST_SPEC.md`).
+  - Virgola nei decimali ovunque, icona "?" che spiega i numeri.

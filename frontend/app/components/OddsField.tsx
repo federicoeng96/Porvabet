@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { saveEplay24Odds } from "../lib/api";
-import { formatDateTime } from "../lib/format";
+import { decimal, formatDateTime, outcomeName, withComma } from "../lib/format";
 import { type ChangeOdds, isOutOfBand, oddsEntry, parseOdds, type TypedOdds } from "../lib/odds";
 import type { RiskBandOut, SelectionOut } from "../lib/types";
 
@@ -23,7 +23,7 @@ export default function OddsField({
   onEnter?: (field: HTMLInputElement) => void; // moves away from the field, which saves it
 }) {
   const { odds, savedOdds, savedAt } = oddsEntry(selection, typed);
-  const [text, setText] = useState(odds !== null ? odds.toFixed(2) : "");
+  const [text, setText] = useState(odds !== null ? decimal(odds) : "");
   const [error, setError] = useState<string | null>(null);
   const invalid = text.trim() !== "" && parseOdds(text) === null;
 
@@ -49,7 +49,7 @@ export default function OddsField({
   }
 
   let note = "";
-  if (invalid) note = "scrivi una quota, per esempio 2.10";
+  if (invalid) note = "scrivi una quota, per esempio 2,10";
   else if (error) note = `non salvata: ${error}`;
   else if (odds !== null && odds === savedOdds) note = `salvata ${formatDateTime(savedAt)}`;
 
@@ -59,7 +59,7 @@ export default function OddsField({
         className="odds-input"
         type="text"
         inputMode="decimal"
-        aria-label={`Quota ePlay24 per ${selection.market_label} ${selection.outcome_label}`}
+        aria-label={`Quota ePlay24 per ${withComma(selection.market_label)}, ${outcomeName(selection.outcome_label)}`}
         placeholder="quota"
         value={text}
         onChange={(e) => handleChange(e.target.value)}

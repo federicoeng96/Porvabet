@@ -1,3 +1,5 @@
+import type { Grade } from "./odds";
+
 export interface DataStatusOut {
   results_updated_at: string | null;
   odds_updated_at: string | null;
@@ -33,7 +35,7 @@ export interface SelectionOut {
   bookmaker_odds: number;
   bookmaker_name: string;
   fair_odds: number;
-  min_odds: number; // the lowest price worth playing, already rounded to the cent
+  yellow_max_loss: number; // the same for every selection
   reason: "VALUE" | "UNUSUAL" | "ORDINARY"; // why it was chosen, when it was
   value: number | null;
   uncertainty: number;
@@ -114,9 +116,9 @@ export interface RegisterRowOut {
   odds: number;
   probability: number;
   value: number;
-  verified: boolean; // false = no market average, the value is only indicative
-  check_odds: boolean;
-  is_bet: boolean;
+  grade: Grade;
+  verified: boolean; // false = no market average to check the probability against
+  check_odds: boolean; // too good to be true: left out of every total
   won: boolean | null; // null = result not known yet
   clv: number | null;
 }
@@ -136,7 +138,7 @@ export interface RegisterSummaryOut {
 export interface FamilySummaryOut {
   family: Family;
   everything: RegisterSummaryOut;
-  favourable: RegisterSummaryOut; // value above zero, indicative ones included
+  green: RegisterSummaryOut;
 }
 
 // A slip saved as a simulated bet: it never changes, only its result is read again.
@@ -150,9 +152,10 @@ export interface SlipLegOut {
   outcome_label: string;
   odds: number;
   odds_source: string; // as in SelectionOut.bookmaker_name
-  min_odds: number;
-  below_minimum: boolean;
   probability: number;
+  value: number;
+  grade: Grade;
+  verified: boolean;
   played: boolean;
   won: boolean | null; // null = result not known
 }
@@ -163,6 +166,8 @@ export interface SavedSlipOut {
   stake: number;
   odds: number;
   probability: number;
+  value: number;
+  grade: Grade;
   legs: SlipLegOut[];
   won: boolean | null; // null = waiting for results
   profit: number | null;
@@ -177,7 +182,7 @@ export interface SavedSlipsOut {
 
 export interface RegisterOut {
   rows: RegisterRowOut[];
-  bets: RegisterSummaryOut;
+  grades: Record<Grade, RegisterSummaryOut>;
   everything: RegisterSummaryOut;
   families: FamilySummaryOut[];
 }

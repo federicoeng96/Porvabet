@@ -1,7 +1,9 @@
-import { outcomeName, percent, sourceName } from "../lib/format";
-import { priceOf, reachesMinimum, type TypedOdds } from "../lib/odds";
+import { decimal, outcomeName, percent, perHundred, withComma } from "../lib/format";
+import { gradeOf, priceOf, type TypedOdds } from "../lib/odds";
 import { type Slip, type SlipItem, slipTotals } from "../lib/slip";
-import MinOdds from "./MinOdds";
+import CostText, { SelectionCost } from "./CostText";
+import NumbersHelp from "./NumbersHelp";
+import PriceLine from "./PriceLine";
 import SaveSlip from "./SaveSlip";
 
 function matchName({ match }: SlipItem): string {
@@ -20,14 +22,19 @@ export default function BetSlip({
   onStake: (text: string) => void;
 }) {
   const legs = slip.items.map((item) => ({ ...item, price: priceOf(item.selection, typed) }));
-  const { odds, probability, loss } = slipTotals(slip.items, typed);
+  const { odds, probability, value } = slipTotals(slip.items, typed);
   const missing = legs.filter((leg) => leg.price.source !== "ePlay24").length;
-  const belowMinimum = legs.filter((leg) => reachesMinimum(leg.selection, typed) === false);
+  const verified = legs.every((leg) => leg.price.verified);
+  // The selection to take out first: only among several, and only if it loses.
+  const [cheapest, ...others] = [...legs].sort((a, b) => a.price.value - b.price.value);
+  const dearest = others.length > 0 && cheapest.price.value < 0 ? cheapest : null;
   const suspicious = legs.some((leg) => leg.price.checkOdds);
   const available = slip.items.length + slip.others.length;
   return (
     <aside className="betslip">
-      <h2>Schedina</h2>
+      <h2>
+        Schedina <NumbersHelp />
+      </h2>
       <div className="betslip-row">
         <label htmlFor="slip-size">Numero di partite</label>
         <select id="slip-size" value={legs.length} onChange={(e) => slip.resize(Number(e.target.value))}>
@@ -53,13 +60,10 @@ export default function BetSlip({
             </button>
           </div>
           <div className="muted">
-            Risk {leg.riskLevel} · {leg.selection.market_label} · {outcomeName(leg.selection.outcome_label)}
+            Risk {leg.riskLevel} · {withComma(leg.selection.market_label)} · {outcomeName(leg.selection.outcome_label)}
           </div>
-          <div>
-            Quota: {leg.price.odds.toFixed(2)} <span className="muted">({sourceName(leg.price.source)})</span>
-            {leg.price.checkOdds && <span className="odds-error"> controlla la quota</span>}
-          </div>
-          <MinOdds selection={leg.selection} typed={typed} />
+          <PriceLine selection={leg.selection} typed={typed} />
+          <SelectionCost selection={leg.selection} typed={typed} />
         </div>
       ))}
       {slip.hidden > 0 && (
@@ -103,47 +107,34 @@ export default function BetSlip({
         <>
           <div className="betslip-total">
             <span>Quota totale</span>
-            <span>{odds.toFixed(2)}</span>
+            <span>{decimal(odds)}</span>
           </div>
           <div className="betslip-row">
             <span>Probabilità stimata che esca</span>
-            <span>{probability < 0.001 ? "meno dello 0.1%" : percent(probability)}</span>
+            <span>{probability < 0.001 ? "meno dello 0,1%" : percent(probability)}</span>
           </div>
-          <div className="betslip-row">
-            <span>Margine perso stimato</span>
-            <span>
-              {loss === null ? "non verificato" : loss > 0 ? percent(loss) : "nessuno"}
-            </span>
+          <div className="slip-cost">
+            <span>Costo medio totale</span>
+            <CostText value={value} grade={gradeOf(value, legs[0].selection.yellow_max_loss)} verified={verified} />
           </div>
-          {loss !== null && loss > 0 && (
-            <p className="muted">
-              È quello che trattiene il bookmaker rispetto al prezzo giusto di mercato: su 10 € ne tornano in
-              media {(10 * (1 - loss)).toFixed(2)}. Di solito ogni partita in più lo aumenta.
-            </p>
-          )}
-          {loss === null && (
-            <p className="muted">
-              Per almeno una quota inserita manca la media di mercato con cui confrontarla.
-            </p>
-          )}
-          {loss !== null && loss <= 0 && (
-            <p className="muted">Le quote inserite sono migliori del prezzo giusto di mercato.</p>
+          {dearest && (
+            <div className="slip-cost">
+              La più cara: <strong>{matchName(dearest)}</strong>, {perHundred(dearest.price.value)}
+              {dearest.price.source !== "ePlay24" && " (con la quota tipica)"}.{" "}
+              <button className="link-btn" onClick={() => slip.remove(dearest.match.id)}>
+                Togli la più cara
+              </button>
+            </div>
           )}
           {missing > 0 && (
             <p className="muted">
               {missing === 1
                 ? "Una quota non è di ePlay24: inseriscila"
                 : `${missing} quote non sono di ePlay24: inseriscile`}{" "}
-              per avere il totale vero e sapere se raggiunge il minimo.
+              per avere il costo vero.
             </p>
           )}
           {suspicious && <p className="odds-error">Almeno una quota è da controllare.</p>}
-          {belowMinimum.length > 0 && (
-            <p className="slip-warning">
-              ⚠ {belowMinimum.length === 1 ? "Una selezione è" : `${belowMinimum.length} selezioni sono`} sotto la
-              quota minima: {belowMinimum.map(matchName).join(", ")}.
-            </p>
-          )}
           <SaveSlip items={slip.items} typed={typed} odds={odds} stakeText={stake} onStakeText={onStake} />
         </>
       )}

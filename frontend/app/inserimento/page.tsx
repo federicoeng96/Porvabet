@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import MinOdds from "../components/MinOdds";
 import OddsField from "../components/OddsField";
+import PriceLine from "../components/PriceLine";
 import TableControls from "../components/TableControls";
-import ValueCell from "../components/ValueCell";
+import { SelectionCost } from "../components/CostText";
 import { choiceOf } from "../lib/choices";
-import { outcomeName, percent } from "../lib/format";
+import { outcomeName, withComma } from "../lib/format";
 import { useUpcomingMatches } from "../lib/matches";
-import { oddsEntry, reachesMinimum, useTypedOdds } from "../lib/odds";
+import { oddsEntry, useTypedOdds } from "../lib/odds";
 import { useTableState } from "../lib/stored";
 import type { MatchDetailOut } from "../lib/types";
 
@@ -38,7 +38,6 @@ export default function QuickEntryPage() {
       return main ? [main, ...alternatives].map((selection) => ({ match, band, selection, isMain: selection === main })) : [];
     });
   const saved = rows.filter(({ selection }) => oddsEntry(selection, typedOdds).savedOdds !== null).length;
-  const reached = rows.filter(({ selection }) => reachesMinimum(selection, typedOdds)).length;
 
   function goToNext(field: HTMLInputElement) {
     const fields = [...(list.current?.querySelectorAll<HTMLInputElement>("input.odds-input") ?? [])];
@@ -83,7 +82,6 @@ export default function QuickEntryPage() {
             </label>
             <span>
               Inserite {saved} di {rows.length}
-              {saved > 0 && ` · ${reached} ${reached === 1 ? "raggiunge" : "raggiungono"} la quota minima`}
             </span>
           </div>
           {rows.length === 0 ? (
@@ -95,10 +93,8 @@ export default function QuickEntryPage() {
                   <tr>
                     <th>Partita</th>
                     <th>Selezione</th>
-                    <th>Probabilità</th>
-                    <th>Quota minima</th>
                     <th>Quota ePlay24</th>
-                    <th>Value</th>
+                    <th>Costo medio</th>
                   </tr>
                 </thead>
                 <tbody ref={list}>
@@ -117,11 +113,8 @@ export default function QuickEntryPage() {
                       </td>
                       <td>
                         {!isMain && <span className="muted">oppure </span>}
-                        {selection.market_label} · <strong>{outcomeName(selection.outcome_label)}</strong>
-                      </td>
-                      <td>{percent(selection.probability)}</td>
-                      <td>
-                        <MinOdds selection={selection} typed={typedOdds} />
+                        {withComma(selection.market_label)} · <strong>{outcomeName(selection.outcome_label)}</strong>
+                        <PriceLine selection={selection} typed={typedOdds} />
                       </td>
                       <td>
                         <OddsField
@@ -133,7 +126,7 @@ export default function QuickEntryPage() {
                         />
                       </td>
                       <td>
-                        <ValueCell selection={selection} typed={typedOdds} />
+                        <SelectionCost selection={selection} typed={typedOdds} />
                       </td>
                     </tr>
                   ))}

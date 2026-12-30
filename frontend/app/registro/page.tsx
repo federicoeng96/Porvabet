@@ -2,24 +2,35 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import CostText, { GRADES } from "../components/CostText";
 import SavedSlips from "../components/SavedSlips";
 import { getRegister, getSavedSlips } from "../lib/api";
 import { FAMILIES } from "../lib/choices";
-import { formatDateTime, outcomeName, percent } from "../lib/format";
-import type { FamilySummaryOut, RegisterOut, RegisterRowOut, RegisterSummaryOut, SavedSlipsOut } from "../lib/types";
+import { decimal, formatDateTime, outcomeName, percent, withComma } from "../lib/format";
+import type { FamilySummaryOut, RegisterOut, RegisterSummaryOut, SavedSlipsOut } from "../lib/types";
 
 function withInterval(value: number | null, interval: [number, number] | null): string {
   if (value === null) return "–";
   return interval ? `${percent(value)} (da ${percent(interval[0])} a ${percent(interval[1])})` : percent(value);
 }
 
-function SummaryRow({ label, summary }: { label: string; summary: RegisterSummaryOut }) {
+function SummaryRow({
+  label,
+  className,
+  summary,
+}: {
+  label: string;
+  className?: string;
+  summary: RegisterSummaryOut;
+}) {
   return (
     <tr>
-      <td>{label}</td>
+      <td className={className}>{label}</td>
       <td>{summary.count}</td>
       <td>{summary.settled}</td>
-      <td>{summary.profit.toFixed(2)}</td>
+      <td>{summary.predicted !== null ? percent(summary.predicted) : "–"}</td>
+      <td>{summary.observed !== null ? percent(summary.observed) : "–"}</td>
+      <td>{decimal(summary.profit)}</td>
       <td>{withInterval(summary.roi, summary.roi_interval)}</td>
       <td>{withInterval(summary.clv, summary.clv_interval)}</td>
     </tr>
@@ -27,7 +38,7 @@ function SummaryRow({ label, summary }: { label: string; summary: RegisterSummar
 }
 
 function FamilyRow({ name, summary }: { name: string; summary: FamilySummaryOut }) {
-  const { everything, favourable } = summary;
+  const { everything, green } = summary;
   return (
     <tr>
       <td>{name}</td>
@@ -35,17 +46,11 @@ function FamilyRow({ name, summary }: { name: string; summary: FamilySummaryOut 
       <td>{everything.settled}</td>
       <td>{everything.predicted !== null ? percent(everything.predicted) : "–"}</td>
       <td>{everything.observed !== null ? percent(everything.observed) : "–"}</td>
-      <td>{favourable.settled}</td>
-      <td>{withInterval(favourable.roi, favourable.roi_interval)}</td>
+      <td>{green.settled}</td>
+      <td>{withInterval(green.roi, green.roi_interval)}</td>
       <td>{withInterval(everything.clv, everything.clv_interval)}</td>
     </tr>
   );
-}
-
-function rowKind(row: RegisterRowOut): string {
-  if (row.check_odds) return "controlla la quota";
-  if (!row.verified) return "non verificato";
-  return row.is_bet ? "giocata" : "non giocata";
 }
 
 export default function RegisterPage() {
@@ -72,11 +77,10 @@ export default function RegisterPage() {
 
       <h2 className="section-title">Giocate singole</h2>
       <p className="muted">
-        Nessun soldo: ogni quota ePlay24 che inserisci finisce qui. Conta come giocata da 1 unità quando il
-        value è sopra zero, con l&apos;ultima quota inserita prima dell&apos;inizio. Le quote da controllare
-        (value oltre il 15%) restano fuori dai totali. Esito e CLV arrivano da soli con i risultati.
-        Dove manca una media di mercato (corner, cartellini, falli, tiri) il value è solo indicativo e
-        non conta come giocata. Le schedine non entrano in questi conti.
+        Nessun soldo: ogni quota ePlay24 che inserisci conta come una giocata da 1 unità, con l&apos;ultima quota
+        scritta prima dell&apos;inizio. Se i colori funzionano, alla lunga le verdi vanno meglio delle gialle e le
+        gialle meglio delle rosse. Le quote da controllare (oltre +15 € ogni 100 €) restano fuori da ogni totale. Esito
+        e CLV arrivano da soli con i risultati. Le schedine non entrano in questi conti.
       </p>
       {data && (
         <>
@@ -87,19 +91,24 @@ export default function RegisterPage() {
                   <th></th>
                   <th>Quote</th>
                   <th>Concluse</th>
+                  <th>Previsto</th>
+                  <th>Uscito</th>
                   <th>Profitto (unità)</th>
                   <th>ROI</th>
                   <th>CLV</th>
                 </tr>
               </thead>
               <tbody>
-                <SummaryRow label="Giocate (value sopra zero)" summary={data.bets} />
-                <SummaryRow label="Tutte le quote inserite, per confronto" summary={data.everything} />
+                <SummaryRow label="Verdi: buone" className="cost-green" summary={data.grades.GREEN} />
+                <SummaryRow label="Gialle: quasi giuste" className="cost-yellow" summary={data.grades.YELLOW} />
+                <SummaryRow label="Rosse: care" className="cost-red" summary={data.grades.RED} />
+                <SummaryRow label="Tutte" summary={data.everything} />
               </tbody>
             </table>
           </div>
           <p className="muted">
-            L&apos;intervallo al 95% compare da 30 giocate concluse in poi: prima, ROI e CLV dicono poco.
+            L&apos;intervallo al 95% compare da 30 giocate concluse in poi: prima, ROI e CLV dicono poco. Il CLV c&apos;è
+            solo per 1X2 e over/under 2,5.
           </p>
           <h2 className="section-title">Dove funziona il modello</h2>
           <div className="table-scroll">
@@ -111,8 +120,8 @@ export default function RegisterPage() {
                   <th>Concluse</th>
                   <th>Previsto</th>
                   <th>Uscito</th>
-                  <th>Concluse con value sopra zero</th>
-                  <th>ROI di queste</th>
+                  <th>Verdi concluse</th>
+                  <th>ROI delle verdi</th>
                   <th>CLV</th>
                 </tr>
               </thead>
@@ -125,9 +134,8 @@ export default function RegisterPage() {
             </table>
           </div>
           <p className="muted">
-            Previsto e uscito devono somigliarsi: è la prima cosa da guardare, su tutte le quote inserite. Il
-            ROI dice se il value sopra zero, anche solo indicativo, rende davvero. Con poche decine di casi
-            decide la fortuna.
+            Previsto e uscito devono somigliarsi: è la prima cosa da guardare. Con poche decine di casi decide la
+            fortuna.
           </p>
 
           {data.rows.length === 0 ? (
@@ -141,8 +149,7 @@ export default function RegisterPage() {
                     <th>Selezione</th>
                     <th>Quota ePlay24</th>
                     <th>Inserita</th>
-                    <th>Value</th>
-                    <th></th>
+                    <th>Costo medio</th>
                     <th>Esito</th>
                     <th>CLV</th>
                   </tr>
@@ -155,15 +162,13 @@ export default function RegisterPage() {
                         <span className="odds-source">{formatDateTime(r.kickoff_utc)}</span>
                       </td>
                       <td>
-                        {r.market_label} · <strong>{outcomeName(r.outcome_label)}</strong>
+                        {withComma(r.market_label)} · <strong>{outcomeName(r.outcome_label)}</strong>
                       </td>
-                      <td>{r.odds.toFixed(2)}</td>
+                      <td>{decimal(r.odds)}</td>
                       <td>{formatDateTime(r.entered_at)}</td>
                       <td>
-                        {percent(r.value)}
-                        {!r.verified && <span className="odds-source">indicativo</span>}
+                        <CostText {...r} checkOdds={r.check_odds} />
                       </td>
-                      <td className={r.check_odds ? "odds-error" : "muted"}>{rowKind(r)}</td>
                       <td>{r.won === null ? "in attesa" : r.won ? "vinta" : "persa"}</td>
                       <td>{r.clv !== null ? percent(r.clv) : "–"}</td>
                     </tr>

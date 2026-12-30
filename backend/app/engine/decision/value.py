@@ -14,6 +14,9 @@ absolute probability-point difference), because a 5-point gap means something
 very different for a 90% shot than for a 20% shot — see MODEL_SPEC.md.
 """
 
+import enum
+
+from app.config import settings
 from app.models.enums import AlertLevel
 
 # Calibrated against the real 10-season walk-forward backtest (74,100 resolved
@@ -50,6 +53,20 @@ MAX_PLAUSIBLE_VALUE = 0.15
 
 def expected_value(probability: float, bookmaker_odds: float) -> float:
     return probability * bookmaker_odds - 1.0
+
+
+class CostGrade(enum.StrEnum):
+    GREEN = "GREEN"  # gains on average
+    YELLOW = "YELLOW"  # nearly fair
+    RED = "RED"  # expensive
+
+
+def cost_grade(value: float) -> CostGrade:
+    """The colour of a price, from its average gain or loss (`expected_value`)."""
+    value = round(value, 9)  # removes only the noise of binary fractions
+    if value > 0:
+        return CostGrade.GREEN
+    return CostGrade.YELLOW if value >= -settings.yellow_max_loss else CostGrade.RED
 
 
 def discrepancy_pct(model_probability: float, bookmaker_odds: float) -> float:

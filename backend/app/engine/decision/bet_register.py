@@ -1,13 +1,13 @@
 """ePlay24 prices typed in by the user, and the register of simulated bets.
 
-No money, no choice to make: every price is recorded, and the rule decides. A
-simulated bet of one unit is placed when the last price entered before kickoff has
-a value above zero. Results and CLV are read from the matches once they are played,
-so the register is a check on matches nobody had seen when the price was entered.
+No money, no choice to make: every price is recorded, and counts as a simulated bet of
+one unit at the last price entered before kickoff. Results and CLV are read from the
+matches once they are played, so the register is a check on matches nobody had seen when
+the price was entered: do the green prices really do better than the yellow and red ones?
 
 Where no market average exists to check the model against (corners, cards, fouls,
-shots) the value is only indicative: it never makes a bet nor a warning. The
-statistics by family are there to find out whether it can be trusted.
+shots) the value is "not verified": the statistics by family are there to find out
+whether it can be trusted.
 """
 
 from dataclasses import dataclass
@@ -21,7 +21,7 @@ from app.backtest.metrics import weekly_interval
 from app.engine.decision.count_markets import COUNTED_COLUMNS, count_of
 from app.engine.decision.final_probability import REFERENCE_BOOKMAKER, market_fair_probabilities
 from app.engine.decision.markets import MatchMarket
-from app.engine.decision.value import MAX_PLAUSIBLE_VALUE, expected_value
+from app.engine.decision.value import MAX_PLAUSIBLE_VALUE, CostGrade, cost_grade, expected_value
 from app.models.enums import MarketFamily
 from app.models.eplay24 import EPlay24Odds
 from app.models.market import Market, MarketOutcome, OddsQuote
@@ -91,9 +91,9 @@ class RegisterRow:
     odds: float
     probability: float
     value: float
-    verified: bool  # False = no market average, the value is only indicative
-    check_odds: bool
-    is_bet: bool
+    grade: CostGrade
+    verified: bool  # False = no market average to check the probability against
+    check_odds: bool  # too good to be true: left out of every total
     won: bool | None  # None = result not known yet
     clv: float | None
 
@@ -128,8 +128,6 @@ def register(db: Session) -> list[RegisterRow]:
     for outcome, market, match in found:
         entry = entries[outcome.id]
         value = expected_value(entry.final_probability, entry.decimal_odds)
-        verified = entry.market_probability is not None
-        check = verified and value > MAX_PLAUSIBLE_VALUE
         fair_closing = closing.get(outcome.id) if is_played(match) else None
         rows.append(
             RegisterRow(
@@ -144,9 +142,9 @@ def register(db: Session) -> list[RegisterRow]:
                 odds=entry.decimal_odds,
                 probability=entry.final_probability,
                 value=value,
-                verified=verified,
-                check_odds=check,
-                is_bet=verified and value > 0 and not check,
+                grade=cost_grade(value),
+                verified=entry.market_probability is not None,
+                check_odds=value > MAX_PLAUSIBLE_VALUE,
                 won=has_won(db, market, outcome.code, match),
                 clv=expected_value(fair_closing, entry.decimal_odds) if fair_closing is not None else None,
             )

@@ -102,7 +102,7 @@ def test_a_saved_slip_never_changes(db_session, matches, client, monkeypatch):  
 
     save_odds(db_session, home.market_outcome_id, 3.5)
     save_odds(db_session, over.market_outcome_id, 3.5)
-    monkeypatch.setattr(settings, "min_edge_result_goals", 0.5)
+    monkeypatch.setattr(settings, "market_ratings_enabled", False)
     monkeypatch.setattr(settings, "typical_margin", 0.2)
     _play(db_session, "second", 5, 5)  # other data for the model
     run_analysis_for_match(db_session, matches["first"].id, odds_provider=_NoOpOddsProvider())
@@ -123,17 +123,19 @@ def test_slips_and_single_bets_are_kept_apart(db_session, matches, client):  # n
     _save(client, [_leg(home, 2.1)])
     assert client.get("/eplay24/register").json()["rows"] == []
     save_odds(db_session, home.market_outcome_id, 2.2)
-    assert client.get("/eplay24/register").json()["bets"]["count"] == 1
+    assert client.get("/eplay24/register").json()["everything"]["count"] == 1
     assert len(client.get("/eplay24/slips").json()["slips"]) == 1
 
 
-def test_selections_below_the_minimum_odds_are_marked(db_session, matches, client):  # noqa: F811
-    low = _prediction(db_session, matches["first"], "HOME")
-    good = _prediction(db_session, matches["second"], "HOME")
-    slip = _save(client, [_leg(low, round(1 / low.probability, 2)), _leg(good, round(1.1 / good.probability, 2))])
-    first, second = slip.json()["legs"]
-    assert (first["below_minimum"], second["below_minimum"]) == (True, False)
-    assert first["min_odds"] == pytest.approx(1.03 / low.probability, abs=0.011)
+def test_the_cost_of_the_slip_and_of_each_selection(db_session, matches, client):  # noqa: F811
+    good = _prediction(db_session, matches["first"], "HOME")
+    bad = _prediction(db_session, matches["second"], "OVER", MarketCategory.TOTAL_GOALS, 3.5)
+    slip = _save(client, [_leg(good, 1.05 / good.probability), _leg(bad, 0.9 / bad.probability)]).json()
+    assert [(leg["value"], leg["grade"], leg["verified"]) for leg in slip["legs"]] == [
+        (pytest.approx(0.05), "GREEN", True),
+        (pytest.approx(-0.1), "RED", False),
+    ]
+    assert (slip["value"], slip["grade"]) == (pytest.approx(1.05 * 0.9 - 1), "RED")
 
 
 def test_without_an_eplay24_price_the_one_of_the_analysis_is_saved_with_its_source(

@@ -43,10 +43,11 @@ cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
   filtro per tipo di mercato, pagina della partita con tutti i mercati.
 - 9. ✅ Tiri e tiri in porta, totali e per squadra (29/12/2026).
 - 10. ✅ Più linee per corner, cartellini, falli e tiri (107), sette escluse dalla scelta
-  automatica; value indicativo con la quota ePlay24; registro per famiglia (29/12/2026).
+  automatica; "non verificato" con la quota ePlay24; registro per famiglia (29/12/2026).
   Da fare: con almeno un centinaio di quote concluse per famiglia, vedere nel registro
   dove il modello funziona.
-- 11. ✅ Quota minima accanto a ogni selezione, con il motivo della scelta (30/12/2026).
+- 11. ✅ Quota giusta e costo medio a colori accanto a ogni selezione, con il motivo della
+  scelta; registro diviso in verdi, gialle e rosse (30/12/2026; ha sostituito la quota minima).
 - 12. ✅ Schedina che resta dopo un riavvio e schedine salvate nel registro (30/12/2026).
 - 13. ✅ Pagina "Inserimento veloce quote" (30/12/2026).
 - Fonti escluse dall'utente: BSD, FotMob, Understat, OddsPapi.

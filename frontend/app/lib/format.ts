@@ -16,22 +16,37 @@ export function euros(value: number): string {
   return value.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
 }
 
+export function decimal(value: number, digits = 2): string {
+  return value.toFixed(digits).replace(".", ",");
+}
+
 export function percent(value: number): string {
-  return `${(value * 100).toFixed(1).replace("-0.0", "0.0")}%`;
+  return `${decimal(value * 100, 1).replace("-0,0", "0,0")}%`;
+}
+
+// The average gain or loss on 100 euros: "+4,20 €", "-1,35 €".
+export function perHundred(value: number): string {
+  const text = decimal(value * 100).replace("-0,00", "0,00");
+  return `${value > 0 ? "+" : ""}${text} €`;
+}
+
+// Names and sentences that come from the server: "Over/Under 2.5 gol", "71.2%".
+export function withComma(text: string): string {
+  return text.replace(/(\d)\.(\d)/g, "$1,$2");
 }
 
 // "Market Average" is the name in the data files.
 export function sourceName(bookmaker: string): string {
-  return bookmaker === "Market Average" ? "media di mercato" : bookmaker;
+  return bookmaker === "Market Average" ? "media bookmaker" : bookmaker;
 }
 
 export function bandText(band: RiskBandOut): string {
-  const from = `quota da ${band.min_odds.toFixed(2)}`;
-  return band.max_odds === null ? `${from} in su` : `${from} a ${band.max_odds.toFixed(2)}`;
+  const from = `quota da ${decimal(band.min_odds)}`;
+  return band.max_odds === null ? `${from} in su` : `${from} a ${decimal(band.max_odds)}`;
 }
 
 export const REASONS: Record<SelectionOut["reason"], string> = {
-  VALUE: "value",
+  VALUE: "una quota vera paga più della quota giusta",
   UNUSUAL: "esito insolito, convenienza da verificare",
   ORDINARY: "esito nella norma, convenienza da verificare",
 };

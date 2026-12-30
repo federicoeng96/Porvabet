@@ -1,10 +1,10 @@
 import { COUNTING_RULES } from "../lib/choices";
-import { outcomeName, percent } from "../lib/format";
+import { outcomeName, withComma } from "../lib/format";
 import type { ChangeOdds, TypedOdds } from "../lib/odds";
 import type { Family, MarketOut } from "../lib/types";
-import MinOdds from "./MinOdds";
 import OddsField from "./OddsField";
-import ValueCell from "./ValueCell";
+import PriceLine from "./PriceLine";
+import { SelectionCost } from "./CostText";
 
 // Every market of one family: one row per market, one cell per outcome.
 export default function MarketTable({
@@ -39,18 +39,17 @@ export default function MarketTable({
             {markets.map((market) => (
               <tr key={market.label}>
                 <td>
-                  {market.label}
+                  {withComma(market.label)}
                   {!market.reliable && (
                     <span className="odds-source">poco affidabile: esclusa dalla scelta automatica</span>
                   )}
                 </td>
                 {market.outcomes.map((outcome) => (
                   <td key={outcome.market_outcome_id}>
-                    <strong>{outcomeName(outcome.outcome_label)}</strong> {percent(outcome.probability)}
-                    <span className="odds-source">quota equa {outcome.fair_odds.toFixed(2)}</span>
-                    <MinOdds selection={outcome} typed={typed} />
+                    <strong>{outcomeName(outcome.outcome_label)}</strong>
+                    <PriceLine selection={outcome} typed={typed} />
                     <OddsField selection={outcome} typed={typed} onChange={onChange} />
-                    <ValueCell selection={outcome} typed={typed} />
+                    <SelectionCost selection={outcome} typed={typed} />
                   </td>
                 ))}
               </tr>

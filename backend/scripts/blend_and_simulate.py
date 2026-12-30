@@ -12,7 +12,8 @@ Rules written before seeing any result:
 - ePlay24 publishes no past odds, so Bet365 (pre-match) stands in for it: one unit
   on every outcome whose Bet365 odds are above the fair price, against one unit on
   every outcome. Two fair prices: the market's alone, and the final probability. The
-  last line only takes the prices the site shows in green ("Gioca solo se paga almeno").
+  prices above the final one are green on the site; the last two lines are the yellow
+  and the red ones.
 - CLV: Bet365 odds x closing probability (average closing odds, margin removed) - 1.
   Closing averages start in 2019/20, so the simulation does too.
 - 95% intervals resample whole weeks of a league.
@@ -88,13 +89,18 @@ def loss_table(rows: list[dict], best: float) -> None:
         print("  weight {:.2f} - {}: {:+.5f} [{:+.5f}, {:+.5f}]".format(best, name, *interval(difference, weeks, first)))
 
 
+def _is_between(values: np.ndarray, low: float, high: float) -> np.ndarray:
+    return (values >= low) & (values <= high)
+
+
 def simulate(rows: list[dict], weight: float) -> None:
     rows = [r for r in rows if "bet365" in r]
     strategies = {
         "every outcome": lambda r: np.ones(len(r["bet365"]), dtype=bool),
         "above market fair price": lambda r: r["bet365"] * r["fair"] > 1,
         "above final fair price": lambda r: r["bet365"] * blend(r, weight) > 1,
-        "at the minimum odds": lambda r: r["bet365"] * blend(r, weight) >= 1 + settings.min_edge_result_goals,
+        "yellow": lambda r: _is_between(r["bet365"] * blend(r, weight) - 1, -settings.yellow_max_loss, 0),
+        "red": lambda r: r["bet365"] * blend(r, weight) - 1 < -settings.yellow_max_loss,
     }
     for markets in (tuple(MARKETS), *((m,) for m in MARKETS)):
         print("  " + " + ".join(markets))

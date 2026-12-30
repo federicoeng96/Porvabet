@@ -1,7 +1,7 @@
 """Slips saved as simulated bets: make-believe money, kept apart from the single bets.
 
-A slip is frozen when it is saved. Prices, probabilities and minimum odds are copied
-from what the page showed, so a new analysis or a new price never touches it; only the
+A slip is frozen when it is saved. Prices and probabilities are copied from what the
+page showed, so a new analysis or a new price never touches it; only the
 results of its matches are read each time.
 """
 
@@ -13,9 +13,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.engine.decision.bet_register import OddsNotAccepted, has_won, is_played, open_prediction
-from app.engine.decision.fair_odds import minimum_odds
-from app.engine.decision.markets import MatchMarket
+from app.engine.decision.markets import MATCH_RESULT, OVER_UNDER_2_5, MatchMarket
 from app.engine.decision.risk_level import EPLAY24
+from app.engine.decision.value import CostGrade, cost_grade, expected_value
 from app.models.enums import MarketFamily
 from app.models.market import Market, MarketOutcome
 from app.models.match import Match
@@ -42,14 +42,18 @@ class SlipLegRow:
     outcome_label: str
     odds: float
     odds_source: str
-    min_odds: float
     probability: float
+    verified: bool  # False = nobody publishes a market average for it
     played: bool
     won: bool | None  # None = result not known
 
     @property
-    def below_minimum(self) -> bool:
-        return self.odds < self.min_odds
+    def value(self) -> float:
+        return expected_value(self.probability, self.odds)
+
+    @property
+    def grade(self) -> CostGrade:
+        return cost_grade(self.value)
 
 
 @dataclass(frozen=True)
@@ -67,6 +71,14 @@ class SlipRow:
     def probability(self) -> float:
         """At most one selection per match, so they are independent."""
         return math.prod(leg.probability for leg in self.legs)
+
+    @property
+    def value(self) -> float:
+        return expected_value(self.probability, self.odds)
+
+    @property
+    def grade(self) -> CostGrade:
+        return cost_grade(self.value)
 
     @property
     def won(self) -> bool | None:
@@ -93,18 +105,12 @@ def save_slip(db: Session, stake: float, legs: list[ShownLeg], now: datetime | N
         if match.id in matches:
             raise OddsNotAccepted("Una schedina può avere una sola selezione per partita.")
         matches.add(match.id)
-        category = db.scalar(
-            select(Market.category)
-            .join(MarketOutcome, MarketOutcome.market_id == Market.id)
-            .where(MarketOutcome.id == leg.market_outcome_id)
-        )
         typed = leg.eplay24_odds is not None
         rows.append(
             SimulatedSlipLeg(
                 market_outcome_id=leg.market_outcome_id,
                 odds=leg.eplay24_odds if typed else prediction.bookmaker_odds,
                 odds_source=EPLAY24 if typed else prediction.bookmaker_name,
-                min_odds=minimum_odds(prediction.probability, MatchMarket(category).family),
                 probability=prediction.probability,
             )
         )
@@ -131,19 +137,20 @@ def _row(db: Session, slip: SimulatedSlip) -> SlipRow:
     legs = []
     for leg in slip.legs:
         outcome, market, match = outcomes[leg.market_outcome_id]
+        kind = MatchMarket(market.category, market.line)
         legs.append(
             SlipLegRow(
                 match_id=match.id,
                 home_team=match.home_team.name,
                 away_team=match.away_team.name,
                 kickoff_utc=match.kickoff_utc,
-                family=MatchMarket(market.category).family,
+                family=kind.family,
                 market_label=market.label,
                 outcome_label=outcome.code,
                 odds=leg.odds,
                 odds_source=leg.odds_source,
-                min_odds=leg.min_odds,
                 probability=leg.probability,
+                verified=kind in (MATCH_RESULT, OVER_UNDER_2_5),
                 played=is_played(match),
                 won=has_won(db, market, outcome.code, match),
             )

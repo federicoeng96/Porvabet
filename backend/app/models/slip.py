@@ -28,5 +28,4 @@ class SimulatedSlipLeg(Base, TimestampMixin):
     market_outcome_id: Mapped[int] = mapped_column(ForeignKey("market_outcomes.id"))
     odds: Mapped[float] = mapped_column(Float)
     odds_source: Mapped[str] = mapped_column(String(64))  # "ePlay24", "Market Average" or "stimata"
-    min_odds: Mapped[float] = mapped_column(Float)
     probability: Mapped[float] = mapped_column(Float)

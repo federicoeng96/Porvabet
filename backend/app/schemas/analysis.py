@@ -32,7 +32,7 @@ class SelectionOut(BaseModel):
     bookmaker_odds: float | None
     bookmaker_name: str | None
     fair_odds: float
-    min_odds: float  # "Gioca solo se paga almeno X"
+    yellow_max_loss: float  # same for every selection: see config.py
     reason: Reason  # why it was chosen; means nothing for an outcome not in `choices`
     value: float | None
     uncertainty: float

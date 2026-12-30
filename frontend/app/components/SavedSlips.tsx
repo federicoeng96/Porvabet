@@ -1,4 +1,5 @@
-import { euros, formatDateTime, outcomeName, percent, sourceName } from "../lib/format";
+import { decimal, euros, formatDateTime, outcomeName, percent, sourceName, withComma } from "../lib/format";
+import CostText from "./CostText";
 import type { SavedSlipOut, SavedSlipsOut, SlipLegOut } from "../lib/types";
 
 function legResult({ won, played }: SlipLegOut): string {
@@ -7,7 +8,6 @@ function legResult({ won, played }: SlipLegOut): string {
 }
 
 function SlipCard({ slip }: { slip: SavedSlipOut }) {
-  const low = slip.legs.filter((leg) => leg.odds_source === "ePlay24" && leg.below_minimum).length;
   const notTyped = slip.legs.filter((leg) => leg.odds_source !== "ePlay24").length;
   const result = slip.won === null ? "in attesa" : slip.won ? "vinta" : "persa";
   return (
@@ -20,8 +20,8 @@ function SlipCard({ slip }: { slip: SavedSlipOut }) {
       </div>
       <div className="betslip-row">
         <span>
-          Importo finto {euros(slip.stake)} · quota totale <strong>{slip.odds.toFixed(2)}</strong> · probabilità
-          stimata {slip.probability < 0.001 ? "meno dello 0.1%" : percent(slip.probability)}
+          Importo finto {euros(slip.stake)} · quota totale <strong>{decimal(slip.odds)}</strong> · probabilità
+          stimata {slip.probability < 0.001 ? "meno dello 0,1%" : percent(slip.probability)}
         </span>
         <strong className={(slip.profit ?? 0) > 0 ? "value-positive" : "value-negative"}>
           {slip.profit === null
@@ -29,6 +29,7 @@ function SlipCard({ slip }: { slip: SavedSlipOut }) {
             : `${slip.profit > 0 ? "guadagno" : "perdita"} ${euros(Math.abs(slip.profit))}`}
         </strong>
       </div>
+      <CostText {...slip} verified={slip.legs.every((leg) => leg.verified)} />
       <div className="table-scroll">
         <table>
           <tbody>
@@ -39,13 +40,14 @@ function SlipCard({ slip }: { slip: SavedSlipOut }) {
                   <span className="odds-source">{formatDateTime(leg.kickoff_utc)}</span>
                 </td>
                 <td>
-                  {leg.market_label} · <strong>{outcomeName(leg.outcome_label)}</strong>
+                  {withComma(leg.market_label)} · <strong>{outcomeName(leg.outcome_label)}</strong>
                 </td>
                 <td>
-                  {leg.odds.toFixed(2)}
+                  {decimal(leg.odds)}
                   <span className="odds-source">
-                    {sourceName(leg.odds_source)} · minimo {leg.min_odds.toFixed(2)}
+                    {sourceName(leg.odds_source)}
                   </span>
+                  {leg.odds_source === "ePlay24" && <CostText {...leg} />}
                 </td>
                 <td>{legResult(leg)}</td>
               </tr>
@@ -53,11 +55,6 @@ function SlipCard({ slip }: { slip: SavedSlipOut }) {
           </tbody>
         </table>
       </div>
-      {low > 0 && (
-        <p className="slip-warning">
-          ⚠ {low === 1 ? "Una selezione era" : `${low} selezioni erano`} sotto la quota minima.
-        </p>
-      )}
       {notTyped > 0 && (
         <p className="muted">
           {notTyped === 1 ? "Una quota non era" : `${notTyped} quote non erano`} di ePlay24: il risultato in euro è

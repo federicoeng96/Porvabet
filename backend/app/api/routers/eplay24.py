@@ -13,6 +13,7 @@ from app.engine.decision.bet_register import (
     summarize,
 )
 from app.engine.decision.slip_register import ShownLeg, save_slip, saved_slips
+from app.engine.decision.value import CostGrade
 from app.models.enums import MarketFamily
 
 router = APIRouter(prefix="/eplay24", tags=["eplay24"])
@@ -41,9 +42,9 @@ class RegisterRowOut(BaseModel):
     odds: float
     probability: float
     value: float
+    grade: CostGrade
     verified: bool
     check_odds: bool
-    is_bet: bool
     won: bool | None
     clv: float | None
 
@@ -62,14 +63,14 @@ class RegisterSummaryOut(BaseModel):
 
 class FamilySummaryOut(BaseModel):
     family: MarketFamily
-    everything: RegisterSummaryOut  # every price entered: do the probabilities come true?
-    favourable: RegisterSummaryOut  # value above zero, indicative ones included: does it pay?
+    everything: RegisterSummaryOut  # do the probabilities come true?
+    green: RegisterSummaryOut  # do the good prices pay?
 
 
 class RegisterOut(BaseModel):
     rows: list[RegisterRowOut]
-    bets: RegisterSummaryOut  # value above zero: the simulated bets
-    everything: RegisterSummaryOut  # every price entered, to compare with
+    grades: dict[CostGrade, RegisterSummaryOut]
+    everything: RegisterSummaryOut  # all but the prices to check, like every other total
     families: list[FamilySummaryOut]
 
 
@@ -98,9 +99,10 @@ class SlipLegOut(BaseModel):
     outcome_label: str
     odds: float
     odds_source: str
-    min_odds: float
-    below_minimum: bool
     probability: float
+    value: float
+    grade: CostGrade
+    verified: bool
     played: bool
     won: bool | None
 
@@ -113,6 +115,8 @@ class SlipOut(BaseModel):
     stake: float
     odds: float
     probability: float
+    value: float
+    grade: CostGrade
     legs: list[SlipLegOut]
     won: bool | None  # None = waiting for results
     profit: float | None
@@ -141,13 +145,13 @@ def get_register(db: Session = Depends(get_db)):
     good = [r for r in rows if not r.check_odds]
     return RegisterOut(
         rows=[RegisterRowOut(**vars(r)) for r in rows],
-        bets=_summary([r for r in rows if r.is_bet]),
+        grades={grade: _summary([r for r in good if r.grade == grade]) for grade in CostGrade},
         everything=_summary(good),
         families=[
             FamilySummaryOut(
                 family=family,
                 everything=_summary([r for r in good if r.family == family]),
-                favourable=_summary([r for r in good if r.family == family and r.value > 0]),
+                green=_summary([r for r in good if r.family == family and r.grade == CostGrade.GREEN]),
             )
             for family in MarketFamily
         ],

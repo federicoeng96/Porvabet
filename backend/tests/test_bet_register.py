@@ -102,23 +102,28 @@ def test_every_price_is_kept_and_the_last_one_counts(db_session, match):
     assert register(db_session) == []
 
 
-def test_only_plausible_positive_values_are_bets(db_session, match):
-    for code, odds_for_value in (("HOME", 1.05), ("DRAW", 0.95), ("AWAY", 1.20)):
+def test_the_register_keeps_green_yellow_and_red_prices_apart(db_session, match, client):
+    for code, returned in (("HOME", 1.05), ("DRAW", 0.98), ("AWAY", 0.90), ("OVER", 1.04), ("UNDER", 1.20)):
         p = _prediction(db_session, match, code)
-        save_odds(db_session, p.market_outcome_id, odds_for_value / p.probability)
-    rows = {r.outcome_label: r for r in register(db_session)}
-    assert (rows["HOME"].is_bet, rows["HOME"].check_odds) == (True, False)
-    assert (rows["DRAW"].is_bet, rows["DRAW"].check_odds) == (False, False)
-    assert (rows["AWAY"].is_bet, rows["AWAY"].check_odds) == (False, True)
+        save_odds(db_session, p.market_outcome_id, returned / p.probability)
+    _play(db_session, 2, 0)
 
+    page = client.get("/eplay24/register").json()
+    rows = {r["outcome_label"]: r for r in page["rows"]}
+    assert {code: r["grade"] for code, r in rows.items() if not r["check_odds"]} == {
+        "HOME": "GREEN", "DRAW": "YELLOW", "AWAY": "RED", "OVER": "GREEN",
+    }  # fmt: skip
+    # This fixture has no over/under odds: not verified, but checked for typos like the others.
+    assert {code for code, r in rows.items() if not r["verified"]} == {"OVER", "UNDER"}
+    assert rows["UNDER"]["check_odds"] and rows["UNDER"]["value"] == pytest.approx(0.20)
 
-def test_without_a_market_reference_the_value_is_only_indicative(db_session, match):
-    over = _prediction(db_session, match, "OVER")  # this fixture has no over/under odds
-    over_odds = 1.5 / over.probability
-    save_odds(db_session, over.market_outcome_id, over_odds)
-    (row,) = register(db_session)
-    assert row.value == pytest.approx(0.5)
-    assert not row.verified and not row.is_bet and not row.check_odds
+    counts = {grade: (s["count"], s["settled"]) for grade, s in page["grades"].items()}
+    assert counts == {"GREEN": (2, 2), "YELLOW": (1, 1), "RED": (1, 1)}
+    assert page["everything"]["count"] == 4  # the price to check is in no total
+    green = page["grades"]["GREEN"]
+    assert green["profit"] == pytest.approx(rows["HOME"]["odds"] - 2)  # home won, over 2.5 lost
+    assert green["observed"] == 0.5
+    assert page["grades"]["RED"]["profit"] == -1
 
 
 def test_result_and_clv_arrive_with_the_played_match(db_session, match):
@@ -196,11 +201,14 @@ def test_corners_cards_fouls_and_shots_are_settled_from_the_match_statistics(db_
         return [o for m in markets if m["label"] in SETTLED for o in m["outcomes"]]
 
     assert len(estimates()) == 2 * len(SETTLED)
-    for e in estimates():
-        payload = {"market_outcome_id": e["market_outcome_id"], "odds": 1.85}
+    typed = {}
+    for e in estimates():  # good prices on the over, bad ones on the under
+        returned = 1.05 if e["outcome_label"] == "OVER" else 0.9
+        typed[e["market_outcome_id"]] = max(1.01, returned / e["probability"])
+        payload = {"market_outcome_id": e["market_outcome_id"], "odds": typed[e["market_outcome_id"]]}
         assert client.post("/eplay24/odds", json=payload).status_code == 200
-    assert {e["eplay24_odds"] for e in estimates()} == {1.85}
-    assert all(not (r.verified or r.is_bet or r.check_odds) and r.won is None for r in register(db_session))
+    assert {e["market_outcome_id"]: e["eplay24_odds"] for e in estimates()} == typed
+    assert all(not r.verified and r.won is None for r in register(db_session))
 
     # Fouls are missing from the file.
     ingest_historical_match(
@@ -221,7 +229,6 @@ def test_corners_cards_fouls_and_shots_are_settled_from_the_match_statistics(db_
     }
 
     page = client.get("/eplay24/register").json()
-    assert page["bets"]["count"] == 0
     by_family = {f["family"]: f for f in page["families"]}
     assert list(by_family) == ["RESULT", "GOALS", "CORNERS", "CARDS", "FOULS", "SHOTS"]
     counts = {name: (f["everything"]["count"], f["everything"]["settled"]) for name, f in by_family.items()}
@@ -229,12 +236,13 @@ def test_corners_cards_fouls_and_shots_are_settled_from_the_match_statistics(db_
         "RESULT": (0, 0), "GOALS": (0, 0), "CORNERS": (6, 6), "CARDS": (4, 4), "FOULS": (2, 0), "SHOTS": (12, 12),
     }  # fmt: skip
     shots = by_family["SHOTS"]
-    # Over and under of the same lines, all at 1.85.
+    # Over and under of the same lines.
     assert shots["everything"]["predicted"] == shots["everything"]["observed"] == pytest.approx(0.5)
-    assert shots["everything"]["profit"] == pytest.approx(6 * 1.85 - 12)
-    rows = [r for r in page["rows"] if r["family"] == "SHOTS" and r["value"] > 0]
-    assert shots["favourable"]["count"] == len(rows) > 0
-    assert shots["favourable"]["observed"] == pytest.approx(sum(r["won"] for r in rows) / len(rows))
+    rows = [r for r in page["rows"] if r["family"] == "SHOTS"]
+    assert shots["everything"]["profit"] == pytest.approx(sum(r["odds"] * r["won"] - 1 for r in rows))
+    green = [r for r in rows if r["value"] > 0]
+    assert shots["green"]["count"] == len(green) >= 6
+    assert shots["green"]["observed"] == pytest.approx(sum(r["won"] for r in green) / len(green))
 
 
 def test_no_price_after_kickoff(db_session, match):
