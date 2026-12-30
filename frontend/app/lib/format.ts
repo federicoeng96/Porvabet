@@ -11,6 +11,15 @@ export function formatDateTime(iso: string | null): string {
   });
 }
 
+export function formatDayTime(iso: string): string {
+  return new Date(iso).toLocaleString("it-IT", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 // "12,50 €" also with "12.5".
 export function euros(value: number): string {
   return value.toLocaleString("it-IT", { style: "currency", currency: "EUR" });

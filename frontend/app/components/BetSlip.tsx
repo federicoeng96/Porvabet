@@ -1,3 +1,4 @@
+import { riskLevelOf } from "../lib/choices";
 import { decimal, outcomeName, percent, perHundred, withComma } from "../lib/format";
 import { gradeOf, priceOf, type TypedOdds } from "../lib/odds";
 import { type Slip, type SlipItem, slipTotals } from "../lib/slip";
@@ -60,23 +61,17 @@ export default function BetSlip({
             </button>
           </div>
           <div className="muted">
-            Risk {leg.riskLevel} · {withComma(leg.selection.market_label)} · {outcomeName(leg.selection.outcome_label)}
+            Risk {riskLevelOf(leg.match, leg.selection)} · {withComma(leg.selection.market_label)} · {outcomeName(leg.selection.outcome_label)}
           </div>
           <PriceLine selection={leg.selection} typed={typed} />
           <SelectionCost selection={leg.selection} typed={typed} />
         </div>
       ))}
-      {slip.hidden > 0 && (
-        <p className="muted">
-          {slip.hidden === 1 ? "Una partita scelta non ha" : `${slip.hidden} partite scelte non hanno`} una
-          selezione in questa fascia.
-        </p>
-      )}
-
       {slip.gone > 0 && (
         <p className="muted">
-          {slip.gone === 1 ? "Una partita scelta non è" : `${slip.gone} partite scelte non sono`} più in tabella
-          (iniziata o senza analisi).
+          {slip.gone === 1
+            ? "Una partita scelta non è più in tabella (iniziata o senza analisi)."
+            : `${slip.gone} partite scelte non sono più in tabella (iniziate o senza analisi).`}
         </p>
       )}
 
@@ -85,7 +80,10 @@ export default function BetSlip({
           className="slip-add"
           aria-label="Aggiungi una partita"
           value=""
-          onChange={(e) => slip.add(Number(e.target.value))}
+          onChange={(e) => {
+            const item = slip.others.find(({ match }) => match.id === Number(e.target.value));
+            if (item) slip.pick(item.match.id, item.selection.market_outcome_id);
+          }}
         >
           <option value="" disabled>
             + Aggiungi una partita
@@ -97,10 +95,18 @@ export default function BetSlip({
           ))}
         </select>
       )}
-      {slip.picked && (
-        <button className="link-btn" onClick={slip.reset}>
-          Torna alla scelta automatica
-        </button>
+      {slip.picked ? (
+        <p className="muted">
+          L&apos;hai composta tu: non cambia da sola.{" "}
+          <button className="link-btn" onClick={slip.reset}>
+            Torna alla scelta automatica
+          </button>
+        </p>
+      ) : (
+        <p className="muted">
+          Scelta automatica: segue rischio e filtro della tabella. Premi &quot;In schedina&quot; accanto a una
+          proposta per decidere tu.
+        </p>
       )}
 
       {legs.length > 0 && (

@@ -87,15 +87,22 @@ Il **?** in alto riassume tutto. La soglia del 3% è `yellow_max_loss` in
 
 ### Le quote ePlay24
 
-1. Nella tabella, colonna **Quota ePlay24**, scrivi la quota che vedi su ePlay24
-   per quella selezione (`2,10` o `2.10`). Colore e schedina cambiano subito; la
-   quota si salva quando premi Invio o esci dal campo, con data e ora.
-2. **"Fuori fascia"**: la quota inserita non appartiene al livello di rischio scelto
+Ogni partita mostra fino a **3 proposte**, una sotto l'altra: la principale (con il "Perché") e
+le alternative. Ognuna ha il suo riquadro.
+
+1. Scrivi la quota che vedi su ePlay24 (`2,10` o `2.10`). Colore e schedina cambiano subito.
+2. Premi **Invio**: la quota si salva, con data e ora, e passi al riquadro dopo, poi alla
+   partita dopo. Un riquadro vuoto si salta con Invio. Se la quota è scritta male il cursore
+   resta lì. Si salva anche se esci dal campo con il mouse.
+3. **"La meno cara"** segna la migliore delle tre, tra quelle con la quota inserita. Una quota
+   da controllare non conta.
+4. **"Fuori fascia"**: la quota inserita non appartiene al livello di rischio scelto
    (al livello 5, per esempio, 2,10). La selezione resta lì; passa al livello giusto
    solo quando premi AGGIORNA ANALISI.
-3. Per correggere una quota riscrivila: conta sempre l'ultima. Per toglierla svuota il campo.
-   Dopo il calcio d'inizio non si può più inserire nulla.
-4. Nella pagina della partita (clic sul nome) c'è **Tutti i mercati**, divisi per tipo:
+5. Ogni quota resta legata alla sua selezione: se cambi rischio o filtro e poi torni indietro,
+   la ritrovi. Per correggerla riscrivila: conta sempre l'ultima. Per toglierla svuota il
+   campo. Dopo il calcio d'inizio non si può più inserire nulla.
+6. Nella pagina della partita (clic sul nome) c'è **Tutti i mercati**, divisi per tipo:
    apri un riquadro per vedere ogni linea e inserire la quota. "Poco affidabile" segna le
    linee che in passato hanno sbagliato: il sito non le propone mai da solo.
 
@@ -104,17 +111,19 @@ sito: rosso e doppio giallo, cartellini in panchina, pali e tiri ribattuti, corn
 battuti. La nota "Come si conta" è in cima a ogni riquadro; i dettagli in `DATA_SOURCES.md`.
 
 **Tante quote insieme?** In alto a destra apri **Inserimento veloce quote**: trovi in elenco
-tutte le selezioni del giorno, alternative comprese. Scrivi la quota, premi **Invio** e passi
-alla successiva; con Invio su un campo vuoto vai avanti. Se la quota è scritta male il
-cursore resta lì. Giorno, livello di rischio e tipo di mercato si cambiano in alto; gli
+tutte le selezioni del giorno, alternative comprese, con lo stesso uso di **Invio**. Giorno, livello di rischio e tipo di mercato si cambiano in alto; gli
 ultimi due sono gli stessi della tabella.
 
 ### La schedina
 
-A destra della tabella, una selezione per partita al livello di rischio scelto.
+A destra della tabella (sotto, se la finestra è stretta), una selezione per partita.
 
-- **Numero di partite**: parte da 3, le più convenienti. Cambialo, usa **togli** o
-  **Aggiungi una partita**. "Torna alla scelta automatica" ricomincia da capo.
+- All'inizio è **automatica**: 3 partite, le più convenienti, e segue rischio e filtro.
+- **In schedina**, accanto a ogni proposta, sceglie quale usare per quella partita: prende il
+  posto dell'altra. Puoi anche cambiare il **numero di partite**, usare **togli** o
+  **Aggiungi una partita**.
+- Dalla prima modifica la schedina è **tua e non cambia da sola**, nemmeno se cambi rischio o
+  filtro o premi AGGIORNA ANALISI. "Torna alla scelta automatica" ricomincia da capo.
 - **Quota totale** e **probabilità stimata che esca** di tutta la schedina.
 - **Costo medio totale**: quanto guadagni o perdi in media ogni 100 € su tutta la schedina, con
   gli stessi colori. Più partite metti, più la perdita di solito cresce. Dove manca la quota
@@ -123,9 +132,7 @@ A destra della tabella, una selezione per partita al livello di rischio scelto.
 
 **Resta com'è** se ricarichi il sito, apri una partita o riavvii Porvabet: la ricorda il
 browser, insieme a livello di rischio e filtro (se cambi browser riparte da capo). Una
-partita esce dalla schedina quando inizia. Se premi AGGIORNA ANALISI le partite che hai
-scelto tu restano, ma la selezione può cambiare come nella tabella; la scelta automatica
-si rifà.
+partita esce dalla schedina quando inizia, e il sito lo scrive.
 
 **Salva come giocata simulata**: scrivi un importo finto e premi il pulsante. La schedina
 finisce nel registro e non cambia più, qualunque cosa succeda a quote e analisi. Non si può

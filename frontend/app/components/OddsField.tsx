@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { saveEplay24Odds } from "../lib/api";
-import { decimal, formatDateTime, outcomeName, withComma } from "../lib/format";
+import { decimal, formatDayTime, outcomeName, withComma } from "../lib/format";
 import { type ChangeOdds, isOutOfBand, oddsEntry, parseOdds, type TypedOdds } from "../lib/odds";
 import type { RiskBandOut, SelectionOut } from "../lib/types";
 
-// Every keystroke updates the page; leaving the field (or Enter) saves the price.
+// Every keystroke updates the page; leaving the field saves the price. Enter leaves it for
+// the next one of the same `.odds-list`.
 // `band` is the risk level the selection is shown at: a price outside it is reported,
 // never acted on.
 export default function OddsField({
@@ -14,13 +15,11 @@ export default function OddsField({
   typed,
   onChange,
   band,
-  onEnter,
 }: {
   selection: SelectionOut;
   typed: TypedOdds;
   onChange: ChangeOdds;
   band?: RiskBandOut;
-  onEnter?: (field: HTMLInputElement) => void; // moves away from the field, which saves it
 }) {
   const { odds, savedOdds, savedAt } = oddsEntry(selection, typed);
   const [text, setText] = useState(odds !== null ? decimal(odds) : "");
@@ -44,14 +43,22 @@ export default function OddsField({
   }
 
   function handleEnter(field: HTMLInputElement) {
-    if (!onEnter) save();
-    else if (!invalid) onEnter(field); // a typing mistake keeps the cursor here
+    if (invalid) return; // a typing mistake keeps the cursor here
+    const list = field.closest(".odds-list")?.querySelectorAll<HTMLInputElement>("input.odds-input");
+    const fields = [...(list ?? [])];
+    const next = fields[fields.indexOf(field) + 1];
+    if (next) {
+      next.focus();
+      next.select();
+    } else {
+      field.blur();
+    }
   }
 
   let note = "";
   if (invalid) note = "scrivi una quota, per esempio 2,10";
   else if (error) note = `non salvata: ${error}`;
-  else if (odds !== null && odds === savedOdds) note = `salvata ${formatDateTime(savedAt)}`;
+  else if (odds !== null && odds === savedOdds && savedAt) note = `salvata ${formatDayTime(savedAt)}`;
 
   return (
     <div>
@@ -59,6 +66,7 @@ export default function OddsField({
         className="odds-input"
         type="text"
         inputMode="decimal"
+        enterKeyHint="next"
         aria-label={`Quota ePlay24 per ${withComma(selection.market_label)}, ${outcomeName(selection.outcome_label)}`}
         placeholder="quota"
         value={text}

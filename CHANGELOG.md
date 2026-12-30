@@ -1055,3 +1055,12 @@ completi — è un indice.
   - Registro: totali divisi in verdi, gialle e rosse. Con quote Bet365 del 2019/20–2024/25
     il CLV è 0,0%, −2,6% e −6,6% (`BACKTEST_SPEC.md`).
   - Virgola nei decimali ovunque, icona "?" che spiega i numeri.
+- **30/12/2026 — tre riquadri quota per partita.**
+  - La tabella mostra le 3 proposte di ogni partita, ognuna con la sua quota ePlay24 e il suo
+    esito. Invio salva e passa al riquadro dopo, come nell'inserimento veloce.
+  - "La meno cara" tra le proposte con la quota inserita.
+  - "In schedina" sceglie quale usare, una per partita. La schedina composta dall'utente ora
+    ricorda gli esiti, non solo le partite: non cambia più con rischio, filtro o nuova analisi.
+    La schedina aperta riparte una volta dalla scelta automatica; quelle salvate non cambiano.
+  - Con la finestra stretta tabella e inserimento veloce diventano schede: niente scorrimento
+    di lato.

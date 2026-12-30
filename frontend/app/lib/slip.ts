@@ -1,23 +1,22 @@
+import { outcomeOf } from "./choices";
 import { priceOf, type TypedOdds } from "./odds";
-import { type ChangeTable, DEFAULT_SLIP_SIZE, type TableState } from "./stored";
+import { type ChangeTable, DEFAULT_SLIP_SIZE, type SlipPick, type TableState } from "./stored";
 import type { MatchDetailOut, SelectionOut } from "./types";
 
 export interface SlipItem {
   match: MatchDetailOut;
-  riskLevel: number;
   selection: SelectionOut;
 }
 
 export interface Slip {
   items: SlipItem[];
   others: SlipItem[]; // the matches that can still be added
-  hidden: number; // picked matches with nothing in the band of their risk level
-  gone: number; // picked matches that are no longer in the table
+  gone: number; // picks that are no longer in the table
   picked: boolean; // true once the user has changed the automatic choice
   resize: (size: number) => void;
-  add: (matchId: number) => void;
+  pick: (matchId: number, outcomeId: number) => void; // takes the place of the match's other pick
   remove: (matchId: number) => void;
-  keep: () => void; // the matches shown now stay, whatever changes in the table
+  keep: () => void; // what is shown now stays, whatever changes in the table
   reset: () => void;
 }
 
@@ -33,47 +32,63 @@ function byEstimatedLoss(a: SlipItem, b: SlipItem): number {
   return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
 }
 
-// `available`: one selection per match of the table, in the same order.
-export function slipOf(matches: MatchDetailOut[], available: SlipItem[], state: TableState, change: ChangeTable): Slip {
-  const inTable = state.slipIds?.filter((id) => matches.some((match) => match.id === id)) ?? [];
-  // When every picked match has been played the choice starts again from the automatic one.
-  const ids = state.slipIds?.length && inTable.length === 0 ? null : state.slipIds && inTable;
+const pickOf = ({ match, selection }: SlipItem): SlipPick => ({
+  matchId: match.id,
+  outcomeId: selection.market_outcome_id,
+});
 
-  const ranked = [...available].sort(byEstimatedLoss);
-  const items =
-    ids === null
-      ? ranked.slice(0, state.slipSize)
-      : ids.flatMap((id) => available.find((item) => item.match.id === id) ?? []);
-  const shown = items.map((item) => item.match.id);
-  const isShown = (item: SlipItem) => shown.includes(item.match.id);
+// `mains`: the main selection of each match of the table, in the same order. The automatic
+// choice comes from there, so it follows risk level and filter. What the user has picked
+// stays exactly as it is.
+export function slipOf(matches: MatchDetailOut[], mains: SlipItem[], state: TableState, change: ChangeTable): Slip {
+  const picks = state.slipPicks ?? [];
+  const found = picks.flatMap(({ matchId, outcomeId }): SlipItem[] => {
+    const match = matches.find((m) => m.id === matchId);
+    const selection = match && outcomeOf(match, outcomeId);
+    return selection ? [{ match, selection }] : [];
+  });
+  // When every picked match has been played the choice starts again from the automatic one.
+  const picked = state.slipPicks !== null && (found.length > 0 || picks.length === 0);
+
+  const ranked = [...mains].sort(byEstimatedLoss);
+  const items = picked ? found : ranked.slice(0, state.slipSize);
+  const shown = items.map(pickOf);
+  const isShown = (item: SlipItem) => shown.some((pick) => pick.matchId === item.match.id);
 
   return {
     items,
-    others: available.filter((item) => !isShown(item)),
-    hidden: (ids?.length ?? items.length) - items.length,
-    gone: ids === null ? 0 : (state.slipIds?.length ?? 0) - ids.length,
-    picked: ids !== null,
+    others: mains.filter((item) => !isShown(item)),
+    gone: picked ? picks.length - found.length : 0,
+    picked,
     resize(next) {
-      if (ids === null) {
-        change({ slipSize: next, slipIds: null });
+      if (!picked) {
+        change({ slipSize: next, slipPicks: null });
         return;
       }
       // Matches the user took out come back only when there is nothing else.
       const wasRemoved = (item: SlipItem) => Number(state.slipRemoved.includes(item.match.id));
       const rest = ranked.filter((item) => !isShown(item)).sort((a, b) => wasRemoved(a) - wasRemoved(b));
-      change({ slipSize: next, slipIds: [...shown, ...rest.map((item) => item.match.id)].slice(0, next) });
+      change({ slipSize: next, slipPicks: [...shown, ...rest.map(pickOf)].slice(0, next) });
     },
-    add(matchId) {
-      change({ slipIds: [...shown, matchId], slipRemoved: state.slipRemoved.filter((id) => id !== matchId) });
+    pick(matchId, outcomeId) {
+      const added = { matchId, outcomeId };
+      const isIn = shown.some((pick) => pick.matchId === matchId);
+      change({
+        slipPicks: isIn ? shown.map((pick) => (pick.matchId === matchId ? added : pick)) : [...shown, added],
+        slipRemoved: state.slipRemoved.filter((id) => id !== matchId),
+      });
     },
     remove(matchId) {
-      change({ slipIds: shown.filter((id) => id !== matchId), slipRemoved: [...state.slipRemoved, matchId] });
+      change({
+        slipPicks: shown.filter((pick) => pick.matchId !== matchId),
+        slipRemoved: [...state.slipRemoved, matchId],
+      });
     },
     keep() {
-      if (ids === null) change({ slipIds: shown });
+      if (!picked) change({ slipPicks: shown });
     },
     reset() {
-      change({ slipIds: null, slipRemoved: [], slipSize: DEFAULT_SLIP_SIZE });
+      change({ slipPicks: null, slipRemoved: [], slipSize: DEFAULT_SLIP_SIZE });
     },
   };
 }

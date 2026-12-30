@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import OddsField from "../components/OddsField";
 import PriceLine from "../components/PriceLine";
 import TableControls from "../components/TableControls";
@@ -23,7 +23,6 @@ export default function QuickEntryPage() {
   const { state, change, ready } = useTableState();
   const [typedOdds, changeOdds] = useTypedOdds();
   const [pickedDay, setPickedDay] = useState<string | null>(null);
-  const list = useRef<HTMLTableSectionElement>(null);
 
   const days = [...new Set(matches.map(dayOf))];
   const day = pickedDay ?? days[0];
@@ -38,17 +37,6 @@ export default function QuickEntryPage() {
       return main ? [main, ...alternatives].map((selection) => ({ match, band, selection, isMain: selection === main })) : [];
     });
   const saved = rows.filter(({ selection }) => oddsEntry(selection, typedOdds).savedOdds !== null).length;
-
-  function goToNext(field: HTMLInputElement) {
-    const fields = [...(list.current?.querySelectorAll<HTMLInputElement>("input.odds-input") ?? [])];
-    const next = fields[fields.indexOf(field) + 1];
-    if (!next) {
-      field.blur();
-      return;
-    }
-    next.focus();
-    next.select();
-  }
 
   return (
     <div className="container">
@@ -97,7 +85,7 @@ export default function QuickEntryPage() {
                     <th>Costo medio</th>
                   </tr>
                 </thead>
-                <tbody ref={list}>
+                <tbody className="odds-list">
                   {rows.map(({ match, band, selection, isMain }) => (
                     <tr key={selection.market_outcome_id}>
                       <td className={isMain ? undefined : "muted"}>
@@ -122,7 +110,6 @@ export default function QuickEntryPage() {
                           typed={typedOdds}
                           onChange={changeOdds}
                           band={band}
-                          onEnter={goToNext}
                         />
                       </td>
                       <td>

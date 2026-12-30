@@ -255,12 +255,15 @@ dal vivo non li usa più.
 
 ## Schedina
 
-`frontend/app/lib/slip.ts`. Una selezione per partita, quella principale del livello
-scelto: gli esiti sono indipendenti e tutto si moltiplica.
+`frontend/app/lib/slip.ts`. Una selezione per partita: gli esiti sono indipendenti e tutto
+si moltiplica.
 
-- **Scelta automatica**: 3 partite, quelle con la perdita stimata più bassa. Prima le
+- **Scelta automatica**: la selezione principale di 3 partite, quelle con la perdita stimata più bassa. Prima le
   partite con una media di mercato; in fondo le quote da controllare. Una quota scritta
   dopo il caricamento non cambia le partite.
+- **Scelta dell'utente**: dalla prima modifica ("In schedina", togli, aggiungi, numero di
+  partite, rischio di una partita) valgono gli esiti scelti, uno per partita, qualunque cosa
+  cambi in tabella.
 - **Quota totale** e **probabilità stimata che esca**: prodotto delle quote e delle
   probabilità finali.
 - **Costo medio totale** = probabilità finale della schedina × quota totale − 1, con gli

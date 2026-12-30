@@ -50,6 +50,7 @@ cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
   scelta; registro diviso in verdi, gialle e rosse (30/12/2026; ha sostituito la quota minima).
 - 12. ✅ Schedina che resta dopo un riavvio e schedine salvate nel registro (30/12/2026).
 - 13. ✅ Pagina "Inserimento veloce quote" (30/12/2026).
+- 14. ✅ Tre riquadri quota per partita, "la meno cara" e scelta "In schedina" (30/12/2026).
 - Fonti escluse dall'utente: BSD, FotMob, Understat, OddsPapi.
 
 **✅ Verificato end-to-end con dati reali** (non solo unit test/mock):

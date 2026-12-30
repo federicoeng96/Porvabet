@@ -398,11 +398,143 @@ tbody tr:hover {
   font-weight: 600;
 }
 
-.alternative {
+.match-table td {
+  vertical-align: top;
+}
+
+.match-table td.proposals {
+  padding: 4px 8px;
+}
+
+.proposal {
+  align-items: center;
+  border-left: 3px solid transparent;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 8px;
+}
+
+.proposal + .proposal {
+  border-top: 1px solid var(--panel-border);
+}
+
+.proposal-cheapest {
+  background: #1a2540;
+  border-left-color: var(--accent);
+}
+
+.proposal-text {
+  flex: 1 1 250px;
+}
+
+.proposal > :nth-child(2) {
+  flex: 0 0 98px;
+}
+
+.proposal-cost {
+  flex: 0 0 170px;
+}
+
+.match-risk {
+  align-items: center;
   color: var(--muted);
-  display: block;
+  display: flex;
   font-size: 12px;
-  margin-top: 4px;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.badge {
+  background: var(--accent);
+  border-radius: 4px;
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+}
+
+.pick-btn {
+  background: none;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  color: var(--text);
+  cursor: pointer;
+  flex: 0 0 108px;
+  font-size: 12px;
+  padding: 6px 4px;
+}
+
+.pick-btn[aria-pressed="true"] {
+  background: #14532d;
+  border-color: var(--risk-low);
+  font-weight: 700;
+}
+
+/* On a narrow window each row becomes a card: no sideways scrolling. */
+@media (max-width: 760px) {
+  .match-table,
+  .match-table tbody,
+  .entry-table,
+  .entry-table tbody {
+    display: block;
+  }
+
+  .match-table thead,
+  .entry-table thead {
+    display: none;
+  }
+
+  .match-table tr {
+    border-bottom: 6px solid var(--bg);
+    display: block;
+  }
+
+  .match-table td {
+    border-bottom: none;
+    display: block;
+  }
+
+  .match-table td br {
+    display: none;
+  }
+
+  .match-table td .link-back {
+    margin-left: 8px;
+  }
+
+  .proposal-text {
+    flex-basis: 100%;
+  }
+
+  .proposal-cost {
+    flex-basis: 100%;
+    order: 1; /* below the field and the button */
+  }
+
+  .proposal-cost:empty {
+    display: none;
+  }
+
+  .entry-table tr {
+    border-bottom: 1px solid var(--panel-border);
+    display: flex;
+    flex-wrap: wrap;
+    padding: 6px 0;
+  }
+
+  .entry-table td {
+    border-bottom: none;
+    padding: 3px 12px;
+  }
+
+  .entry-table td:nth-child(-n + 2) {
+    flex-basis: 100%;
+  }
+
+  .entry-table td:last-child {
+    flex: 1;
+  }
 }
 
 .section-title {

@@ -1,3 +1,4 @@
+import { isOutOfBand } from "./odds";
 import type { Family, MatchDetailOut, RiskBandOut, SelectionOut } from "./types";
 
 export type FamilyFilter = Family | "ALL";
@@ -28,9 +29,16 @@ export interface Choice {
   alternatives: SelectionOut[];
 }
 
+export function outcomeOf(match: MatchDetailOut, id: number): SelectionOut | undefined {
+  return match.markets.flatMap((market) => market.outcomes).find((o) => o.market_outcome_id === id);
+}
+
+export function riskLevelOf(match: MatchDetailOut, selection: SelectionOut): number | undefined {
+  return match.bands.find((band) => !isOutOfBand(selection.bookmaker_odds, band))?.risk_level;
+}
+
 export function choiceOf(match: MatchDetailOut, filter: FamilyFilter, riskLevel: number): Choice {
   const ids = match.choices[filter]?.[riskLevel - 1] ?? [];
-  const outcomes = match.markets.flatMap((market) => market.outcomes);
-  const [main = null, ...alternatives] = ids.flatMap((id) => outcomes.find((o) => o.market_outcome_id === id) ?? []);
+  const [main = null, ...alternatives] = ids.flatMap((id) => outcomeOf(match, id) ?? []);
   return { band: match.bands[riskLevel - 1], main, alternatives };
 }

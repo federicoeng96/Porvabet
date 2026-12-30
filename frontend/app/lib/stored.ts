@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FamilyFilter } from "./choices";
 
+// One selection of a match, as put in the slip.
+export interface SlipPick {
+  matchId: number;
+  outcomeId: number; // market_outcome_id
+}
+
 // What the user has set on the table and in the slip. The browser keeps it, so it is
 // still there after a reload, a visit to another page or a restart of the program.
 export interface TableState {
@@ -8,7 +14,7 @@ export interface TableState {
   groupRisk: number;
   perMatchRisk: Record<number, number>;
   slipSize: number;
-  slipIds: number[] | null; // the matches the user has picked; null = automatic choice
+  slipPicks: SlipPick[] | null; // what the user has picked; null = automatic choice
   slipRemoved: number[];
   stake: string; // as typed
 }
@@ -21,7 +27,7 @@ const INITIAL: TableState = {
   groupRisk: 5,
   perMatchRisk: {},
   slipSize: DEFAULT_SLIP_SIZE,
-  slipIds: null,
+  slipPicks: null,
   slipRemoved: [],
   stake: "10",
 };

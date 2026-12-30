@@ -69,6 +69,17 @@ export function priceOf(sel: SelectionOut, typed: TypedOdds): Price {
   };
 }
 
+// Among the selections with an ePlay24 price, the one that costs least. A price to check
+// doesn't count: it is probably a typing mistake.
+export function cheapestOf(selections: SelectionOut[], typed: TypedOdds): SelectionOut | null {
+  const priced = selections
+    .filter((sel) => oddsEntry(sel, typed).odds !== null)
+    .map((sel) => ({ sel, price: priceOf(sel, typed) }))
+    .filter(({ price }) => !price.checkOdds)
+    .sort((a, b) => b.price.value - a.price.value);
+  return priced[0]?.sel ?? null;
+}
+
 export function isOutOfBand(odds: number, band: RiskBandOut): boolean {
   return odds < band.min_odds || (band.max_odds !== null && odds >= band.max_odds);
 }

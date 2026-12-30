@@ -2,19 +2,16 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import AlertPopover from "./components/AlertPopover";
 import BetSlip from "./components/BetSlip";
 import DataStatus from "./components/DataStatus";
-import OddsField from "./components/OddsField";
-import PriceLine from "./components/PriceLine";
+import Proposal from "./components/Proposal";
 import RiskPill from "./components/RiskPill";
 import TableControls from "./components/TableControls";
-import { SelectionCost } from "./components/CostText";
 import { analyzeMatchesBatch, listFixtures } from "./lib/api";
 import { choiceOf } from "./lib/choices";
-import { EMPTY_BAND, outcomeName, REASONS, withComma } from "./lib/format";
+import { EMPTY_BAND, formatDayTime } from "./lib/format";
 import { useUpcomingMatches } from "./lib/matches";
-import { useTypedOdds } from "./lib/odds";
+import { cheapestOf, useTypedOdds } from "./lib/odds";
 import { slipOf } from "./lib/slip";
 import { useTableState } from "./lib/stored";
 
@@ -47,12 +44,11 @@ export default function HomePage() {
     }
   }
 
-  const available = matches.flatMap((match) => {
-    const riskLevel = effectiveRisk(match.id);
-    const selection = choiceOf(match, family, riskLevel).main;
-    return selection ? [{ match, riskLevel, selection }] : [];
+  const mains = matches.flatMap((match) => {
+    const selection = choiceOf(match, family, effectiveRisk(match.id)).main;
+    return selection ? [{ match, selection }] : [];
   });
-  const slip = slipOf(matches, available, state, change);
+  const slip = slipOf(matches, mains, state, change);
 
   return (
     <div className="container">
@@ -84,88 +80,58 @@ export default function HomePage() {
       {ready && !loading && !error && matches.length > 0 && (
         <div className="layout">
           <div className="table-scroll">
-            <table>
+            <table className="match-table">
               <thead>
                 <tr>
-                  <th>Data/Ora</th>
                   <th>Partita</th>
-                  <th>Risk</th>
-                  <th>Selezione</th>
-                  <th>Quota ePlay24</th>
-                  <th>Costo medio</th>
-                  <th>🚨</th>
+                  <th>Proposte e quote ePlay24</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="odds-list">
                 {matches.map((m) => {
                   const level = effectiveRisk(m.id);
-                  const { band, main: sel, alternatives } = choiceOf(m, family, level);
+                  const { band, main, alternatives } = choiceOf(m, family, level);
+                  const proposals = main ? [main, ...alternatives] : [];
+                  const cheapest = cheapestOf(proposals, typedOdds);
+                  const inSlip = slip.items.find((item) => item.match.id === m.id)?.selection.market_outcome_id;
                   return (
                     <tr key={m.id}>
                       <td>
-                        <Link className="link-back" href={`/match/${m.id}`}>
-                          {new Date(m.kickoff_utc).toLocaleString("it-IT", {
-                            day: "2-digit",
-                            month: "2-digit",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </Link>
-                      </td>
-                      <td>
+                        <span className="muted">{formatDayTime(m.kickoff_utc)}</span>
+                        <br />
                         <Link className="link-back" href={`/match/${m.id}`}>
                           {m.home_team} – {m.away_team}
                         </Link>
-                      </td>
-                      <td onClick={(e) => e.stopPropagation()}>
-                        <input
-                          type="number"
-                          min={1}
-                          max={10}
-                          className="risk-input-small"
-                          value={level}
-                          onChange={(e) => handleMatchRiskChange(m.id, Number(e.target.value))}
-                        />
-                        <div style={{ marginTop: 4 }}>
+                        <label className="match-risk">
+                          Risk
+                          <input
+                            type="number"
+                            min={1}
+                            max={10}
+                            className="risk-input-small"
+                            aria-label={`Rischio di ${m.home_team} – ${m.away_team}`}
+                            value={level}
+                            onChange={(e) => handleMatchRiskChange(m.id, Number(e.target.value))}
+                          />
                           <RiskPill level={level} />
-                        </div>
+                        </label>
                       </td>
-                      {sel === null ? (
-                        <td className="muted" colSpan={4}>
-                          {EMPTY_BAND}
-                        </td>
-                      ) : (
-                        <>
-                          <td>
-                            {withComma(sel.market_label)}
-                            <br />
-                            <strong>{outcomeName(sel.outcome_label)}</strong>
-                            <PriceLine selection={sel} typed={typedOdds} />
-                            <span className="reason">Perché: {REASONS[sel.reason]}</span>
-                            {alternatives.map((alt) => (
-                              <span className="alternative" key={alt.market_outcome_id}>
-                                oppure {withComma(alt.market_label)} · {outcomeName(alt.outcome_label)}
-                                <PriceLine selection={alt} typed={typedOdds} />
-                              </span>
-                            ))}
-                          </td>
-                          <td>
-                            <OddsField
-                              key={sel.market_outcome_id}
-                              selection={sel}
-                              typed={typedOdds}
-                              onChange={changeOdds}
-                              band={band}
-                            />
-                          </td>
-                          <td>
-                            <SelectionCost selection={sel} typed={typedOdds} />
-                          </td>
-                          <td>
-                            <AlertPopover selection={sel} />
-                          </td>
-                        </>
-                      )}
+                      <td className="proposals">
+                        {proposals.length === 0 && <span className="muted">{EMPTY_BAND}</span>}
+                        {proposals.map((sel) => (
+                          <Proposal
+                            key={sel.market_outcome_id}
+                            selection={sel}
+                            isMain={sel === main}
+                            isCheapest={sel === cheapest}
+                            isPicked={sel.market_outcome_id === inSlip}
+                            onPick={() => slip.pick(m.id, sel.market_outcome_id)}
+                            typed={typedOdds}
+                            onChange={changeOdds}
+                            band={band}
+                          />
+                        ))}
+                      </td>
                     </tr>
                   );
                 })}
