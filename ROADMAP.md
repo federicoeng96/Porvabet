@@ -68,6 +68,10 @@ cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
   - ✅ pagina "Errori di quota": prezzo equo dagli altri bookmaker, con due metodi;
   - ✅ registro delle segnalazioni, salvate da sole, con esito e CLV. Serve tempo: le soglie si
     giudicano dopo almeno 30 giocate concluse per tipo.
+- 19. ✅ Verde solo se il mercato lo conferma, "Il modello è lontano dal mercato" oltre 5 punti
+  (30/12/2026). Corner delle neopromosse controllati: non sono previsti peggio (`BACKTEST_SPEC.md`).
+  Da riguardare con più dati: Frosinone, e il livello dei corner del campionato (45 giorni di
+  memoria), che quest'anno è basso e a dicembre risale.
 - Fonti escluse dall'utente: FotMob, Understat, OddsPapi. BSD è in prova solo per i giocatori.
 
 **✅ Verificato end-to-end con dati reali** (non solo unit test/mock):

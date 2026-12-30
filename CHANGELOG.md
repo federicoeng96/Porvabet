@@ -1157,3 +1157,8 @@ completi — è un indice.
   - Stessa regola per totale della schedina, schedine salvate e registro, con la riga "Solo secondo il
     modello". Nel registro il ROI per famiglia è di tutte quelle con vantaggio.
   - La casella "Cosa vogliono dire i numeri" non è più tagliata sugli schermi bassi.
+- **30/12/2026 — corner delle neopromosse.**
+  - `scripts/promoted_teams_report.py`: 1.586 partite fino al 2024/25, under 11,5 previsto 66,9% e
+    uscito 67,0%. Non sono previste peggio delle altre; nessun parametro toccato.
+  - Coventry – Brentford: il 75% viene dai pochi corner di quest'anno, nel campionato e nelle partite
+    di Coventry (`BACKTEST_SPEC.md`).

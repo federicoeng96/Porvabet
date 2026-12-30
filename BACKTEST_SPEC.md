@@ -231,6 +231,39 @@ l'esclusione è una prudenza, non la prova che siano sbagliate. Casi: 6.056 part
 corner, cartellini e falli, 4.899 per i tiri. Nel 2025/26 e 2026/27 i tiri totali sono
 stati più del previsto (fino a +5 punti sulle linee basse).
 
+### Corner delle neopromosse
+
+`scripts/promoted_teams_report.py`, pochi secondi. Domanda nata il 30/12/2026: per Coventry –
+Brentford il modello dava l'under 11,5 corner al 75%, il mercato al 65–67%. Dipende dal fatto che
+Coventry è neopromossa? Regola scritta prima: conta uno scarto oltre 2,7 errori standard.
+
+| Fino al 2024/25 | Partite | Corner rispetto al previsto | Under 11,5: previsto → uscito |
+|---|---|---|---|
+| Con una neopromossa | 1.586 | +0,13 (1,5 errori standard) | 66,9% → 67,0% |
+| — nelle sue prime 10 | 411 | +0,17 (1,1) | 66,8% → 67,6% |
+| Senza neopromosse | 4.470 | −0,04 (−0,7) | 67,0% → 67,9% |
+
+**No, le neopromosse non sono previste peggio.** Su 46 squadre nessuna supera il limite, e gli errori
+sono grandi quanto quelli dovuti al caso (dispersione 0,97; le altre squadre 0,95). Due avvertenze:
+
+- quando il modello è molto sicuro dell'under (almeno 70%) e c'è una neopromossa, è uscito il 71,6%
+  invece del 74,8% (603 partite, −1,8 errori standard: un sospetto, non una prova). Nel 2025/26 e
+  2026/27, già viste, è stato il contrario: 77,0% → 80,6%, su 253;
+- quest'anno una sola è fuori: Frosinone, +2,62 corner a partita (3,1 errori standard, 16 partite).
+  Coventry è a −0,19.
+
+**Da dove viene il 75%.** Corner attesi 9,4; per il mercato circa 10,2–10,4. Due cose, di peso
+simile, spiegano la distanza:
+
+- il livello del campionato ha 45 giorni di memoria e quest'anno i corner sono pochi: 9,76 a partita
+  (170 partite), 10,30 nelle ultime quattro stagioni. Con quel livello: 69,9%;
+- i dati di Coventry di quest'anno: 9,18 corner a partita, under 11,5 in 15 su 17. Con Coventry nella
+  media: 71,3%.
+
+Senza nessuna delle due: 65,7%, come il mercato. Chi abbia ragione qui non si può sapere: non
+esistono quote passate sui corner, quindi non si può misurare se il mercato prevede meglio. A
+dicembre i corner sono risaliti (10,34 a partita, 50 partite). Nessun parametro è stato toccato.
+
 ### Parametri di corner, cartellini, falli e tiri
 
 Scelti solo sul 2017/18–2024/25, con la probabilità data al conteggio uscito davvero:
