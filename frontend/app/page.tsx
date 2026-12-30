@@ -11,19 +11,19 @@ import OddsField from "./components/OddsField";
 import RiskPill from "./components/RiskPill";
 import ValueCell from "./components/ValueCell";
 import { analyzeMatchesBatch, getMatchDetail, listFixtures } from "./lib/api";
-import { choiceOf, type FamilyFilter as Filter } from "./lib/choices";
+import { choiceOf } from "./lib/choices";
 import { bandText, EMPTY_BAND, outcomeName, percent, REASONS, sourceName } from "./lib/format";
 import { useTypedOdds } from "./lib/odds";
-import { useSlip } from "./lib/slip";
+import { slipOf } from "./lib/slip";
+import { useTableState } from "./lib/stored";
 import type { MatchDetailOut } from "./lib/types";
 
 export default function HomePage() {
   const [matches, setMatches] = useState<MatchDetailOut[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [family, setFamily] = useState<Filter>("ALL");
-  const [groupRisk, setGroupRisk] = useState(5);
-  const [perMatchRisk, setPerMatchRisk] = useState<Record<number, number>>({});
+  const { state, change, ready } = useTableState();
+  const { family, groupRisk, perMatchRisk } = state;
   const [refreshing, setRefreshing] = useState(false);
   const [typedOdds, changeOdds] = useTypedOdds();
   const [openAlertFor, setOpenAlertFor] = useState<number | null>(null);
@@ -57,14 +57,13 @@ export default function HomePage() {
   }
 
   function handleGroupRiskChange(value: number) {
-    setGroupRisk(value);
-    setPerMatchRisk({});
+    change({ groupRisk: value, perMatchRisk: {} });
   }
 
   function handleMatchRiskChange(matchId: number, value: number) {
     if (value < 1 || value > 10) return;
     slip.keep();
-    setPerMatchRisk((prev) => ({ ...prev, [matchId]: value }));
+    change({ perMatchRisk: { ...perMatchRisk, [matchId]: value } });
   }
 
   async function handleRefreshAll() {
@@ -79,13 +78,12 @@ export default function HomePage() {
     }
   }
 
-  const slip = useSlip(
-    matches.flatMap((match) => {
-      const riskLevel = effectiveRisk(match.id);
-      const selection = choiceOf(match, family, riskLevel).main;
-      return selection ? [{ match, riskLevel, selection }] : [];
-    })
-  );
+  const available = matches.flatMap((match) => {
+    const riskLevel = effectiveRisk(match.id);
+    const selection = choiceOf(match, family, riskLevel).main;
+    return selection ? [{ match, riskLevel, selection }] : [];
+  });
+  const slip = slipOf(matches, available, state, change);
 
   const groupBand = matches[0]?.bands[groupRisk - 1];
 
@@ -119,16 +117,16 @@ export default function HomePage() {
           value={groupRisk}
           onChange={(e) => handleGroupRiskChange(Number(e.target.value))}
         />
-        <FamilyFilter value={family} onChange={setFamily} />
+        <FamilyFilter value={family} onChange={(next) => change({ family: next })} />
       </div>
 
-      {loading && <p>Caricamento…</p>}
+      {(loading || !ready) && <p>Caricamento…</p>}
       {error && <p style={{ color: "#ef4444" }}>{error}</p>}
 
-      {!loading && !error && matches.length === 0 && (
+      {ready && !loading && !error && matches.length === 0 && (
         <p>Nessuna partita analizzata: premi AGGIORNA ANALISI.</p>
       )}
-      {!loading && !error && matches.length > 0 && (
+      {ready && !loading && !error && matches.length > 0 && (
         <div className="layout">
           <div className="table-scroll">
             <table>
@@ -244,7 +242,12 @@ export default function HomePage() {
             </table>
           </div>
 
-          <BetSlip slip={slip} typed={typedOdds} />
+          <BetSlip
+            slip={slip}
+            typed={typedOdds}
+            stake={state.stake}
+            onStake={(text) => change({ stake: text })}
+          />
         </div>
       )}
     </div>

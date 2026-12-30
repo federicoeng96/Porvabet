@@ -1,0 +1,166 @@
+"""Slips saved as simulated bets: frozen when saved, settled from the results."""
+
+from datetime import UTC, datetime
+
+import pytest
+
+from app.config import settings
+from app.engine.decision.analysis_runner import run_analysis_for_match
+from app.engine.decision.bet_register import save_odds
+from app.engine.decision.slip_register import saved_slips
+from app.ingestion.match_ingestion import ingest_historical_match, ingest_upcoming_fixture
+from app.models.enums import MarketCategory
+from app.models.prediction import Prediction
+from app.models.slip import SimulatedSlip
+from app.providers.base.dto import HistoricalMatchRecord, UpcomingFixtureRecord
+from tests.test_analysis_runner import _seed_matches
+from tests.test_bet_register import AVERAGE, KICKOFF, SEASON, _prediction, client  # noqa: F401
+from tests.test_matches_api import _NoOpOddsProvider
+
+PAIRS = {"first": ("Synth A", "Synth B"), "second": ("Synth C", "Synth D")}
+
+
+@pytest.fixture()
+def matches(db_session):
+    _seed_matches(db_session, n_rounds=26)
+    out = {}
+    for name, (home, away) in PAIRS.items():
+        out[name] = ingest_upcoming_fixture(
+            db_session,
+            UpcomingFixtureRecord(
+                "EPL", SEASON, KICKOFF, home, away, f"synth:{name}",
+                odds_1x2={"Market Average": AVERAGE}, odds_captured_at=datetime.now(UTC),
+            ),
+        )  # fmt: skip
+    db_session.flush()
+    for match in out.values():
+        run_analysis_for_match(db_session, match.id, odds_provider=_NoOpOddsProvider())
+    db_session.flush()
+    return out
+
+
+def _play(db, name: str, home_goals: int, away_goals: int) -> None:
+    home, away = PAIRS[name]
+    ingest_historical_match(
+        db,
+        HistoricalMatchRecord(
+            "EPL", SEASON, KICKOFF, home, away, home_goals, away_goals, None, None, external_ref=f"played:{name}"
+        ),
+    )
+    db.flush()
+    db.expire_all()
+
+
+def _leg(prediction: Prediction, eplay24_odds: float | None) -> dict:
+    return {
+        "market_outcome_id": prediction.market_outcome_id,
+        "eplay24_odds": eplay24_odds,
+        "probability": prediction.probability,
+    }
+
+
+def _save(client, legs, stake=10.0):  # noqa: F811
+    return client.post("/eplay24/slips", json={"stake": stake, "legs": legs})
+
+
+def test_a_winning_slip_pays_the_product_of_its_odds(db_session, matches, client):  # noqa: F811
+    home = _prediction(db_session, matches["first"], "HOME")
+    over = _prediction(db_session, matches["second"], "OVER")
+    saved = _save(client, [_leg(home, 2.1), _leg(over, 1.8)], stake=12.5)
+    assert saved.status_code == 200
+    slip = saved.json()
+    assert slip["odds"] == pytest.approx(2.1 * 1.8)
+    assert slip["probability"] == pytest.approx(home.probability * over.probability)
+    assert (slip["won"], slip["profit"]) == (None, None)
+
+    _play(db_session, "first", 2, 0)
+    page = client.get("/eplay24/slips").json()
+    assert [leg["won"] for leg in page["slips"][0]["legs"]] == [True, None]
+    assert (page["slips"][0]["won"], page["settled"], page["profit"]) == (None, 0, 0)
+
+    _play(db_session, "second", 2, 2)
+    page = client.get("/eplay24/slips").json()
+    assert page["slips"][0]["won"] is True
+    assert page["slips"][0]["profit"] == pytest.approx(12.5 * 2.1 * 1.8 - 12.5, abs=0.006)
+    assert (page["settled"], page["staked"], page["profit"]) == (1, 12.5, page["slips"][0]["profit"])
+
+
+def test_one_lost_selection_loses_the_whole_slip_at_once(db_session, matches, client):  # noqa: F811
+    legs = [_leg(_prediction(db_session, m, "HOME"), 2.0) for m in matches.values()]
+    _save(client, legs)
+    _play(db_session, "first", 0, 1)
+    (slip,) = client.get("/eplay24/slips").json()["slips"]
+    assert (slip["won"], slip["profit"]) == (False, -10)
+    assert [leg["won"] for leg in slip["legs"]] == [False, None]
+
+
+def test_a_saved_slip_never_changes(db_session, matches, client, monkeypatch):  # noqa: F811
+    home = _prediction(db_session, matches["first"], "HOME")
+    over = _prediction(db_session, matches["second"], "OVER")
+    _save(client, [_leg(home, 2.1), _leg(over, None)])
+    before = client.get("/eplay24/slips").json()
+
+    save_odds(db_session, home.market_outcome_id, 3.5)
+    save_odds(db_session, over.market_outcome_id, 3.5)
+    monkeypatch.setattr(settings, "min_edge_result_goals", 0.5)
+    monkeypatch.setattr(settings, "typical_margin", 0.2)
+    _play(db_session, "second", 5, 5)  # other data for the model
+    run_analysis_for_match(db_session, matches["first"].id, odds_provider=_NoOpOddsProvider())
+    db_session.flush()
+    db_session.expire_all()
+
+    after = client.get("/eplay24/slips").json()
+    for leg in before["slips"][0]["legs"] + after["slips"][0]["legs"]:
+        del leg["won"], leg["played"]
+    assert after == before
+    # No way to change or remove one from outside either.
+    assert client.delete("/eplay24/slips").status_code == 405
+    assert client.put("/eplay24/slips", json={}).status_code == 405
+
+
+def test_slips_and_single_bets_are_kept_apart(db_session, matches, client):  # noqa: F811
+    home = _prediction(db_session, matches["first"], "HOME")
+    _save(client, [_leg(home, 2.1)])
+    assert client.get("/eplay24/register").json()["rows"] == []
+    save_odds(db_session, home.market_outcome_id, 2.2)
+    assert client.get("/eplay24/register").json()["bets"]["count"] == 1
+    assert len(client.get("/eplay24/slips").json()["slips"]) == 1
+
+
+def test_selections_below_the_minimum_odds_are_marked(db_session, matches, client):  # noqa: F811
+    low = _prediction(db_session, matches["first"], "HOME")
+    good = _prediction(db_session, matches["second"], "HOME")
+    slip = _save(client, [_leg(low, round(1 / low.probability, 2)), _leg(good, round(1.1 / good.probability, 2))])
+    first, second = slip.json()["legs"]
+    assert (first["below_minimum"], second["below_minimum"]) == (True, False)
+    assert first["min_odds"] == pytest.approx(1.03 / low.probability, abs=0.011)
+
+
+def test_without_an_eplay24_price_the_one_of_the_analysis_is_saved_with_its_source(
+    db_session, matches, client  # noqa: F811
+):
+    average = _prediction(db_session, matches["first"], "HOME")
+    estimated = _prediction(db_session, matches["second"], "OVER", MarketCategory.TOTAL_GOALS, 3.5)
+    legs = _save(client, [_leg(average, None), _leg(estimated, None)]).json()["legs"]
+    assert [(leg["odds"], leg["odds_source"]) for leg in legs] == [
+        (2.0, "Market Average"),
+        (estimated.bookmaker_odds, "stimata"),
+    ]
+
+
+def test_what_cannot_be_saved(db_session, matches, client):  # noqa: F811
+    home = _prediction(db_session, matches["first"], "HOME")
+    over = _prediction(db_session, matches["first"], "OVER")
+    same_match = _save(client, [_leg(home, 2.0), _leg(over, 1.9)])
+    assert same_match.status_code == 409 and "una sola selezione" in same_match.json()["detail"]
+    old_page = _save(client, [_leg(home, 2.0) | {"probability": home.probability - 0.01}])
+    assert old_page.status_code == 409 and "ricaricala" in old_page.json()["detail"]
+    assert _save(client, []).status_code == 422
+    assert _save(client, [_leg(home, 2.0)], stake=0).status_code == 422
+
+    matches["first"].kickoff_utc = datetime.now(UTC)
+    db_session.flush()
+    started = _save(client, [_leg(_prediction(db_session, matches["second"], "HOME"), 2.0), _leg(home, 2.0)])
+    assert started.status_code == 409 and "Synth A – Synth B è già iniziata" in started.json()["detail"]
+    assert saved_slips(db_session) == []
+    assert db_session.query(SimulatedSlip).count() == 0

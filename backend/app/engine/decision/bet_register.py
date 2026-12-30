@@ -37,8 +37,8 @@ class OddsNotAccepted(ValueError):
     """Why a price can't be recorded, ready to be shown."""
 
 
-def save_odds(db: Session, market_outcome_id: int, odds: float | None, now: datetime | None = None) -> EPlay24Odds:
-    now = now or datetime.now(UTC)
+def open_prediction(db: Session, market_outcome_id: int, now: datetime) -> tuple[Prediction, Match]:
+    """What the site shows now for a selection of a match that has not started."""
     row = db.execute(
         select(Prediction, Match)
         .join(AnalysisVersion, AnalysisVersion.id == Prediction.analysis_version_id)
@@ -49,7 +49,13 @@ def save_odds(db: Session, market_outcome_id: int, odds: float | None, now: date
         raise OddsNotAccepted("Questa selezione non ha un'analisi: premi AGGIORNA ANALISI e riprova.")
     prediction, match = row
     if match.kickoff_utc <= now:
-        raise OddsNotAccepted("La partita è già iniziata: la quota non si può più inserire.")
+        raise OddsNotAccepted(f"{match.home_team.name} – {match.away_team.name} è già iniziata.")
+    return prediction, match
+
+
+def save_odds(db: Session, market_outcome_id: int, odds: float | None, now: datetime | None = None) -> EPlay24Odds:
+    now = now or datetime.now(UTC)
+    prediction, _ = open_prediction(db, market_outcome_id, now)
     entry = EPlay24Odds(
         market_outcome_id=market_outcome_id,
         decimal_odds=odds,
@@ -124,8 +130,7 @@ def register(db: Session) -> list[RegisterRow]:
         value = expected_value(entry.final_probability, entry.decimal_odds)
         verified = entry.market_probability is not None
         check = verified and value > MAX_PLAUSIBLE_VALUE
-        played = match.home_goals_ft is not None and match.away_goals_ft is not None
-        fair_closing = closing.get(outcome.id) if played else None
+        fair_closing = closing.get(outcome.id) if is_played(match) else None
         rows.append(
             RegisterRow(
                 match_id=match.id,
@@ -142,7 +147,7 @@ def register(db: Session) -> list[RegisterRow]:
                 verified=verified,
                 check_odds=check,
                 is_bet=verified and value > 0 and not check,
-                won=_won(db, market, outcome.code, match) if played else None,
+                won=has_won(db, market, outcome.code, match),
                 clv=expected_value(fair_closing, entry.decimal_odds) if fair_closing is not None else None,
             )
         )
@@ -154,7 +159,14 @@ def market_of(row: Market, match: Match) -> MatchMarket:
     return MatchMarket(row.category, row.line, team)
 
 
-def _won(db: Session, market: Market, code: str, match: Match) -> bool | None:
+def is_played(match: Match) -> bool:
+    return match.home_goals_ft is not None and match.away_goals_ft is not None
+
+
+def has_won(db: Session, market: Market, code: str, match: Match) -> bool | None:
+    """None = not known: not played yet, or the count is missing from the data."""
+    if not is_played(match):
+        return None
     home, away = match.home_goals_ft, match.away_goals_ft
     if market.category in COUNTED_COLUMNS:
         stats = db.scalars(select(TeamMatchStats).where(TeamMatchStats.match_id == match.id))

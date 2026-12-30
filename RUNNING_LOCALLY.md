@@ -107,15 +107,29 @@ A destra della tabella, una selezione per partita al livello di rischio scelto.
 - **Margine perso stimato**: quanto trattiene in media il bookmaker. 15% vuol dire che
   su 10 € ne tornano in media 8,50. Più partite metti, più cresce.
 
-La schedina non viene salvata: se ricarichi il sito o apri una partita riparte da 3. Le
-quote che hai inserito invece restano.
+**Resta com'è** se ricarichi il sito, apri una partita o riavvii Porvabet: la ricorda il
+browser, insieme a livello di rischio e filtro (se cambi browser riparte da capo). Una
+partita esce dalla schedina quando inizia. Se premi AGGIORNA ANALISI le partite che hai
+scelto tu restano, ma la selezione può cambiare come nella tabella; la scelta automatica
+si rifà.
+
+**Salva come giocata simulata**: scrivi un importo finto e premi il pulsante. La schedina
+finisce nel registro e non cambia più, qualunque cosa succeda a quote e analisi. Non si può
+nemmeno cancellare. Se una selezione è sotto la quota minima vedi un avviso giallo: puoi
+salvarla lo stesso. Dove manca la quota ePlay24 vale quella mostrata (media di mercato o
+stimata), e il registro lo segnala: il guadagno è solo indicativo.
 
 ### Il registro
 
-**Registro giocate simulate** (in alto a destra): nessun soldo. Ogni quota che
-inserisci finisce lì, e conta come giocata quando il value è tra 0 e 15%. Esito e
-CLV compaiono dopo la partita, quando `Porvabet.cmd` scarica i risultati. Inserisci
-anche le quote senza value: servono per il confronto.
+**Registro giocate simulate** (in alto a destra): nessun soldo. In cima ci sono le
+**schedine** salvate, con selezioni, quota totale, esito e guadagno o perdita. Basta una
+selezione persa e la schedina è persa, anche se le altre partite devono ancora finire. Una
+partita rinviata la lascia "in attesa".
+
+Sotto ci sono le **giocate singole**, con conti separati: ogni quota che inserisci finisce
+lì, e conta come giocata quando il value è tra 0 e 15%. Esito e CLV compaiono dopo la
+partita, quando `Porvabet.cmd` scarica i risultati. Inserisci anche le quote senza value:
+servono per il confronto.
 
 "Non verificato" vuol dire che manca una quota media di mercato con cui
 confrontare il modello: il value è solo indicativo e non conta come giocata.

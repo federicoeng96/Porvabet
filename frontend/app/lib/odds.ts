@@ -62,10 +62,19 @@ export function isOutOfBand(odds: number, band: RiskBandOut): boolean {
   return odds < band.min_odds || (band.max_odds !== null && odds >= band.max_odds);
 }
 
-// "2,10" and "2.10" are the same price. Same limits as the API.
-export function parseOdds(text: string): number | null {
+// "2,10" and "2.10" are the same number.
+function parseDecimal(text: string): number | null {
   const clean = text.trim().replace(",", ".");
-  if (!/^\d+(\.\d*)?$/.test(clean)) return null;
-  const odds = Number(clean);
-  return odds > 1 && odds <= 1000 ? odds : null;
+  return /^\d+(\.\d*)?$/.test(clean) ? Number(clean) : null;
+}
+
+// Same limits as the API.
+export function parseOdds(text: string): number | null {
+  const odds = parseDecimal(text);
+  return odds !== null && odds > 1 && odds <= 1000 ? odds : null;
+}
+
+export function parseStake(text: string): number | null {
+  const stake = parseDecimal(text);
+  return stake !== null && stake >= 0.01 && stake <= 100_000 ? Math.round(stake * 100) / 100 : null;
 }

@@ -1,16 +1,28 @@
 import { outcomeName, percent, sourceName } from "../lib/format";
-import { priceOf, type TypedOdds } from "../lib/odds";
-import MinOdds from "./MinOdds";
+import { priceOf, reachesMinimum, type TypedOdds } from "../lib/odds";
 import { type Slip, type SlipItem, slipTotals } from "../lib/slip";
+import MinOdds from "./MinOdds";
+import SaveSlip from "./SaveSlip";
 
 function matchName({ match }: SlipItem): string {
   return `${match.home_team} – ${match.away_team}`;
 }
 
-export default function BetSlip({ slip, typed }: { slip: Slip; typed: TypedOdds }) {
+export default function BetSlip({
+  slip,
+  typed,
+  stake,
+  onStake,
+}: {
+  slip: Slip;
+  typed: TypedOdds;
+  stake: string;
+  onStake: (text: string) => void;
+}) {
   const legs = slip.items.map((item) => ({ ...item, price: priceOf(item.selection, typed) }));
   const { odds, probability, loss } = slipTotals(slip.items, typed);
   const missing = legs.filter((leg) => leg.price.source !== "ePlay24").length;
+  const belowMinimum = legs.filter((leg) => reachesMinimum(leg.selection, typed) === false);
   const suspicious = legs.some((leg) => leg.price.checkOdds);
   const available = slip.items.length + slip.others.length;
   return (
@@ -54,6 +66,13 @@ export default function BetSlip({ slip, typed }: { slip: Slip; typed: TypedOdds 
         <p className="muted">
           {slip.hidden === 1 ? "Una partita scelta non ha" : `${slip.hidden} partite scelte non hanno`} una
           selezione in questa fascia.
+        </p>
+      )}
+
+      {slip.gone > 0 && (
+        <p className="muted">
+          {slip.gone === 1 ? "Una partita scelta non è" : `${slip.gone} partite scelte non sono`} più in tabella
+          (iniziata o senza analisi).
         </p>
       )}
 
@@ -115,10 +134,17 @@ export default function BetSlip({ slip, typed }: { slip: Slip; typed: TypedOdds 
               {missing === 1
                 ? "Una quota non è di ePlay24: inseriscila"
                 : `${missing} quote non sono di ePlay24: inseriscile`}{" "}
-              per avere il totale vero.
+              per avere il totale vero e sapere se raggiunge il minimo.
             </p>
           )}
           {suspicious && <p className="odds-error">Almeno una quota è da controllare.</p>}
+          {belowMinimum.length > 0 && (
+            <p className="slip-warning">
+              ⚠ {belowMinimum.length === 1 ? "Una selezione è" : `${belowMinimum.length} selezioni sono`} sotto la
+              quota minima: {belowMinimum.map(matchName).join(", ")}.
+            </p>
+          )}
+          <SaveSlip items={slip.items} typed={typed} odds={odds} stakeText={stake} onStakeText={onStake} />
         </>
       )}
     </aside>

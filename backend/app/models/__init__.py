@@ -12,6 +12,7 @@ from app.models.eplay24 import EPlay24Odds
 from app.models.market import Market, MarketOutcome, OddsQuote
 from app.models.match import Injury, Lineup, Match, Transfer
 from app.models.prediction import Alert, AnalysisVersion, ModelVersion, Prediction, RiskSelection
+from app.models.slip import SimulatedSlip, SimulatedSlipLeg
 from app.models.stats import (
     PlayerMatchStats,
     RefereeStats,
@@ -48,6 +49,8 @@ __all__ = [
     "RefereeStats",
     "RiskSelection",
     "Season",
+    "SimulatedSlip",
+    "SimulatedSlipLeg",
     "Source",
     "TacticalFeature",
     "Team",

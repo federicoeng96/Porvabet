@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { getRegister } from "../lib/api";
+import SavedSlips from "../components/SavedSlips";
+import { getRegister, getSavedSlips } from "../lib/api";
 import { FAMILIES } from "../lib/choices";
 import { formatDateTime, outcomeName, percent } from "../lib/format";
-import type { FamilySummaryOut, RegisterOut, RegisterRowOut, RegisterSummaryOut } from "../lib/types";
+import type { FamilySummaryOut, RegisterOut, RegisterRowOut, RegisterSummaryOut, SavedSlipsOut } from "../lib/types";
 
 function withInterval(value: number | null, interval: [number, number] | null): string {
   if (value === null) return "–";
@@ -49,10 +50,13 @@ function rowKind(row: RegisterRowOut): string {
 
 export default function RegisterPage() {
   const [data, setData] = useState<RegisterOut | null>(null);
+  const [slips, setSlips] = useState<SavedSlipsOut | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    getRegister().then(setData, (e: Error) => setError(e.message));
+    const fail = (e: Error) => setError(e.message);
+    getRegister().then(setData, fail);
+    getSavedSlips().then(setSlips, fail);
   }, []);
 
   return (
@@ -61,14 +65,19 @@ export default function RegisterPage() {
         ← Torna alla tabella
       </Link>
       <h1 style={{ fontSize: 20 }}>Registro delle giocate simulate</h1>
+      {error && <p className="odds-error">Registro non disponibile: {error}</p>}
+
+      <h2 className="section-title">Schedine</h2>
+      {slips && <SavedSlips data={slips} />}
+
+      <h2 className="section-title">Giocate singole</h2>
       <p className="muted">
         Nessun soldo: ogni quota ePlay24 che inserisci finisce qui. Conta come giocata da 1 unità quando il
         value è sopra zero, con l&apos;ultima quota inserita prima dell&apos;inizio. Le quote da controllare
         (value oltre il 15%) restano fuori dai totali. Esito e CLV arrivano da soli con i risultati.
         Dove manca una media di mercato (corner, cartellini, falli, tiri) il value è solo indicativo e
-        non conta come giocata.
+        non conta come giocata. Le schedine non entrano in questi conti.
       </p>
-      {error && <p className="odds-error">Registro non disponibile: {error}</p>}
       {data && (
         <>
           <table style={{ marginBottom: 20 }}>

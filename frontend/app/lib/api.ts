@@ -6,6 +6,8 @@ import type {
   MatchSummaryOut,
   RefreshResultOut,
   RegisterOut,
+  SavedSlipOut,
+  SavedSlipsOut,
 } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -56,4 +58,22 @@ export function saveEplay24Odds(marketOutcomeId: number, odds: number | null): P
 
 export function getRegister(): Promise<RegisterOut> {
   return getJson("/eplay24/register");
+}
+
+export interface SlipLegIn {
+  market_outcome_id: number;
+  eplay24_odds: number | null;
+  probability: number;
+}
+
+export function saveSlip(stake: number, legs: SlipLegIn[]): Promise<SavedSlipOut> {
+  return getJson("/eplay24/slips", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ stake, legs }),
+  });
+}
+
+export function getSavedSlips(): Promise<SavedSlipsOut> {
+  return getJson("/eplay24/slips");
 }

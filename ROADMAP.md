@@ -38,7 +38,7 @@ cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
   passate (v. `BACKTEST_SPEC.md`).
 - 7. ✅ Schedina con numero di partite a scelta (predefinito 3), partite da togliere o
   aggiungere, quota totale, probabilità e margine perso stimato. Restano fuori più
-  selezioni della stessa partita (non sono indipendenti) e il salvataggio della schedina.
+  selezioni della stessa partita (non sono indipendenti).
 - 8. ✅ Scelta più varia (29/12/2026): principale e alternative da famiglie diverse,
   filtro per tipo di mercato, pagina della partita con tutti i mercati.
 - 9. ✅ Tiri e tiri in porta, totali e per squadra (29/12/2026).
@@ -47,6 +47,7 @@ cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
   Da fare: con almeno un centinaio di quote concluse per famiglia, vedere nel registro
   dove il modello funziona.
 - 11. ✅ Quota minima accanto a ogni selezione, con il motivo della scelta (30/12/2026).
+- 12. ✅ Schedina che resta dopo un riavvio e schedine salvate nel registro (30/12/2026).
 - Fonti escluse dall'utente: BSD, FotMob, Understat, OddsPapi.
 
 **✅ Verificato end-to-end con dati reali** (non solo unit test/mock):
@@ -587,22 +588,8 @@ interfacce, senza refactoring del pre-match.
   `test_fixtures_endpoint_lists_scheduled_matches_with_no_analysis_yet`
   (`tests/test_matches_api.py`) riproduce lo stato esatto del bug (zero
   analisi in DB) end-to-end via `TestClient`.
-- ⚠️ **Persistenza lato server della schedina — non implementata, ambiguità
-  reale non risolvibile leggendo la documentazione esistente.** Valutato in
-  questa sessione: la "schedina" oggi non è una lista che l'utente compone
-  (nessun pulsante "aggiungi"/"rimuovi") — è una vista **derivata** dallo
-  stato client (`groupRisk`/`perMatchRisk` in `page.tsx`, "qual è la
-  selezione principale per il livello di rischio scelto, per ogni partita
-  visibile ora"). Persisterla lato server richiederebbe decisioni di
-  prodotto non specificate da nessuna parte: cosa si salva esattamente (le
-  preferenze di rischio? le selezioni risolte in quel momento, che possono
-  cambiare a ogni "AGGIORNA ANALISI"?), e soprattutto **non esiste alcun
-  modello utente/sessione in questo progetto** (nessuna tabella `User`,
-  nessuna autenticazione) — servirebbe inventarne uno da zero solo per capire
-  "di chi" è la schedina da salvare. Il brief non richiede una cronologia
-  scommesse e ROADMAP.md lo trattava già come condizionale ("se servisse").
-  Non implementato autonomamente: è esattamente il tipo di ambiguità che
-  richiede una decisione esplicita, non un'assunzione.
+- ✅ **Persistenza della schedina** — rimandata allora perché mancavano decisioni di
+  prodotto; decisa dall'utente e fatta il 30/12/2026 (v. "Prossimi passi", punto 12).
 - ✅ ~~Rivalutazione colonna ALERT — ancora non sbloccata~~ **— SBLOCCATA in
   una sessione successiva, v. il punto Betfair subito sotto.** Cronaca
   originale (per contesto): Betson (via diretta.it) e livescore.com erano

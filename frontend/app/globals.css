@@ -400,6 +400,7 @@ tbody tr:hover {
   display: block;
   font-size: 12px;
   margin-top: 3px;
+  white-space: nowrap;
 }
 
 .min-odds-reached {
@@ -416,4 +417,24 @@ tbody tr:hover {
   display: block;
   font-size: 12px;
   margin-top: 3px;
+}
+
+.slip-save {
+  border-top: 1px solid var(--panel-border);
+  margin-top: 12px;
+  padding-top: 6px;
+}
+
+.slip-save .refresh-btn {
+  margin-top: 10px;
+  width: 100%;
+}
+
+.slip-warning {
+  color: var(--risk-mid);
+  font-size: 12px;
+}
+
+.saved-slip {
+  margin-bottom: 12px;
 }

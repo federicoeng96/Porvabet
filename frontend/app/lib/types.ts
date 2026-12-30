@@ -139,6 +139,42 @@ export interface FamilySummaryOut {
   favourable: RegisterSummaryOut; // value above zero, indicative ones included
 }
 
+// A slip saved as a simulated bet: it never changes, only its result is read again.
+export interface SlipLegOut {
+  match_id: number;
+  home_team: string;
+  away_team: string;
+  kickoff_utc: string;
+  family: Family;
+  market_label: string;
+  outcome_label: string;
+  odds: number;
+  odds_source: string; // as in SelectionOut.bookmaker_name
+  min_odds: number;
+  below_minimum: boolean;
+  probability: number;
+  played: boolean;
+  won: boolean | null; // null = result not known
+}
+
+export interface SavedSlipOut {
+  id: number;
+  saved_at: string;
+  stake: number;
+  odds: number;
+  probability: number;
+  legs: SlipLegOut[];
+  won: boolean | null; // null = waiting for results
+  profit: number | null;
+}
+
+export interface SavedSlipsOut {
+  slips: SavedSlipOut[];
+  settled: number;
+  staked: number; // on the settled ones
+  profit: number;
+}
+
 export interface RegisterOut {
   rows: RegisterRowOut[];
   bets: RegisterSummaryOut;

@@ -1,0 +1,151 @@
+"""Slips saved as simulated bets: make-believe money, kept apart from the single bets.
+
+A slip is frozen when it is saved. Prices, probabilities and minimum odds are copied
+from what the page showed, so a new analysis or a new price never touches it; only the
+results of its matches are read each time.
+"""
+
+import math
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from app.engine.decision.bet_register import OddsNotAccepted, has_won, is_played, open_prediction
+from app.engine.decision.fair_odds import minimum_odds
+from app.engine.decision.markets import MatchMarket
+from app.engine.decision.risk_level import EPLAY24
+from app.models.enums import MarketFamily
+from app.models.market import Market, MarketOutcome
+from app.models.match import Match
+from app.models.slip import SimulatedSlip, SimulatedSlipLeg
+
+
+@dataclass(frozen=True)
+class ShownLeg:
+    """A selection as the user sees it when pressing the button."""
+
+    market_outcome_id: int
+    eplay24_odds: float | None  # None = not typed: the price of the analysis is used
+    probability: float
+
+
+@dataclass(frozen=True)
+class SlipLegRow:
+    match_id: int
+    home_team: str
+    away_team: str
+    kickoff_utc: datetime
+    family: MarketFamily
+    market_label: str
+    outcome_label: str
+    odds: float
+    odds_source: str
+    min_odds: float
+    probability: float
+    played: bool
+    won: bool | None  # None = result not known
+
+    @property
+    def below_minimum(self) -> bool:
+        return self.odds < self.min_odds
+
+
+@dataclass(frozen=True)
+class SlipRow:
+    id: int
+    saved_at: datetime
+    stake: float
+    legs: list[SlipLegRow]
+
+    @property
+    def odds(self) -> float:
+        return math.prod(leg.odds for leg in self.legs)
+
+    @property
+    def probability(self) -> float:
+        """At most one selection per match, so they are independent."""
+        return math.prod(leg.probability for leg in self.legs)
+
+    @property
+    def won(self) -> bool | None:
+        """One lost selection is enough, whatever the others do."""
+        results = [leg.won for leg in self.legs]
+        if False in results:
+            return False
+        return None if None in results else True
+
+    @property
+    def profit(self) -> float | None:
+        if self.won is None:
+            return None
+        return round(self.stake * self.odds - self.stake, 2) if self.won else -self.stake
+
+
+def save_slip(db: Session, stake: float, legs: list[ShownLeg], now: datetime | None = None) -> SlipRow:
+    now = now or datetime.now(UTC)
+    rows, matches = [], set()
+    for leg in legs:
+        prediction, match = open_prediction(db, leg.market_outcome_id, now)
+        if not math.isclose(prediction.probability, leg.probability, rel_tol=1e-9):
+            raise OddsNotAccepted("L'analisi è cambiata da quando hai aperto la pagina: ricaricala e riprova.")
+        if match.id in matches:
+            raise OddsNotAccepted("Una schedina può avere una sola selezione per partita.")
+        matches.add(match.id)
+        category = db.scalar(
+            select(Market.category)
+            .join(MarketOutcome, MarketOutcome.market_id == Market.id)
+            .where(MarketOutcome.id == leg.market_outcome_id)
+        )
+        typed = leg.eplay24_odds is not None
+        rows.append(
+            SimulatedSlipLeg(
+                market_outcome_id=leg.market_outcome_id,
+                odds=leg.eplay24_odds if typed else prediction.bookmaker_odds,
+                odds_source=EPLAY24 if typed else prediction.bookmaker_name,
+                min_odds=minimum_odds(prediction.probability, MatchMarket(category).family),
+                probability=prediction.probability,
+            )
+        )
+    slip = SimulatedSlip(saved_at=now, stake=round(stake, 2), legs=rows)
+    db.add(slip)
+    db.flush()
+    return _row(db, slip)
+
+
+def saved_slips(db: Session) -> list[SlipRow]:
+    """Latest first."""
+    query = select(SimulatedSlip).options(selectinload(SimulatedSlip.legs)).order_by(SimulatedSlip.id.desc())
+    return [_row(db, slip) for slip in db.scalars(query)]
+
+
+def _row(db: Session, slip: SimulatedSlip) -> SlipRow:
+    found = db.execute(
+        select(MarketOutcome, Market, Match)
+        .join(Market, Market.id == MarketOutcome.market_id)
+        .join(Match, Match.id == Market.match_id)
+        .where(MarketOutcome.id.in_([leg.market_outcome_id for leg in slip.legs]))
+    )
+    outcomes = {outcome.id: (outcome, market, match) for outcome, market, match in found}
+    legs = []
+    for leg in slip.legs:
+        outcome, market, match = outcomes[leg.market_outcome_id]
+        legs.append(
+            SlipLegRow(
+                match_id=match.id,
+                home_team=match.home_team.name,
+                away_team=match.away_team.name,
+                kickoff_utc=match.kickoff_utc,
+                family=MatchMarket(market.category).family,
+                market_label=market.label,
+                outcome_label=outcome.code,
+                odds=leg.odds,
+                odds_source=leg.odds_source,
+                min_odds=leg.min_odds,
+                probability=leg.probability,
+                played=is_played(match),
+                won=has_won(db, market, outcome.code, match),
+            )
+        )
+    return SlipRow(id=slip.id, saved_at=slip.saved_at, stake=slip.stake, legs=legs)

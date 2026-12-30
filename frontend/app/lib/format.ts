@@ -11,6 +11,11 @@ export function formatDateTime(iso: string | null): string {
   });
 }
 
+// "12,50 €" also with "12.5".
+export function euros(value: number): string {
+  return value.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
+}
+
 export function percent(value: number): string {
   return `${(value * 100).toFixed(1).replace("-0.0", "0.0")}%`;
 }

@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
@@ -12,6 +12,7 @@ from app.engine.decision.bet_register import (
     save_odds,
     summarize,
 )
+from app.engine.decision.slip_register import ShownLeg, save_slip, saved_slips
 from app.models.enums import MarketFamily
 
 router = APIRouter(prefix="/eplay24", tags=["eplay24"])
@@ -72,6 +73,58 @@ class RegisterOut(BaseModel):
     families: list[FamilySummaryOut]
 
 
+class SlipLegIn(BaseModel):
+    """What the page shows: the slip is saved with exactly these numbers, or not at all."""
+
+    market_outcome_id: int
+    eplay24_odds: float | None = Field(gt=1, le=1000)
+    probability: float
+
+
+class SlipIn(BaseModel):
+    stake: float = Field(ge=0.01, le=100_000)  # make-believe money
+    legs: list[SlipLegIn] = Field(min_length=1, max_length=50)
+
+
+class SlipLegOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    match_id: int
+    home_team: str
+    away_team: str
+    kickoff_utc: datetime
+    family: MarketFamily
+    market_label: str
+    outcome_label: str
+    odds: float
+    odds_source: str
+    min_odds: float
+    below_minimum: bool
+    probability: float
+    played: bool
+    won: bool | None
+
+
+class SlipOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    saved_at: datetime
+    stake: float
+    odds: float
+    probability: float
+    legs: list[SlipLegOut]
+    won: bool | None  # None = waiting for results
+    profit: float | None
+
+
+class SlipsOut(BaseModel):
+    slips: list[SlipOut]
+    settled: int
+    staked: float  # on the settled ones
+    profit: float
+
+
 @router.post("/odds", response_model=OddsOut)
 def enter_odds(payload: OddsIn, db: Session = Depends(get_db)):
     try:
@@ -98,6 +151,28 @@ def get_register(db: Session = Depends(get_db)):
             )
             for family in MarketFamily
         ],
+    )
+
+
+@router.post("/slips", response_model=SlipOut)
+def enter_slip(payload: SlipIn, db: Session = Depends(get_db)):
+    try:
+        slip = save_slip(db, payload.stake, [ShownLeg(**vars(leg)) for leg in payload.legs])
+    except OddsNotAccepted as exc:
+        raise HTTPException(409, str(exc)) from exc
+    db.commit()
+    return slip
+
+
+@router.get("/slips", response_model=SlipsOut)
+def get_slips(db: Session = Depends(get_db)):
+    slips = saved_slips(db)
+    settled = [s for s in slips if s.won is not None]
+    return SlipsOut(
+        slips=slips,
+        settled=len(settled),
+        staked=round(sum(s.stake for s in settled), 2),
+        profit=round(sum(s.profit for s in settled), 2),
     )
 
 

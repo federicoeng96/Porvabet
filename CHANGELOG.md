@@ -1031,3 +1031,12 @@ completi — è un indice.
     nella norma, convenienza da verificare".
   - Il value è verde solo se la quota raggiunge il minimo.
   - Con quote Bet365 il minimo si raggiungeva circa una volta ogni 150 partite.
+- **30/12/2026 — schedina salvata.**
+  - La schedina, il livello di rischio e il filtro restano dopo un ricarico, l'apertura di
+    una partita o un riavvio (memoria del browser). Una quota inserita non scambia più le
+    partite della scelta automatica.
+  - "Salva come giocata simulata" con importo finto: nuove tabelle `simulated_slips` e
+    `simulated_slip_legs` (migration `d4f1b6c82e35`). Quote, probabilità e quote minime
+    sono copiate al salvataggio e non cambiano più.
+  - Registro diviso in "Schedine" e "Giocate singole", con conti separati.
+  - Avviso se una selezione è sotto la quota minima.
