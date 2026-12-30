@@ -1107,3 +1107,10 @@ completi — è un indice.
   - Senza un sito completo il conto è "provvisorio", con le quote tipiche dove mancano.
   - Il registro salva e mostra il bookmaker (migration `d7b3f0c62e95`); le schedine di prima con
     quote ePlay24 restano a ePlay24.
+- **30/12/2026 — chi paga meglio e da quale bookmaker partire.**
+  - Quota tipica stimata per bookmaker e tipo di mercato, dalle quote inserite a mano. Prima ce
+    n'era una sola, uguale per tutti: resta per la fascia di rischio.
+  - Pagina "Confronto bookmaker": sette tipi di mercato, con i corner totali separati da quelli di
+    squadra, e chi paga meglio. Sotto le 10 quote "pochi dati".
+  - "Parti da Sisal: di solito qui paga circa 1,12" accanto alle proposte senza quote.
+  - Il conto provvisorio della schedina usa la quota tipica di quel bookmaker, quando è nota.

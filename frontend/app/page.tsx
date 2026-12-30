@@ -7,6 +7,7 @@ import DataStatus from "./components/DataStatus";
 import Proposal from "./components/Proposal";
 import RiskPill from "./components/RiskPill";
 import TableControls from "./components/TableControls";
+import { TooFewPrices } from "./components/WhereToStart";
 import { analyzeMatchesBatch, listFixtures } from "./lib/api";
 import { choiceOf } from "./lib/choices";
 import { EMPTY_BAND, formatDayTime } from "./lib/format";
@@ -67,6 +68,9 @@ export default function HomePage() {
           <Link className="link-back" href="/registro">
             Registro giocate simulate
           </Link>
+          <Link className="link-back" href="/confronto">
+            Confronto bookmaker
+          </Link>
           <Link className="link-back" href="/impostazioni">
             Impostazioni
           </Link>
@@ -85,6 +89,9 @@ export default function HomePage() {
 
       {ready && !loading && !error && matches.length === 0 && (
         <p>Nessuna partita analizzata: premi AGGIORNA ANALISI.</p>
+      )}
+      {ready && !loading && !error && matches.length > 0 && (
+        <TooFewPrices typed={typedOdds} />
       )}
       {ready && !loading && !error && matches.length > 0 && (
         <div className="layout">

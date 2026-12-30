@@ -1,5 +1,5 @@
 import { isOutOfBand } from "./odds";
-import type { Family, MatchDetailOut, RiskBandOut, SelectionOut } from "./types";
+import type { Family, MatchDetailOut, PriceFamily, RiskBandOut, SelectionOut } from "./types";
 
 export type FamilyFilter = Family | "ALL";
 
@@ -10,6 +10,18 @@ export const FAMILIES: { family: Family; name: string }[] = [
   { family: "CARDS", name: "Cartellini" },
   { family: "FOULS", name: "Falli" },
   { family: "SHOTS", name: "Tiri" },
+];
+
+// The rows of the comparison: the corners of one team are priced on their own.
+export const PRICE_FAMILIES: { family: PriceFamily; name: string }[] = [
+  { family: "RESULT", name: "Risultato" },
+  { family: "GOALS", name: "Gol" },
+  { family: "CORNERS", name: "Corner totali" },
+  { family: "TEAM_CORNERS", name: "Corner di squadra" },
+  { family: "CARDS", name: "Cartellini" },
+  { family: "FOULS", name: "Falli" },
+  { family: "SHOTS", name: "Tiri" },
+  { family: "ALL", name: "Tutte insieme" },
 ];
 
 // Where the count used here and the bookmaker's can differ (DATA_SOURCES.md, "Regole di

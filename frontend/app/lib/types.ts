@@ -25,6 +25,28 @@ export interface BookmakerOut {
   used: boolean; // it has prices, so it can't be deleted
 }
 
+// The kinds of bet the sites are compared on. ALL = every price together.
+export type PriceFamily = Family | "TEAM_CORNERS" | "ALL";
+
+export interface SitePricesOut {
+  bookmaker_id: number;
+  count: number; // prices typed in
+  power: number | null; // it usually pays fair_odds ** power; null = too few prices
+  typical_odds: number | null; // when the fair odds are the ones of the family
+}
+
+export interface FamilyComparisonOut {
+  family: PriceFamily;
+  fair_odds: number | null;
+  sites: SitePricesOut[]; // the active ones
+  best: number[]; // the sites that pay most; empty = too few prices to say
+}
+
+export interface ComparisonOut {
+  min_prices: number;
+  families: FamilyComparisonOut[];
+}
+
 // What the user last wrote about a selection on one site.
 export interface TypedPriceOut {
   bookmaker_id: number;
@@ -35,6 +57,7 @@ export interface TypedPriceOut {
 export interface SelectionOut {
   market_outcome_id: number;
   prices: TypedPriceOut[]; // only the active sites
+  price_family: PriceFamily; // never "ALL"
   family: Family;
   market_category: string;
   market_label: string;

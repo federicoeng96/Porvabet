@@ -82,7 +82,8 @@ class SlipLegIn(BaseModel):
     """What the page shows: the slip is saved with exactly these numbers, or not at all."""
 
     market_outcome_id: int
-    odds: float | None = Field(gt=1, le=1000)  # None: not typed in
+    odds: float = Field(gt=1, le=1000)
+    typed: bool  # False: the typical price stands in for the one of the site
     probability: float
 
 

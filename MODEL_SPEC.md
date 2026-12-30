@@ -263,6 +263,26 @@ prima c'era solo ePlay24, e le sue quote sono rimaste sue: migration `c4e8a1b97d
 - Una quota fuori dalla fascia del livello mostra "fuori fascia". La selezione non
   cambia finché non si preme AGGIORNA ANALISI.
 
+## Quanto paga di solito ogni bookmaker
+
+`app/engine/decision/bookmaker_comparison.py`, dalle sole quote inserite a mano (l'ultima per
+selezione e bookmaker, escluse quelle oltre +15%). Non cambia probabilità, fasce o scelte.
+
+- Per ogni quota: `potenza = ln(quota) / ln(quota giusta)`. Vale 1 se paga il giusto, meno se paga
+  meno; come per la quota stimata, toglie di più alle quote alte.
+- **Quota tipica** di un bookmaker in una famiglia: `quota giusta ^ potenza mediana`. La mediana
+  non si sposta per un errore di battitura. Servono almeno 10 quote (`MIN_PRICES`), altrimenti
+  "pochi dati".
+- **Famiglie**: risultato, gol, corner totali, corner di squadra, cartellini, falli, tiri (con quelli
+  in porta), più "tutte insieme".
+- **Chi paga meglio**: la potenza più alta tra almeno due bookmaker con abbastanza quote. La tabella
+  li mostra sullo stesso esempio, la quota giusta mediana della famiglia.
+- **Da dove partire**: il primo della famiglia tra i siti senza risposta; con pochi dati, il primo
+  su tutte insieme.
+- **Limite**: la quota giusta è la nostra. Un errore del modello sposta tutti allo stesso modo se
+  le selezioni sono le stesse, altrimenti può favorire un sito. Con poco più di 10 quote le
+  differenze piccole possono essere un caso.
+
 ## Schedina
 
 `frontend/app/lib/slip.ts`. Una selezione per partita: gli esiti sono indipendenti e tutto
@@ -273,7 +293,8 @@ si moltiplica.
   migliore è quello con la quota totale più alta; uno con una quota oltre +15% viene dopo gli
   altri. Riquadro, colori delle selezioni e salvataggio usano quel sito.
 - **Conto provvisorio**: se nessun sito è completo, quello con più quote inserite (tra chi non
-  manca di una selezione), con la quota tipica al posto delle altre. Non è un confronto.
+  manca di una selezione), con la quota tipica al posto delle altre: quella di quel sito se è nota, altrimenti la
+  generale. Non è un confronto.
 
 - **Scelta automatica**: la selezione principale di 3 partite, quelle con la perdita stimata più bassa. Prima le
   partite con una media di mercato; in fondo le quote da controllare. Una quota scritta
@@ -334,8 +355,8 @@ bookmaker**. Il vecchio punteggio a sette pesi è stato tolto.
   livello più alto. Sotto 1,10 non c'è livello.
 - **Quota stimata**: quota equa ridotta del margine tipico, 6,7% (`typical_margin`,
   misurato sulle quote medie over/under 2.5 del 2025/26 e 2026/27). Come fanno i
-  bookmaker, toglie di più alle quote alte. Quanto somigli alle quote vere di ePlay24
-  su questi mercati non è verificabile: conta solo per scegliere la fascia.
+  bookmaker, toglie di più alle quote alte. Conta solo per scegliere la fascia:
+  quanto paga davvero ogni bookmaker lo dice il confronto qui sotto.
 - **Famiglie**: Risultato (1X2, doppia chance), Gol, Corner, Cartellini, Falli, Tiri. Le
   selezioni si calcolano con il filtro su "Tutti" e dentro ogni famiglia.
 - **Scelta nella fascia** (`app/engine/decision/selection.py`), nell'ordine:

@@ -23,7 +23,8 @@ export default function SaveSlip({
   const siteId = play.site?.id ?? null;
   const legs = items.map(({ selection }, i) => ({
     market_outcome_id: selection.market_outcome_id,
-    odds: play.prices[i].site ? play.prices[i].odds : null,
+    odds: play.prices[i].odds,
+    typed: play.prices[i].site !== null,
     probability: selection.probability,
   }));
   const current = JSON.stringify([stake, siteId, legs]);

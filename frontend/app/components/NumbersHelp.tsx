@@ -24,6 +24,10 @@ export default function NumbersHelp() {
         <span className="edge-grey">Nessun vantaggio</span>: paga ancora meno, e il vantaggio è del bookmaker.
       </p>
       <p>
+        <strong>Parti da…</strong>: il bookmaker che di solito paga di più quel tipo di mercato, secondo le quote che
+        hai scritto finora. È un consiglio su dove guardare prima, non una quota vera.
+      </p>
+      <p>
         <strong>La migliore delle 3</strong>: quella con il vantaggio più alto, tra le proposte con la quota scritta.
       </p>
       <p>

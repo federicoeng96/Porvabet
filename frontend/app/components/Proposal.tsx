@@ -5,6 +5,7 @@ import AlertPopover from "./AlertPopover";
 import { PriceEdge } from "./EdgeText";
 import OddsFields from "./OddsFields";
 import PriceLine from "./PriceLine";
+import WhereToStart from "./WhereToStart";
 
 // One of the selections proposed for a match, with its own prices.
 export default function Proposal({
@@ -36,6 +37,7 @@ export default function Proposal({
         <AlertPopover selection={selection} />
         <PriceLine selection={selection} price={price} />
         {isMain && <span className="reason">Perché: {REASONS[selection.reason]}</span>}
+        <WhereToStart selection={selection} typed={typed} />
       </div>
       <OddsFields selection={selection} typed={typed} onChange={onChange} band={band} />
       <div className="proposal-edge">

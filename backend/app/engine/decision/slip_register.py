@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.engine.decision.bet_register import OddsNotAccepted, has_won, is_played, open_prediction
 from app.engine.decision.markets import MatchMarket
+from app.engine.decision.risk_level import ESTIMATED
 from app.engine.decision.value import EdgeGrade, edge_grade, expected_value
 from app.models.bookmaker import Bookmaker
 from app.models.enums import MarketFamily
@@ -28,7 +29,8 @@ class ShownLeg:
     """A selection as the user sees it when pressing the button."""
 
     market_outcome_id: int
-    odds: float | None  # the price of the slip's site. None = not typed: the typical one is used
+    odds: float
+    typed: bool  # False = not the site's own price, but the typical one shown in its place
     probability: float
 
 
@@ -97,7 +99,7 @@ def save_slip(
     db: Session, stake: float, bookmaker_id: int | None, legs: list[ShownLeg], now: datetime | None = None
 ) -> SlipRow:
     now = now or datetime.now(UTC)
-    has_prices = any(leg.odds is not None for leg in legs)
+    has_prices = any(leg.typed for leg in legs)
     bookmaker = db.get(Bookmaker, bookmaker_id) if bookmaker_id is not None and has_prices else None
     if has_prices and bookmaker is None:
         raise OddsNotAccepted("Il bookmaker della schedina non c'è più: ricarica la pagina.")
@@ -109,12 +111,12 @@ def save_slip(
         if match.id in matches:
             raise OddsNotAccepted("Una schedina può avere una sola selezione per partita.")
         matches.add(match.id)
-        typed = leg.odds is not None
+        usual = leg.odds == prediction.typical_odds
         rows.append(
             SimulatedSlipLeg(
                 market_outcome_id=leg.market_outcome_id,
-                odds=leg.odds if typed else prediction.typical_odds,
-                odds_source=bookmaker.name if typed else prediction.typical_source,
+                odds=leg.odds,
+                odds_source=bookmaker.name if leg.typed else prediction.typical_source if usual else ESTIMATED,
                 probability=prediction.probability,
                 verified=prediction.market_probability is not None,
             )

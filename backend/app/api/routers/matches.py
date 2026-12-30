@@ -7,6 +7,7 @@ from app.config import settings
 from app.engine.decision import analysis_runner
 from app.engine.decision.analysis_runner import InsufficientDataError, run_analysis_for_match
 from app.engine.decision.bet_register import last_odds, market_of
+from app.engine.decision.bookmaker_comparison import price_family
 from app.engine.decision.count_markets import UNRELIABLE_MARKETS
 from app.engine.decision.markets import MARKETS, MatchMarket
 from app.engine.decision.risk_level import risk_band
@@ -49,6 +50,7 @@ def _selections_out(db: Session, rows: list[tuple[Prediction, MarketOutcome, Mar
                     TypedPriceOut(bookmaker_id=p.bookmaker_id, odds=p.decimal_odds, entered_at=p.entered_at)
                     for p in typed.get(outcome.id, [])
                 ],
+                price_family=price_family(market),
                 family=MatchMarket(market.category).family,
                 market_category=market.category.value,
                 market_label=market.label,

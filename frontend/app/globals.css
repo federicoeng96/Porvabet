@@ -438,11 +438,11 @@ tbody tr:hover {
   }
 
   .container:has(.slip-summary) {
-    padding-bottom: 240px;
+    padding-bottom: 270px;
   }
 
   html:has(.slip-summary) {
-    scroll-padding-bottom: 240px; /* a field reached with Enter is not hidden behind it */
+    scroll-padding-bottom: 270px; /* a field reached with Enter is not hidden behind it */
   }
 }
 
@@ -626,6 +626,17 @@ tbody tr:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.where-to-start {
+  color: var(--muted);
+  display: block;
+  font-size: 12px;
+  margin-top: 3px;
+}
+
+.where-to-start strong {
+  color: var(--text);
 }
 
 .odds-field-best .odds-input {

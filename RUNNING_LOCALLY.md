@@ -122,12 +122,32 @@ le alternative. Ognuna ha un riquadro per ogni bookmaker acceso, tutti facoltati
    linee che in passato hanno sbagliato: il sito non le propone mai da solo.
 
 **Attenzione a come si conta.** Il regolamento del bookmaker può essere diverso dai dati del
-sito, e cambiare da un bookmaker all'altro: rosso e doppio giallo, cartellini in panchina, pali e tiri ribattuti, corner non
-battuti. La nota "Come si conta" è in cima a ogni riquadro; i dettagli in `DATA_SOURCES.md`.
+sito, e cambiare da un bookmaker all'altro: rosso e doppio giallo, cartellini in panchina, pali e
+tiri ribattuti, corner non battuti. La nota "Come si conta" è in cima a ogni riquadro; i dettagli in `DATA_SOURCES.md`.
 
 **Tante quote insieme?** In alto a destra apri **Inserimento veloce quote**: trovi in elenco
-tutte le selezioni del giorno, alternative comprese, con lo stesso uso di **Invio**. Giorno, livello di rischio e tipo di mercato si cambiano in alto; gli
-ultimi due sono gli stessi della tabella.
+tutte le selezioni del giorno, alternative comprese, con lo stesso uso di **Invio**. Giorno, livello
+di rischio e tipo di mercato si cambiano in alto; gli ultimi due sono gli stessi della tabella.
+
+### Da quale bookmaker partire
+
+Prima che tu cerchi una quota, accanto alla proposta leggi per esempio:
+
+> Parti da **Sisal**: di solito qui paga circa 1,12 (Betsson 1,10 · ePlay24 1,04).
+
+Sono stime, fatte solo con le quote che hai scritto tu. Spariscono appena inserisci una quota; se
+scrivi **no** su Sisal, il consiglio passa al bookmaker dopo.
+
+In alto a destra apri **Confronto bookmaker**: una riga per tipo di mercato (risultato, gol,
+corner totali, corner di squadra, cartellini, falli, tiri), quanto paga di solito ognuno a parità
+di quota giusta e **chi paga meglio**.
+
+- Sotto le **10 quote** leggi "pochi dati". Per dire chi paga meglio servono due bookmaker con
+  almeno 10 quote.
+- Se i dati bastano solo mettendo insieme tutti i mercati, il consiglio diventa "in generale paga
+  di più". Se non bastano nemmeno così, sopra la tabella leggi "Ancora pochi dati".
+- Il confronto è più giusto se scrivi le quote delle **stesse selezioni** su tutti i bookmaker.
+- Le quote da controllare (oltre +15%) non contano.
 
 ### La schedina
 
@@ -155,7 +175,8 @@ con le sue quote e basta, e usa il migliore: "Sisal: incassi 12,88 € · ePlay2
 - "Controlla la quota" (sopra +15%) vale solo per le singole quote: il totale può superarlo,
   perché i vantaggi si moltiplicano. Se il conto usa una quota da controllare il sito lo scrive.
 - Finché nessun sito ha tutte le quote leggi **"Conto provvisorio"**: al posto di quelle che
-  mancano c'è la quota tipica. Serve solo a farsi un'idea.
+  mancano c'è la quota tipica (quella di quel sito, se ha abbastanza quote per stimarla). Serve
+  solo a farsi un'idea.
 
 **Crea la schedina migliore**: scegli il **numero di partite** e premi il pulsante.
 

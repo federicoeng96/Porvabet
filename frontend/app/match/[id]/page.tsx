@@ -10,6 +10,7 @@ import NumbersHelp from "../../components/NumbersHelp";
 import OddsFields from "../../components/OddsFields";
 import PriceLine from "../../components/PriceLine";
 import RiskPill from "../../components/RiskPill";
+import WhereToStart from "../../components/WhereToStart";
 import { PriceEdge } from "../../components/EdgeText";
 import { analyzeMatch, getMatchDetail } from "../../lib/api";
 import { choiceOf, FAMILIES, type FamilyFilter as Filter } from "../../lib/choices";
@@ -61,6 +62,7 @@ export default function MatchDetailPage() {
           {withComma(sel.market_label)} — {outcomeName(sel.outcome_label)}
         </div>
         <PriceLine selection={sel} price={priceOf(sel, typedOdds)} />
+        <WhereToStart selection={sel} typed={typedOdds} />
         <div className="field-row">
           <OddsFields selection={sel} typed={typedOdds} onChange={changeOdds} band={band} />
           <PriceEdge price={priceOf(sel, typedOdds)} />

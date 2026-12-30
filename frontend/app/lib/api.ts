@@ -1,6 +1,7 @@
 import type {
   BatchRefreshResultOut,
   BookmakerOut,
+  ComparisonOut,
   DataStatusOut,
   MatchDetailOut,
   MatchSummaryOut,
@@ -58,6 +59,11 @@ export function getBookmakers(): Promise<BookmakerOut[]> {
   return getJson("/bookmakers");
 }
 
+// What each site usually pays, from the prices typed in.
+export function getComparison(): Promise<ComparisonOut> {
+  return getJson("/bookmakers/comparison");
+}
+
 export function addBookmaker(name: string): Promise<BookmakerOut> {
   return send("POST", "/bookmakers", { name });
 }
@@ -86,7 +92,8 @@ export function getRegister(): Promise<RegisterOut> {
 
 export interface SlipLegIn {
   market_outcome_id: number;
-  odds: number | null; // null = not typed in: the typical price is used
+  odds: number;
+  typed: boolean; // false = the typical price, in place of the one of the site
   probability: number;
 }
 

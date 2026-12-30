@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { getBookmakers } from "./api";
-import type { BookmakerOut, RiskBandOut, SelectionOut } from "./types";
+import { getBookmakers, getComparison } from "./api";
+import type { BookmakerOut, ComparisonOut, PriceFamily, RiskBandOut, SelectionOut } from "./types";
 
 // Above this the price is usually a typo or out of date (same limit as
 // MAX_PLAUSIBLE_VALUE in value.py).
@@ -19,6 +19,7 @@ export interface OddsEntry {
 export interface TypedOdds {
   sites: BookmakerOut[]; // the active ones, in the order of the settings
   entries: Record<string, OddsEntry>; // changed on this page, by selection and site
+  comparison: ComparisonOut | null; // what the sites usually pay; null until it arrives
 }
 
 export type ChangeOdds = (sel: SelectionOut, siteId: number, change: Partial<OddsEntry>) => void;
@@ -26,13 +27,15 @@ export type ChangeOdds = (sel: SelectionOut, siteId: number, change: Partial<Odd
 const keyOf = (sel: SelectionOut, siteId: number) => `${sel.market_outcome_id}:${siteId}`;
 
 export function useTypedOdds(): [TypedOdds, ChangeOdds] {
-  const [typed, setTyped] = useState<TypedOdds>({ sites: [], entries: {} });
+  const [typed, setTyped] = useState<TypedOdds>({ sites: [], entries: {}, comparison: null });
 
   useEffect(() => {
+    const ignore = () => undefined; // an unreachable backend is already reported by the page itself
     getBookmakers().then(
       (all) => setTyped((prev) => ({ ...prev, sites: all.filter((site) => site.active) })),
-      () => undefined // an unreachable backend is already reported by the page itself
+      ignore
     );
+    getComparison().then((comparison) => setTyped((prev) => ({ ...prev, comparison })), ignore);
   }, []);
 
   const change = useCallback<ChangeOdds>((sel, siteId, part) => {
@@ -66,7 +69,7 @@ export function gradeOf(value: number, yellowMaxLoss: number): Grade {
 
 export interface Price {
   odds: number;
-  source: string; // the name of the site, or as in SelectionOut.typical_source
+  source: string; // the name of the site, "Market Average" or "stimata"
   site: BookmakerOut | null; // null = nobody typed it in: it is the typical price
   value: number; // the advantage: probability x odds - 1
   grade: Grade;
@@ -97,7 +100,43 @@ export function typedPrices(sel: SelectionOut, typed: TypedOdds): Price[] {
   return typed.sites.flatMap((site) => sitePrice(sel, site, typed) ?? []);
 }
 
-export const typicalPrice = (sel: SelectionOut): Price => priceAt(sel, sel.typical_odds, sel.typical_source, null);
+// What a site usually pays for a kind of bet, on this selection. Null = too few prices.
+// Same count as `typical_odds` in bookmaker_comparison.py.
+export function usualOdds(sel: SelectionOut, siteId: number, family: PriceFamily, typed: TypedOdds): number | null {
+  const prices = typed.comparison?.families.find((f) => f.family === family)?.sites;
+  const power = prices?.find((s) => s.bookmaker_id === siteId)?.power ?? null;
+  return power === null ? null : Math.max(1.01, Math.round(sel.fair_odds ** power * 100) / 100);
+}
+
+// The typical price of all the bookmakers, or of one of them when enough of its prices are
+// known.
+export function typicalPrice(sel: SelectionOut, typed: TypedOdds, site?: BookmakerOut): Price {
+  const usual = site ? usualOdds(sel, site.id, sel.price_family, typed) : null;
+  return usual === null ? priceAt(sel, sel.typical_odds, sel.typical_source, null) : priceAt(sel, usual, "stimata", null);
+}
+
+export interface StartingSite {
+  usual: { site: BookmakerOut; odds: number }[]; // the one to start from first
+  fromAll: boolean; // the prices of this kind of bet are too few: all of them were used
+}
+
+// Where to look first for a price: the site that usually pays most for this kind of bet, among
+// the ones still without an answer. Null when a price is already there or little is known.
+export function startingSite(sel: SelectionOut, typed: TypedOdds): StartingSite | null {
+  if (typedPrices(sel, typed).length > 0) return null;
+  const open = typed.sites.filter((site) => oddsEntry(sel, site.id, typed).quote === null);
+  for (const family of [sel.price_family, "ALL"] as const) {
+    const usual = open
+      .flatMap((site) => {
+        const odds = usualOdds(sel, site.id, family, typed);
+        return odds === null ? [] : [{ site, odds }];
+      })
+      .sort((a, b) => b.odds - a.odds);
+    const compared = typed.comparison?.families.find((f) => f.family === family)?.best.length;
+    if (compared && usual.length > 0) return { usual, fromAll: family === "ALL" };
+  }
+  return null;
+}
 
 // The highest price typed in, or the typical one when there is none. A price to check counts
 // only if there is no other, as in `best_price` of bet_register.py.
@@ -105,7 +144,7 @@ export function priceOf(sel: SelectionOut, typed: TypedOdds): Price {
   const [best] = typedPrices(sel, typed).sort(
     (a, b) => Number(a.checkOdds) - Number(b.checkOdds) || b.odds - a.odds
   );
-  return best ?? typicalPrice(sel);
+  return best ?? typicalPrice(sel, typed);
 }
 
 // Among the selections with a price, the one with the highest advantage. A price to check

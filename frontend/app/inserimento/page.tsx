@@ -5,6 +5,7 @@ import { useState } from "react";
 import OddsFields from "../components/OddsFields";
 import PriceLine from "../components/PriceLine";
 import TableControls from "../components/TableControls";
+import WhereToStart, { TooFewPrices } from "../components/WhereToStart";
 import { PriceEdge } from "../components/EdgeText";
 import { choiceOf } from "../lib/choices";
 import { outcomeName, withComma } from "../lib/format";
@@ -58,6 +59,7 @@ export default function QuickEntryPage() {
       )}
       {ready && !loading && !error && matches.length > 0 && (
         <>
+          <TooFewPrices typed={typedOdds} />
           <div className="entry-bar">
             <label>
               Giorno{" "}
@@ -104,6 +106,7 @@ export default function QuickEntryPage() {
                         {!isMain && <span className="muted">oppure </span>}
                         {withComma(selection.market_label)} · <strong>{outcomeName(selection.outcome_label)}</strong>
                         <PriceLine selection={selection} price={priceOf(selection, typedOdds)} />
+                        <WhereToStart selection={selection} typed={typedOdds} />
                       </td>
                       <td>
                         <OddsFields

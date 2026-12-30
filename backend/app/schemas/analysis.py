@@ -23,6 +23,7 @@ class TypedPriceOut(BaseModel):
 class SelectionOut(BaseModel):
     market_outcome_id: int
     prices: list[TypedPriceOut] = []  # only the active sites (see bet_register.py)
+    price_family: str  # as in bookmaker_comparison.py
     family: MarketFamily
     market_category: str
     market_label: str

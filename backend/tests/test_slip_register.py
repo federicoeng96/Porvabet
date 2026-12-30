@@ -64,7 +64,8 @@ def _play(db, name: str, home_goals: int, away_goals: int) -> None:
 def _leg(prediction: Prediction, odds: float | None) -> dict:
     return {
         "market_outcome_id": prediction.market_outcome_id,
-        "odds": odds,
+        "odds": prediction.typical_odds if odds is None else odds,
+        "typed": odds is not None,
         "probability": prediction.probability,
     }
 
@@ -220,12 +221,16 @@ def test_the_site_of_the_slip_is_saved_with_it(db_session, matches, client):  # 
     over = _prediction(db_session, matches["second"], "OVER")
     slip = _save(client, [_leg(home, 2.1), _leg(over, None)], bookmaker="Sisal").json()
     assert (slip["bookmaker"], [leg["odds_source"] for leg in slip["legs"]]) == ("Sisal", ["Sisal", "stimata"])
+    # What the site usually pays, learned from its other prices, is still an estimate.
+    usually = _leg(over, None) | {"odds": 1.55}
+    (_, leg) = _save(client, [_leg(home, 2.1), usually], bookmaker="Sisal").json()["legs"]
+    assert (leg["odds"], leg["odds_source"]) == (1.55, "stimata")
     # With typical prices only it was not played anywhere.
     assert _save(client, [_leg(home, None)], bookmaker="Sisal").json()["bookmaker"] is None
     # Prices of nobody.
     assert _save(client, [_leg(home, 2.1)], bookmaker=None).status_code == 409
     client.patch(f"/bookmakers/{site(db_session, 'Sisal')}", json={"active": False})
-    assert client.get("/register/slips").json()["slips"][1]["bookmaker"] == "Sisal"
+    assert client.get("/register/slips").json()["slips"][-1]["bookmaker"] == "Sisal"
 
 
 def test_what_cannot_be_saved(db_session, matches, client):  # noqa: F811

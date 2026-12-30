@@ -171,7 +171,7 @@ export function playOf(items: SlipItem[], typed: TypedOdds): Play {
     .filter(({ notThere, missing }) => notThere.length === 0 && missing.length < items.length)
     .sort((a, b) => a.missing.length - b.missing.length);
   const chosen = complete ? best : started;
-  const prices = items.map(({ selection }, i) => chosen?.prices[i] ?? typicalPrice(selection));
+  const prices = items.map(({ selection }, i) => chosen?.prices[i] ?? typicalPrice(selection, typed, chosen?.site));
   return { site: chosen?.site ?? null, complete, prices, totals: totalsOf(items, prices) };
 }
 

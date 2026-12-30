@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
+from app.engine.decision.bookmaker_comparison import MIN_PRICES, compare_bookmakers
 from app.engine.decision.bookmakers import (
     BookmakerNotAccepted,
     add_bookmaker,
@@ -29,6 +30,34 @@ class NewBookmaker(BaseModel):
 
 class BookmakerChange(BaseModel):
     active: bool
+
+
+class SitePricesOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    bookmaker_id: int
+    count: int
+    power: float | None  # its usual odds are fair_odds ** power; None = too few prices
+    typical_odds: float | None  # on the fair odds of the family
+
+
+class FamilyComparisonOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    family: str  # as in SelectionOut.price_family, or "ALL"
+    fair_odds: float | None
+    sites: list[SitePricesOut]  # only the active ones
+    best: list[int]  # empty = too few prices to say
+
+
+class ComparisonOut(BaseModel):
+    min_prices: int
+    families: list[FamilyComparisonOut]
+
+
+@router.get("/comparison", response_model=ComparisonOut)
+def get_comparison(db: Session = Depends(get_db)):
+    return ComparisonOut(min_prices=MIN_PRICES, families=compare_bookmakers(db))
 
 
 @router.get("", response_model=list[BookmakerOut])
