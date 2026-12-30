@@ -1064,3 +1064,12 @@ completi — è un indice.
     La schedina aperta riparte una volta dalla scelta automatica; quelle salvate non cambiano.
   - Con la finestra stretta tabella e inserimento veloce diventano schede: niente scorrimento
     di lato.
+- **30/12/2026 — dati sui giocatori da BSD, in prova.**
+  - Licenza e termini riletti: niente vieta l'uso personale (`DATA_SOURCES.md`).
+  - `Dati-Giocatori.cmd`: scarica partite, formazioni, assenze e statistiche dei giocatori di
+    Serie A e Premier League. Chiave solo in `backend\.env` (`BSD_API_KEY`), mai mostrata.
+    Resta nel limite gratuito e riparte da dove si era fermato.
+  - Tabelle proprie, `bsd_events` e `bsd_answers` (migration `f3b8c1d7a4e6`): il sito non le
+    legge.
+  - Rapporto finale con completezza per stagione e differenze da football-data.co.uk.
+  - Nessun modello. Provato solo con risposte finte, non ancora sull'API vera.

@@ -51,7 +51,10 @@ cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
 - 12. ✅ Schedina che resta dopo un riavvio e schedine salvate nel registro (30/12/2026).
 - 13. ✅ Pagina "Inserimento veloce quote" (30/12/2026).
 - 14. ✅ Tre riquadri quota per partita, "la meno cara" e scelta "In schedina" (30/12/2026).
-- Fonti escluse dall'utente: BSD, FotMob, Understat, OddsPapi.
+- 15. ⏳ Mercati sui giocatori (tiri, tiri in porta, gol, ammonizioni): raccolta e controllo dei
+  dati BSD pronti (`Dati-Giocatori.cmd`, 30/12/2026). Da decidere con l'utente dopo il
+  rapporto; nessun modello finora.
+- Fonti escluse dall'utente: FotMob, Understat, OddsPapi. BSD è in prova solo per i giocatori.
 
 **✅ Verificato end-to-end con dati reali** (non solo unit test/mock):
 - Ingestione storica football-data.co.uk: 7.600 partite reali (EPL+Serie A,

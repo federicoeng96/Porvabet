@@ -1,4 +1,4 @@
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     # conserved by only hitting it when Betfair is unavailable. Absence means
     # TheOddsApiOddsProvider.is_available() returns False.
     the_odds_api_key: str | None = None
+
+    # Bzzoiro Sports Data (sports.bzzoiro.com): player data under evaluation, read only by
+    # scripts/bsd_players.py. The site never uses it.
+    bsd_api_key: SecretStr | None = None
 
     # Goals model: team strengths from past closing odds (MarketRatingsModel).
     # On because it beat the goals-only model on the 2025/26-2026/27 final check

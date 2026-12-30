@@ -1,4 +1,5 @@
 from app.models.backtest import Backtest
+from app.models.bsd import BsdAnswer, BsdEvent
 from app.models.core import Coach, Competition, DataUpdate, Player, Referee, Season, Source, Team
 from app.models.enums import (
     AlertLevel,
@@ -26,6 +27,8 @@ __all__ = [
     "AlertLevel",
     "AnalysisVersion",
     "Backtest",
+    "BsdAnswer",
+    "BsdEvent",
     "Coach",
     "Competition",
     "DataSourceCategory",

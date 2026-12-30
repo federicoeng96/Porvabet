@@ -20,3 +20,6 @@ out/
 
 # OS
 .DS_Store
+
+# Rapporto scritto da Dati-Giocatori.cmd
+rapporto_bsd.txt

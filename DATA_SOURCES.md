@@ -1036,6 +1036,52 @@ principio già in uso per corner/cartellini tramite `additional_estimates`,
 ma con il `Candidate` che partecipa comunque alla risk ladder invece di
 starne fuori.
 
+### Bzzoiro Sports Data (BSD) — dati sui giocatori — **IN PROVA, non usata dal sito**
+
+Esclusa dall'utente nel confronto con Popepo-Bet, rivalutata il 30/12/2026 su sua richiesta
+per i mercati sui giocatori (tiri, tiri in porta, gol, ammonizioni). Per ora solo raccolta e
+controllo: nessun modello.
+
+**Condizioni, lette il 30/12/2026.** Nulla vieta l'uso di questo progetto.
+
+- [Licenza dell'API 4.0](https://sports.bzzoiro.com/docs/api-license/), in vigore dal
+  1/10/2026: si possono conservare i dati per uso interno, analisi statistiche, backtest e
+  sviluppo di modelli, anche dopo la fine dell'accesso. Vietato rivendere o ridistribuire i
+  dati grezzi, condividere la chiave, aprire più account per aggirare i limiti. Nessuna
+  citazione obbligatoria.
+- [Termini 1.0](https://sports.bzzoiro.com/docs/terms/): almeno 16 anni, un account a persona.
+  Citano le scommesse e lasciano all'utente il rispetto delle regole che lo riguardano. Nessuna
+  garanzia su correttezza, puntualità e continuità: il servizio può chiudere.
+- [Limiti](https://sports.bzzoiro.com/docs/conventions/): 7.500 richieste al giorno per
+  account, azzerate a mezzanotte UTC, e 25 al secondo. Calcio gratuito, senza carta.
+- `robots.txt` esclude `/api/` dai programmi che esplorano il web: da questo ambiente l'API non
+  è mai stata chiamata. La usa solo l'utente, dal suo PC e con la sua chiave, come previsto.
+
+**Riserve.**
+
+- Le fonti di BSD non sono dichiarate.
+- Le stagioni disponibili si sanno solo con la chiave. Formazioni di tutti i campionati, dichiarate
+  da BSD il 15/08/2026: 98,6% nel 2026, 69% nel 2025, 8% nel 2024, 3% nel 2023, quasi nulla
+  prima del 2022. L'archivio è ancora in riempimento.
+- Le stagioni più complete sono quindi 2025/26 e 2026/27, già usate per la verifica finale.
+- Un numero che BSD non conosce, nelle righe dei giocatori, vale 0 e non "manca".
+- Le assenze lette dopo la partita possono non essere quelle note prima. Per questo lo script
+  salva a parte formazioni previste e assenze delle partite dei prossimi 7 giorni.
+
+**Come funziona.** `Dati-Giocatori.cmd` → `bsd.ps1` → `backend/scripts/bsd_players.py`. Codice
+in `backend/app/bsd/`, che il sito non carica (c'è un test). Tabelle `bsd_events` e
+`bsd_answers`, senza collegamenti con le altre: si possono cancellare senza conseguenze. Le
+risposte sono conservate come arrivano. Quattro richieste al secondo al massimo, stop a 100 dalla
+fine della quota. Prima le stagioni recenti; se in 20 partite di una stagione non c'è nessun dato
+sui giocatori, la stagione viene saltata e riprovata dopo 30 giorni.
+
+**Rapporto.** Partite per stagione, completezza e differenze da football-data.co.uk, sia sulle
+statistiche di squadra sia sulla somma dei giocatori. Le squadre si riconoscono dal calendario
+(stessi giorni di gara), non dal nome.
+
+**Verificato solo con risposte finte** nella forma descritta dalla documentazione, non ancora
+sull'API vera.
+
 ### FantaLab — moduli/titolari/tiratori/ballottaggi (Serie A) — **ACCANTONATO**
 
 > **Stato finale: accantonato su decisione esplicita dell'utente, per
@@ -1495,6 +1541,7 @@ l'assenza degrada correttamente, non fabbrica quote.
 | Betson (via diretta.it, quote) | C | ❌ | Override utente esplicito accettato; bloccato da limite tecnico ambiente (browser headless) |
 | livescore.com (quote, backup) | C | ❌ | Auditata da zero; quote dietro widget affiliato gated, mai osservate dal vivo |
 | Betfair Exchange (quote ufficiali) | D | ✅ | API ufficiale via account personale, credenziali configurate — collegata al Decision Layer; non testata dal vivo da questa sessione (blocco di rete Cloudflare sull'IP sandbox, confermato funzionante da IP italiano — v. RUNNING_LOCALLY.md) |
+| Bzzoiro Sports Data (giocatori) | D | ⚠️ | **In prova**: solo raccolta e controllo, tabelle separate, non usata dal sito (30/12/2026) |
 | The Odds API (the-odds-api.com, quote aggregate) | E | ✅ | Fallback dopo Betfair — 500 crediti/mese, ~125 aggiornamenti/mese realistici per 20 fixture; rete raggiungibile da qui, manca solo una chiave utente (registrazione email) |
 | odds-api.io (quote aggregate) | E | ❌ | Nuove chiavi gratuite sospese a tempo indeterminato; piano gratuito comunque esclude Betfair Exchange/sharp book |
 | oddspapi.io (quote aggregate) | E | ❌ | Tecnicamente utilizzabile (tutti i bookmaker, no carta) ma 250 richieste/mese, per-fixture non per-campionato → ~10-11 aggiornamenti/mese, non utilizzabile in pratica |

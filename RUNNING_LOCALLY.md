@@ -157,6 +157,27 @@ quando `Porvabet.cmd` scarica i risultati.
 su tutte le quote inserite: se restano lontani dopo un centinaio di casi, lì il modello
 sbaglia. Poi il ROI delle verdi.
 
+### Dati sui giocatori (BSD, in prova)
+
+Serve solo a decidere se avere, in futuro, i mercati sui giocatori. Il sito non usa questi
+dati: se BSD smette di funzionare non cambia nulla.
+
+1. **Chiave gratuita, una volta sola.** Registrati su <https://sports.bzzoiro.com/register/>,
+   premi il link nell'email di conferma e copia la chiave (API key) dalla tua pagina. Non
+   serve la carta: il piano a pagamento non ci occorre. Un solo account a persona.
+2. Fai doppio clic su **`Porvabet.cmd`**: scarica la versione nuova.
+3. Fai doppio clic su **`Dati-Giocatori.cmd`**. Se manca la chiave apre `backend\.env` con
+   Blocco Note: vai alla riga `BSD_API_KEY=`, incolla la chiave subito dopo il segno `=`,
+   salva, torna nella finestra e premi Invio.
+4. Lascia aperta la finestra. Se la chiudi, la volta dopo riparte da dove era arrivata.
+5. Alla fine si apre il **rapporto** (`rapporto_bsd.txt`, nella cartella di Porvabet): CTRL+A,
+   CTRL+C e incollalo nella chat. Non contiene la chiave.
+
+BSD concede 7.500 richieste gratuite al giorno e ogni partita ne costa 3. Le ultime tre
+stagioni dei due campionati ci stanno in un giorno. Se BSD ha i giocatori anche di
+stagioni più vecchie servono altri giorni: il rapporto dice quanti. Basta riavviare lo stesso
+file.
+
 ### Spegnere
 
 Le due finestre vanno lasciate aperte. Per spegnere Porvabet, chiudile.
@@ -188,6 +209,7 @@ stagioni dal 2015/16: una decina di minuti in più.
 
 ## Le chiavi (facoltative)
 
+La chiave BSD è spiegata sopra, in "Dati sui giocatori". Per il resto
 Porvabet funziona anche senza: risultati, prossime partite e quote medie di
 mercato arrivano da football-data.co.uk, che non chiede registrazione. Le chiavi
 aggiungono le quote in tempo reale e il calendario completo della giornata.
