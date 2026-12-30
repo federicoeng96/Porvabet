@@ -90,7 +90,7 @@ function OddsField({
         inputMode="decimal"
         enterKeyHint="next"
         aria-label={`Quota ${site.name} per ${selectionName(selection)}`}
-        title={savedAt && quote === saved && quote !== null ? `salvata ${formatDayTime(savedAt)}` : undefined}
+        title={savedAt && quote === saved && quote !== null ? `letta il ${formatDayTime(savedAt)}` : undefined}
         placeholder="quota"
         value={text}
         onChange={(e) => handleChange(e.target.value)}

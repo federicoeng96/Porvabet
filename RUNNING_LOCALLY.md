@@ -158,6 +158,10 @@ data;ora;campionato;casa;ospite;mercato;linea;esito;bookmaker;quota;letta_il
 - **Storico**: ogni quota resta salvata con la sua ora di lettura. Vale quella letta per ultima,
   anche se importi i file in disordine; lo stesso file due volte non crea doppioni. Le quote
   lette dopo il calcio d'inizio sono scartate.
+- Le quote importate riempiono i riquadri accanto alle proposte e valgono come quelle scritte a
+  mano: quota migliore, schedina su ogni bookmaker e "Crea la schedina migliore" le usano.
+- I mercati che Porvabet non calcola, come `CORNER_1X2`, sono in fondo alla pagina della partita,
+  sotto **Altre quote importate**: vedi chi paga di più, non se conviene.
 - Nel registro le quote importate non contano come giocate: sono centinaia, e non le hai scelte.
 
 ### Da quale bookmaker partire

@@ -66,6 +66,18 @@ class MarketOut(BaseModel):
     outcomes: list[SelectionOut]
 
 
+class OtherOutcomeOut(BaseModel):
+    outcome_label: str
+    prices: list[TypedPriceOut]
+
+
+class OtherMarketOut(BaseModel):
+    """A market with prices but no probability of ours."""
+
+    label: str
+    outcomes: list[OtherOutcomeOut]
+
+
 class MatchSummaryOut(BaseModel):
     id: int
     competition_code: str
@@ -81,6 +93,7 @@ class MatchDetailOut(MatchSummaryOut):
     computed_at: datetime | None
     bands: list[RiskBandOut]
     markets: list[MarketOut] = []
+    other_markets: list[OtherMarketOut] = []
     # For "ALL" and for each family, the market_outcome_ids chosen at each of the ten
     # levels: the main selection first, then the alternatives. Empty: nothing in the band.
     choices: dict[str, list[list[int]]] = {}

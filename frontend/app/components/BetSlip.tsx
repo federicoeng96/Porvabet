@@ -68,7 +68,7 @@ export default function BetSlip({
               </button>
             </div>
             <div className="muted">
-              Risk {riskLevelOf(leg.match, leg.selection)} · {withComma(leg.selection.market_label)} · {outcomeName(leg.selection.outcome_label)}
+              Risk {riskLevelOf(leg.match, play.prices[i].odds)} · {withComma(leg.selection.market_label)} · {outcomeName(leg.selection.outcome_label)}
             </div>
             <PriceLine selection={leg.selection} price={play.prices[i]} />
             <PriceEdge price={play.prices[i]} />

@@ -45,8 +45,8 @@ export function outcomeOf(match: MatchDetailOut, id: number): SelectionOut | und
   return match.markets.flatMap((market) => market.outcomes).find((o) => o.market_outcome_id === id);
 }
 
-export function riskLevelOf(match: MatchDetailOut, selection: SelectionOut): number | undefined {
-  return match.bands.find((band) => !isOutOfBand(selection.bookmaker_odds, band))?.risk_level;
+export function riskLevelOf(match: MatchDetailOut, odds: number): number | undefined {
+  return match.bands.find((band) => !isOutOfBand(odds, band))?.risk_level;
 }
 
 export function choiceOf(match: MatchDetailOut, filter: FamilyFilter, riskLevel: number): Choice {

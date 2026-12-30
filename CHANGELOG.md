@@ -1125,3 +1125,9 @@ completi — è un indice.
     `e5a17c93b4d8`). Vale la quota letta per ultima, non quella salvata per ultima.
   - Nuovo mercato "1X2 corner", solo per le quote importate: il modello non lo calcola.
   - bet365 aggiunto ai bookmaker. Le quote importate non entrano tra le giocate del registro.
+- **30/12/2026 — le quote importate in tutto il sito.**
+  - Riquadri, quota migliore, schedina su ogni bookmaker e "Crea la schedina migliore" usano le
+    quote importate come quelle scritte a mano.
+  - Pagina della partita: "Altre quote importate" per i mercati che il modello non calcola.
+  - Corretto il livello di rischio accanto alle selezioni della schedina: ora è quello della quota
+    del bookmaker su cui si gioca, non della quota più alta tra tutti.

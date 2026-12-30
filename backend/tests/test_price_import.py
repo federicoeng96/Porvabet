@@ -276,3 +276,32 @@ def test_a_site_turned_off_is_kept_but_not_used(db_session, match, client):  # n
     db_session.scalar(select(Bookmaker).where(Bookmaker.name == "Sisal")).active = True
     db_session.flush()
     assert list(in_force(db_session, home).values()) == [2.1]
+
+
+def test_the_match_page_shows_the_prices_we_have_no_probability_for(db_session, match, client):  # noqa: F811
+    do_import(
+        db_session,
+        line("1", "1.36", market="CORNER_1X2"),
+        line("1", "1.25", name="ePlay24", market="CORNER_1X2"),
+        line("X", "7.50", market="CORNER_1X2"),
+        line("OVER", "9.00", market="GOL_TOTALI", number="6.5"),
+        line("OVER", "1.90", market="GOL_TOTALI", number="2.5"),
+    )
+    detail = client.get(f"/matches/{match.id}").json()
+    others = {
+        (m["label"], o["outcome_label"]): sorted(p["odds"] for p in o["prices"])
+        for m in detail["other_markets"]
+        for o in m["outcomes"]
+    }
+    assert others == {
+        ("1X2 corner", "HOME"): [1.25, 1.36],
+        ("1X2 corner", "DRAW"): [7.5],
+        ("Over/Under 6.5 gol", "OVER"): [9.0],  # a line the engine doesn't price
+    }
+    assert "1X2 corner" not in {m["label"] for m in detail["markets"]}
+
+    # Without an analysis every price is among these.
+    do_import(db_session, line(home="Synth C", away="Synth D"))
+    created = db_session.scalar(select(Match).where(Match.external_ref.startswith("import:")))
+    detail = client.get(f"/matches/{created.id}").json()
+    assert detail["markets"] == [] and [m["label"] for m in detail["other_markets"]] == ["1X2"]

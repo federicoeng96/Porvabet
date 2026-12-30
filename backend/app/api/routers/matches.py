@@ -12,6 +12,7 @@ from app.engine.decision.count_markets import UNRELIABLE_MARKETS
 from app.engine.decision.markets import MARKETS, MatchMarket
 from app.engine.decision.risk_level import risk_band
 from app.engine.decision.selection import reason_for
+from app.models.bookmaker import TypedOdds
 from app.models.enums import MarketFamily, MatchStatus
 from app.models.market import Market, MarketOutcome
 from app.models.match import Match
@@ -25,6 +26,8 @@ from app.schemas.analysis import (
     MatchDetailOut,
     MatchSummaryOut,
     MatchTableRowOut,
+    OtherMarketOut,
+    OtherOutcomeOut,
     RefreshResultOut,
     RiskBandOut,
     SelectionOut,
@@ -32,6 +35,10 @@ from app.schemas.analysis import (
 )
 
 router = APIRouter(prefix="/matches", tags=["matches"])
+
+
+def _prices_out(prices: list[TypedOdds]) -> list[TypedPriceOut]:
+    return [TypedPriceOut(bookmaker_id=p.bookmaker_id, odds=p.decimal_odds, entered_at=p.entered_at) for p in prices]
 
 
 def _selections_out(db: Session, rows: list[tuple[Prediction, MarketOutcome, Market]]) -> list[SelectionOut]:
@@ -46,10 +53,7 @@ def _selections_out(db: Session, rows: list[tuple[Prediction, MarketOutcome, Mar
         out.append(
             SelectionOut(
                 market_outcome_id=outcome.id,
-                prices=[
-                    TypedPriceOut(bookmaker_id=p.bookmaker_id, odds=p.decimal_odds, entered_at=p.entered_at)
-                    for p in typed.get(outcome.id, [])
-                ],
+                prices=_prices_out(typed.get(outcome.id, [])),
                 price_family=price_family(market),
                 family=MatchMarket(market.category).family,
                 market_category=market.category.value,
@@ -112,6 +116,24 @@ def _markets_out(db: Session, match: Match, analysis_version_id: int) -> list[Ma
         for market in MARKETS
         if market in by_market
     ]
+
+
+def _other_markets_out(db: Session, match: Match, markets: list[MarketOut]) -> list[OtherMarketOut]:
+    """The imported prices on the outcomes that are not in `markets`."""
+    shown = {o.market_outcome_id for market in markets for o in market.outcomes}
+    rows = db.execute(
+        select(MarketOutcome, Market)
+        .join(Market, Market.id == MarketOutcome.market_id)
+        .where(Market.match_id == match.id, MarketOutcome.id.not_in(shown))
+        .order_by(Market.id, MarketOutcome.id)
+    ).all()
+    typed = last_odds(db, [outcome.id for outcome, _ in rows])
+    others: dict[int, OtherMarketOut] = {}
+    for outcome, market in rows:
+        if outcome.id in typed:
+            other = others.setdefault(market.id, OtherMarketOut(label=market.label, outcomes=[]))
+            other.outcomes.append(OtherOutcomeOut(outcome_label=outcome.code, prices=_prices_out(typed[outcome.id])))
+    return list(others.values())
 
 
 def _choices_out(db: Session, analysis_version_id: int) -> dict[str, list[list[int]]]:
@@ -233,14 +255,22 @@ def get_match_detail(match_id: int, db: Session = Depends(get_db)):
     ]
 
     if analysis_version is None:
-        return MatchDetailOut(**summary.model_dump(), analysis_version_id=None, computed_at=None, bands=bands)
+        return MatchDetailOut(
+            **summary.model_dump(),
+            analysis_version_id=None,
+            computed_at=None,
+            bands=bands,
+            other_markets=_other_markets_out(db, match, []),
+        )
 
+    markets = _markets_out(db, match, analysis_version.id)
     return MatchDetailOut(
         **summary.model_dump(),
         analysis_version_id=analysis_version.id,
         computed_at=analysis_version.computed_at,
         bands=bands,
-        markets=_markets_out(db, match, analysis_version.id),
+        markets=markets,
+        other_markets=_other_markets_out(db, match, markets),
         choices=_choices_out(db, analysis_version.id),
     )
 

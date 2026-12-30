@@ -8,6 +8,7 @@ import FamilyFilter from "../../components/FamilyFilter";
 import MarketTable from "../../components/MarketTable";
 import NumbersHelp from "../../components/NumbersHelp";
 import OddsFields from "../../components/OddsFields";
+import OtherMarkets from "../../components/OtherMarkets";
 import PriceLine from "../../components/PriceLine";
 import RiskPill from "../../components/RiskPill";
 import WhereToStart from "../../components/WhereToStart";
@@ -138,6 +139,7 @@ export default function MatchDetailPage() {
             onChange={changeOdds}
           />
         ))}
+      <OtherMarkets markets={match.other_markets} sites={typedOdds.sites} />
     </div>
   );
 }

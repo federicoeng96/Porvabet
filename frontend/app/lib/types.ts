@@ -135,6 +135,12 @@ export interface MarketOut {
   outcomes: SelectionOut[];
 }
 
+// A market with imported prices but no probability of ours.
+export interface OtherMarketOut {
+  label: string;
+  outcomes: { outcome_label: string; prices: TypedPriceOut[] }[];
+}
+
 export interface MatchSummaryOut {
   id: number;
   competition_code: string;
@@ -150,6 +156,7 @@ export interface MatchDetailOut extends MatchSummaryOut {
   computed_at: string | null;
   bands: RiskBandOut[];
   markets: MarketOut[];
+  other_markets: OtherMarketOut[];
   // market_outcome_ids chosen at each level (first the main selection, then the
   // alternatives), among all the families or inside one.
   choices: Partial<Record<Family | "ALL", number[][]>>;
