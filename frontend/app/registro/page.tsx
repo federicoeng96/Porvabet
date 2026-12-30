@@ -80,22 +80,24 @@ export default function RegisterPage() {
       </p>
       {data && (
         <>
-          <table style={{ marginBottom: 20 }}>
-            <thead>
-              <tr>
-                <th></th>
-                <th>Quote</th>
-                <th>Concluse</th>
-                <th>Profitto (unità)</th>
-                <th>ROI</th>
-                <th>CLV</th>
-              </tr>
-            </thead>
-            <tbody>
-              <SummaryRow label="Giocate (value sopra zero)" summary={data.bets} />
-              <SummaryRow label="Tutte le quote inserite, per confronto" summary={data.everything} />
-            </tbody>
-          </table>
+          <div className="table-scroll">
+            <table style={{ marginBottom: 20 }}>
+              <thead>
+                <tr>
+                  <th></th>
+                  <th>Quote</th>
+                  <th>Concluse</th>
+                  <th>Profitto (unità)</th>
+                  <th>ROI</th>
+                  <th>CLV</th>
+                </tr>
+              </thead>
+              <tbody>
+                <SummaryRow label="Giocate (value sopra zero)" summary={data.bets} />
+                <SummaryRow label="Tutte le quote inserite, per confronto" summary={data.everything} />
+              </tbody>
+            </table>
+          </div>
           <p className="muted">
             L&apos;intervallo al 95% compare da 30 giocate concluse in poi: prima, ROI e CLV dicono poco.
           </p>
@@ -131,42 +133,44 @@ export default function RegisterPage() {
           {data.rows.length === 0 ? (
             <p>Ancora nessuna quota: inseriscile nella tabella delle partite.</p>
           ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>Partita</th>
-                  <th>Selezione</th>
-                  <th>Quota ePlay24</th>
-                  <th>Inserita</th>
-                  <th>Value</th>
-                  <th></th>
-                  <th>Esito</th>
-                  <th>CLV</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.rows.map((r) => (
-                  <tr key={`${r.match_id}:${r.market_label}:${r.outcome_label}`}>
-                    <td>
-                      {r.home_team} – {r.away_team}
-                      <span className="odds-source">{formatDateTime(r.kickoff_utc)}</span>
-                    </td>
-                    <td>
-                      {r.market_label} · <strong>{outcomeName(r.outcome_label)}</strong>
-                    </td>
-                    <td>{r.odds.toFixed(2)}</td>
-                    <td>{formatDateTime(r.entered_at)}</td>
-                    <td>
-                      {percent(r.value)}
-                      {!r.verified && <span className="odds-source">indicativo</span>}
-                    </td>
-                    <td className={r.check_odds ? "odds-error" : "muted"}>{rowKind(r)}</td>
-                    <td>{r.won === null ? "in attesa" : r.won ? "vinta" : "persa"}</td>
-                    <td>{r.clv !== null ? percent(r.clv) : "–"}</td>
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Partita</th>
+                    <th>Selezione</th>
+                    <th>Quota ePlay24</th>
+                    <th>Inserita</th>
+                    <th>Value</th>
+                    <th></th>
+                    <th>Esito</th>
+                    <th>CLV</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {data.rows.map((r) => (
+                    <tr key={`${r.match_id}:${r.market_label}:${r.outcome_label}`}>
+                      <td>
+                        {r.home_team} – {r.away_team}
+                        <span className="odds-source">{formatDateTime(r.kickoff_utc)}</span>
+                      </td>
+                      <td>
+                        {r.market_label} · <strong>{outcomeName(r.outcome_label)}</strong>
+                      </td>
+                      <td>{r.odds.toFixed(2)}</td>
+                      <td>{formatDateTime(r.entered_at)}</td>
+                      <td>
+                        {percent(r.value)}
+                        {!r.verified && <span className="odds-source">indicativo</span>}
+                      </td>
+                      <td className={r.check_odds ? "odds-error" : "muted"}>{rowKind(r)}</td>
+                      <td>{r.won === null ? "in attesa" : r.won ? "vinta" : "persa"}</td>
+                      <td>{r.clv !== null ? percent(r.clv) : "–"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </>
       )}

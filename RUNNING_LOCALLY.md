@@ -97,6 +97,12 @@ Le due percentuali sono in `backend/app/config.py`: `min_edge_result_goals` e
 sito: rosso e doppio giallo, cartellini in panchina, pali e tiri ribattuti, corner non
 battuti. La nota "Come si conta" è in cima a ogni riquadro; i dettagli in `DATA_SOURCES.md`.
 
+**Tante quote insieme?** In alto a destra apri **Inserimento veloce quote**: trovi in elenco
+tutte le selezioni del giorno, alternative comprese. Scrivi la quota, premi **Invio** e passi
+alla successiva; con Invio su un campo vuoto vai avanti. Se la quota è scritta male il
+cursore resta lì. Giorno, livello di rischio e tipo di mercato si cambiano in alto; gli
+ultimi due sono gli stessi della tabella.
+
 ### La schedina
 
 A destra della tabella, una selezione per partita al livello di rischio scelto.

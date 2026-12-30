@@ -14,11 +14,13 @@ export default function OddsField({
   typed,
   onChange,
   band,
+  onEnter,
 }: {
   selection: SelectionOut;
   typed: TypedOdds;
   onChange: ChangeOdds;
   band?: RiskBandOut;
+  onEnter?: (field: HTMLInputElement) => void; // moves away from the field, which saves it
 }) {
   const { odds, savedOdds, savedAt } = oddsEntry(selection, typed);
   const [text, setText] = useState(odds !== null ? odds.toFixed(2) : "");
@@ -41,6 +43,11 @@ export default function OddsField({
     }
   }
 
+  function handleEnter(field: HTMLInputElement) {
+    if (!onEnter) save();
+    else if (!invalid) onEnter(field); // a typing mistake keeps the cursor here
+  }
+
   let note = "";
   if (invalid) note = "scrivi una quota, per esempio 2.10";
   else if (error) note = `non salvata: ${error}`;
@@ -57,7 +64,7 @@ export default function OddsField({
         value={text}
         onChange={(e) => handleChange(e.target.value)}
         onBlur={save}
-        onKeyDown={(e) => e.key === "Enter" && save()}
+        onKeyDown={(e) => e.key === "Enter" && handleEnter(e.currentTarget)}
       />
       {band && odds !== null && isOutOfBand(odds, band) && (
         <span

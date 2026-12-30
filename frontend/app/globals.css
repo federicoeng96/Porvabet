@@ -438,3 +438,23 @@ tbody tr:hover {
 .saved-slip {
   margin-bottom: 12px;
 }
+
+.entry-bar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin-bottom: 12px;
+}
+
+.entry-bar select {
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 4px;
+  color: var(--text);
+  padding: 4px 6px;
+}
+
+.entry-table .odds-source:not(.odds-error) {
+  white-space: nowrap;
+}

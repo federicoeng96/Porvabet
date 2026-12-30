@@ -1040,3 +1040,6 @@ completi — è un indice.
     sono copiate al salvataggio e non cambiano più.
   - Registro diviso in "Schedine" e "Giocate singole", con conti separati.
   - Avviso se una selezione è sotto la quota minima.
+- **30/12/2026 — inserimento veloce.** Nuova pagina con tutte le selezioni del giorno: si
+  scrive la quota ePlay24 e con Invio si passa alla successiva. Livello di rischio e tipo di
+  mercato sono gli stessi della tabella. Sul telefono il registro non esce più dallo schermo.

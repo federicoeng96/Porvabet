@@ -1,63 +1,33 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import AlertPopover from "./components/AlertPopover";
 import BetSlip from "./components/BetSlip";
 import DataStatus from "./components/DataStatus";
-import FamilyFilter from "./components/FamilyFilter";
 import MinOdds from "./components/MinOdds";
 import OddsField from "./components/OddsField";
 import RiskPill from "./components/RiskPill";
+import TableControls from "./components/TableControls";
 import ValueCell from "./components/ValueCell";
-import { analyzeMatchesBatch, getMatchDetail, listFixtures } from "./lib/api";
+import { analyzeMatchesBatch, listFixtures } from "./lib/api";
 import { choiceOf } from "./lib/choices";
-import { bandText, EMPTY_BAND, outcomeName, percent, REASONS, sourceName } from "./lib/format";
+import { EMPTY_BAND, outcomeName, percent, REASONS, sourceName } from "./lib/format";
+import { useUpcomingMatches } from "./lib/matches";
 import { useTypedOdds } from "./lib/odds";
 import { slipOf } from "./lib/slip";
 import { useTableState } from "./lib/stored";
-import type { MatchDetailOut } from "./lib/types";
 
 export default function HomePage() {
-  const [matches, setMatches] = useState<MatchDetailOut[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { matches, loading, error, reload } = useUpcomingMatches();
   const { state, change, ready } = useTableState();
   const { family, groupRisk, perMatchRisk } = state;
   const [refreshing, setRefreshing] = useState(false);
   const [typedOdds, changeOdds] = useTypedOdds();
   const [openAlertFor, setOpenAlertFor] = useState<number | null>(null);
 
-  async function loadAll() {
-    setLoading(true);
-    setError(null);
-    try {
-      const fixtures = await listFixtures();
-      const analyzed = fixtures.filter((f) => f.has_current_analysis);
-      const details = await Promise.all(analyzed.map((f) => getMatchDetail(f.id)));
-      details.sort((a, b) => a.kickoff_utc.localeCompare(b.kickoff_utc));
-      // Pre-match only: a match under way is no longer something to bet on.
-      setMatches(details.filter((d) => new Date(d.kickoff_utc).getTime() > Date.now()));
-    } catch (e) {
-      setError(
-        `Il motore di Porvabet non risponde (${(e as Error).message}). Chiudi il sito e riavvialo ` +
-          "con un doppio clic su Porvabet.cmd."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    loadAll();
-  }, []);
-
   function effectiveRisk(matchId: number): number {
     return perMatchRisk[matchId] ?? groupRisk;
-  }
-
-  function handleGroupRiskChange(value: number) {
-    change({ groupRisk: value, perMatchRisk: {} });
   }
 
   function handleMatchRiskChange(matchId: number, value: number) {
@@ -72,7 +42,7 @@ export default function HomePage() {
       const fixtures = await listFixtures();
       // One batch request instead of N parallel /analyze calls (ROADMAP.md item 10).
       await analyzeMatchesBatch(fixtures.map((f) => f.id));
-      await loadAll();
+      await reload();
     } finally {
       setRefreshing(false);
     }
@@ -85,13 +55,14 @@ export default function HomePage() {
   });
   const slip = slipOf(matches, available, state, change);
 
-  const groupBand = matches[0]?.bands[groupRisk - 1];
-
   return (
     <div className="container">
       <div className="header">
         <h1>Porvabet — Analisi pre-match</h1>
         <div className="header-actions">
+          <Link className="link-back" href="/inserimento">
+            Inserimento veloce quote
+          </Link>
           <Link className="link-back" href="/registro">
             Registro giocate simulate
           </Link>
@@ -103,22 +74,7 @@ export default function HomePage() {
 
       <DataStatus />
 
-      <div className="controls" style={{ marginBottom: 16 }}>
-        <label htmlFor="group-risk">
-          RISCHIO GRUPPO: {groupRisk}
-          {groupBand && ` (${bandText(groupBand)})`}
-        </label>
-        <input
-          id="group-risk"
-          className="risk-slider"
-          type="range"
-          min={1}
-          max={10}
-          value={groupRisk}
-          onChange={(e) => handleGroupRiskChange(Number(e.target.value))}
-        />
-        <FamilyFilter value={family} onChange={(next) => change({ family: next })} />
-      </div>
+      <TableControls matches={matches} state={state} change={change} />
 
       {(loading || !ready) && <p>Caricamento…</p>}
       {error && <p style={{ color: "#ef4444" }}>{error}</p>}

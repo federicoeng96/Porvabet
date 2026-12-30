@@ -48,6 +48,7 @@ cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
   dove il modello funziona.
 - 11. ✅ Quota minima accanto a ogni selezione, con il motivo della scelta (30/12/2026).
 - 12. ✅ Schedina che resta dopo un riavvio e schedine salvate nel registro (30/12/2026).
+- 13. ✅ Pagina "Inserimento veloce quote" (30/12/2026).
 - Fonti escluse dall'utente: BSD, FotMob, Understat, OddsPapi.
 
 **✅ Verificato end-to-end con dati reali** (non solo unit test/mock):
