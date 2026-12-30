@@ -8,8 +8,10 @@ from app.engine.decision import analysis_runner
 from app.engine.decision.analysis_runner import InsufficientDataError, run_analysis_for_match
 from app.engine.decision.bet_register import last_odds, market_of
 from app.engine.decision.count_markets import UNRELIABLE_MARKETS
+from app.engine.decision.fair_odds import minimum_odds
 from app.engine.decision.markets import MARKETS, MatchMarket
 from app.engine.decision.risk_level import risk_band
+from app.engine.decision.selection import reason_for
 from app.models.enums import MarketFamily, MatchStatus
 from app.models.market import Market, MarketOutcome
 from app.models.match import Match
@@ -40,12 +42,13 @@ def _selections_out(db: Session, rows: list[tuple[Prediction, MarketOutcome, Mar
     out = []
     for prediction, outcome, market in rows:
         eplay24, alert = typed.get(outcome.id), alerts.get(prediction.id)
+        family = MatchMarket(market.category).family
         out.append(
             SelectionOut(
                 market_outcome_id=outcome.id,
                 eplay24_odds=eplay24.decimal_odds if eplay24 else None,
                 eplay24_entered_at=eplay24.entered_at if eplay24 else None,
-                family=MatchMarket(market.category).family,
+                family=family,
                 market_category=market.category.value,
                 market_label=market.label,
                 outcome_label=outcome.code,
@@ -54,6 +57,14 @@ def _selections_out(db: Session, rows: list[tuple[Prediction, MarketOutcome, Mar
                 bookmaker_odds=prediction.bookmaker_odds,
                 bookmaker_name=prediction.bookmaker_name,
                 fair_odds=prediction.fair_odds,
+                min_odds=minimum_odds(prediction.probability, family),
+                reason=reason_for(
+                    market.category,
+                    prediction.probability,
+                    prediction.usual_probability,
+                    prediction.bookmaker_odds,
+                    prediction.value,
+                ),
                 model_probability=prediction.model_probability,
                 market_probability=prediction.market_probability,
                 value=prediction.value,

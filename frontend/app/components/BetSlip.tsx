@@ -1,5 +1,6 @@
 import { outcomeName, percent, sourceName } from "../lib/format";
 import { priceOf, type TypedOdds } from "../lib/odds";
+import MinOdds from "./MinOdds";
 import { type Slip, type SlipItem, slipTotals } from "../lib/slip";
 
 function matchName({ match }: SlipItem): string {
@@ -46,6 +47,7 @@ export default function BetSlip({ slip, typed }: { slip: Slip; typed: TypedOdds 
             Quota: {leg.price.odds.toFixed(2)} <span className="muted">({sourceName(leg.price.source)})</span>
             {leg.price.checkOdds && <span className="odds-error"> controlla la quota</span>}
           </div>
+          <MinOdds selection={leg.selection} typed={typed} />
         </div>
       ))}
       {slip.hidden > 0 && (

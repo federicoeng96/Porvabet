@@ -46,6 +46,7 @@ cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
   automatica; value indicativo con la quota ePlay24; registro per famiglia (29/12/2026).
   Da fare: con almeno un centinaio di quote concluse per famiglia, vedere nel registro
   dove il modello funziona.
+- 11. ✅ Quota minima accanto a ogni selezione, con il motivo della scelta (30/12/2026).
 - Fonti escluse dall'utente: BSD, FotMob, Understat, OddsPapi.
 
 **✅ Verificato end-to-end con dati reali** (non solo unit test/mock):

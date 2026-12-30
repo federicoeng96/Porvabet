@@ -2,6 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
+from app.engine.decision.selection import Reason
 from app.models.enums import MarketFamily
 
 
@@ -31,6 +32,8 @@ class SelectionOut(BaseModel):
     bookmaker_odds: float | None
     bookmaker_name: str | None
     fair_odds: float
+    min_odds: float  # "Gioca solo se paga almeno X"
+    reason: Reason  # why it was chosen; means nothing for an outcome not in `choices`
     value: float | None
     uncertainty: float
     confidence: float

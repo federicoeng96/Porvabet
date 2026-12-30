@@ -214,6 +214,11 @@ dal vivo non li usa più.
   prova indiretta ma convergente che il problema è nella struttura media
   (feature mancanti), non nella forma della distribuzione o in una
   trasformazione scalare post-hoc.
+- **Quota minima** ("Gioca solo se paga almeno X", `minimum_odds` in `fair_odds.py`):
+  quota equa + 3% per risultato e gol, + 8% per corner, cartellini, falli e tiri, scelte
+  dall'utente e scritte in `config.py`. Arrotondata per eccesso al centesimo, così la quota
+  mostrata è esattamente quella con cui si confronta. Il registro continua a contare come
+  giocata ogni value tra 0 e 15%: la quota minima è un consiglio, non cambia lo storico.
 - `value = probabilità finale * quota - 1` (EV per unità puntata), solo con una quota
   vera: una quota stimata nasce dalla probabilità stessa e non direbbe niente — scelta
   sugli altri possibili indicatori (es. rapporto tra quote) perché è la
@@ -312,6 +317,8 @@ bookmaker**. Il vecchio punteggio a sette pesi è stato tolto.
   nella fascia hanno tutte lo stesso value. Prima il pareggio lo decideva l'errore tipico
   più piccolo, cioè sempre l'over/under gol. Essere insolita **non** vuol dire essere
   conveniente: dice solo dove questa partita è diversa dalle altre.
+- **Perché è stata scelta** (`reason_for`): "value" solo nel caso 1; "esito insolito" se la
+  probabilità supera quella di solito nel campionato; altrimenti "esito nella norma".
 - **Alternative**: fino a due, da famiglie diverse tra loro e dalla principale quando
   nella fascia ce ne sono abbastanza; altrimenti un'altra scommessa della stessa
   famiglia. Mai due linee della stessa scommessa (over 2.5 e under 3.5).

@@ -14,7 +14,9 @@ export default function ValueCell({ selection, typed }: { selection: SelectionOu
   if (price.value === null) return <span className="muted">serve una quota vera</span>;
   return (
     <>
-      <span className={price.value >= 0 && !price.checkOdds ? "value-positive" : "value-negative"}>{percent(price.value)}</span>
+      <span className={price.odds >= selection.min_odds && !price.checkOdds ? "value-positive" : "value-negative"}>
+        {percent(price.value)}
+      </span>
       {price.checkOdds ? (
         <span className="odds-source odds-error">controlla la quota</span>
       ) : (

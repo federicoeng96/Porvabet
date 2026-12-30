@@ -1023,3 +1023,11 @@ completi — è un indice.
   - Con la quota ePlay24: "value indicativo … non verificato", senza allarme.
   - Registro: statistiche per famiglia (previsto, uscito, ROI, CLV).
   - Note "Come si conta" dove il bookmaker può contare in un altro modo.
+- **30/12/2026 — quota minima.**
+  - "Gioca solo se paga almeno X" accanto a ogni selezione, alternativa e mercato: quota
+    equa + 3% per risultato e gol, + 8% per gli altri mercati (`config.py`). Verde o grigia
+    quando c'è la quota ePlay24.
+  - Il motivo della scelta: "value", "esito insolito, convenienza da verificare" o "esito
+    nella norma, convenienza da verificare".
+  - Il value è verde solo se la quota raggiunge il minimo.
+  - Con quote Bet365 il minimo si raggiungeva circa una volta ogni 150 partite.

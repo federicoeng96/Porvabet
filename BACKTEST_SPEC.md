@@ -300,6 +300,11 @@ Come leggerla:
   nel secondo periodo (21 giocate).
 - Bet365 è un sostituto: le quote vere di ePlay24 possono essere migliori o peggiori.
 
+**Quanto spesso si raggiunge la quota minima (+3%)?** Quasi mai: 30 quote Bet365 su 22.701
+nel 2019/20–2024/25 (0,13%, circa una ogni 150 partite) e 8 su 5.440 dopo (già viste).
+Sono troppo poche per dire se rendono. Per corner, cartellini, falli e tiri (+8%) non
+esistono quote passate, quindi la frequenza non si conosce.
+
 ## Risultati del modello solo gol — 12 stagioni, fino al 27/12/2026
 
 Modello usato fino al 29/12/2026: si riproduce con `MARKET_RATINGS_ENABLED=false`.

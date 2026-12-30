@@ -6,12 +6,13 @@ import { useParams } from "next/navigation";
 import AlertPopover from "../../components/AlertPopover";
 import FamilyFilter from "../../components/FamilyFilter";
 import MarketTable from "../../components/MarketTable";
+import MinOdds from "../../components/MinOdds";
 import OddsField from "../../components/OddsField";
 import RiskPill from "../../components/RiskPill";
 import ValueCell from "../../components/ValueCell";
 import { analyzeMatch, getMatchDetail } from "../../lib/api";
 import { choiceOf, FAMILIES, type FamilyFilter as Filter } from "../../lib/choices";
-import { bandText, EMPTY_BAND, outcomeName, percent, sourceName } from "../../lib/format";
+import { bandText, EMPTY_BAND, outcomeName, percent, REASONS, sourceName } from "../../lib/format";
 import { useTypedOdds } from "../../lib/odds";
 import type { MatchDetailOut, SelectionOut } from "../../lib/types";
 
@@ -59,6 +60,8 @@ export default function MatchDetailPage() {
         <div style={{ fontSize: 16, fontWeight: 700, margin: "4px 0" }}>
           {sel.market_label} — {outcomeName(sel.outcome_label)}
         </div>
+        <MinOdds selection={sel} typed={typedOdds} />
+        <div className="muted">Perché: {REASONS[sel.reason]}</div>
         <div>
           Probabilità finale: <strong>{percent(sel.probability)}</strong>
           {sel.model_probability !== null && sel.market_probability !== null && (

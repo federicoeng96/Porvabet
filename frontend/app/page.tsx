@@ -6,12 +6,13 @@ import AlertPopover from "./components/AlertPopover";
 import BetSlip from "./components/BetSlip";
 import DataStatus from "./components/DataStatus";
 import FamilyFilter from "./components/FamilyFilter";
+import MinOdds from "./components/MinOdds";
 import OddsField from "./components/OddsField";
 import RiskPill from "./components/RiskPill";
 import ValueCell from "./components/ValueCell";
 import { analyzeMatchesBatch, getMatchDetail, listFixtures } from "./lib/api";
 import { choiceOf, type FamilyFilter as Filter } from "./lib/choices";
-import { bandText, EMPTY_BAND, outcomeName, percent, sourceName } from "./lib/format";
+import { bandText, EMPTY_BAND, outcomeName, percent, REASONS, sourceName } from "./lib/format";
 import { useTypedOdds } from "./lib/odds";
 import { useSlip } from "./lib/slip";
 import type { MatchDetailOut } from "./lib/types";
@@ -189,10 +190,13 @@ export default function HomePage() {
                             {sel.market_label}
                             <br />
                             <strong>{outcomeName(sel.outcome_label)}</strong>
+                            <MinOdds selection={sel} typed={typedOdds} />
+                            <span className="reason">Perché: {REASONS[sel.reason]}</span>
                             {alternatives.map((alt) => (
                               <span className="alternative" key={alt.market_outcome_id}>
                                 oppure {alt.market_label} · {outcomeName(alt.outcome_label)} ·{" "}
                                 {percent(alt.probability)} · quota {alt.bookmaker_odds.toFixed(2)}
+                                <MinOdds selection={alt} typed={typedOdds} />
                               </span>
                             ))}
                           </td>

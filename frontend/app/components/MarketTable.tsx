@@ -2,6 +2,7 @@ import { COUNTING_RULES } from "../lib/choices";
 import { outcomeName, percent } from "../lib/format";
 import type { ChangeOdds, TypedOdds } from "../lib/odds";
 import type { Family, MarketOut } from "../lib/types";
+import MinOdds from "./MinOdds";
 import OddsField from "./OddsField";
 import ValueCell from "./ValueCell";
 
@@ -47,6 +48,7 @@ export default function MarketTable({
                   <td key={outcome.market_outcome_id}>
                     <strong>{outcomeName(outcome.outcome_label)}</strong> {percent(outcome.probability)}
                     <span className="odds-source">quota equa {outcome.fair_odds.toFixed(2)}</span>
+                    <MinOdds selection={outcome} typed={typed} />
                     <OddsField selection={outcome} typed={typed} onChange={onChange} />
                     <ValueCell selection={outcome} typed={typed} />
                   </td>

@@ -43,6 +43,12 @@ export function oddsEntry(sel: SelectionOut, typed: TypedOdds): OddsEntry {
   );
 }
 
+// Does the ePlay24 price pay enough? null = no ePlay24 price yet.
+export function reachesMinimum(sel: SelectionOut, typed: TypedOdds): boolean | null {
+  const { odds } = oddsEntry(sel, typed);
+  return odds === null ? null : odds >= sel.min_odds;
+}
+
 export function priceOf(sel: SelectionOut, typed: TypedOdds): Price {
   const own = oddsEntry(sel, typed).odds;
   const odds = own ?? sel.bookmaker_odds;

@@ -592,6 +592,12 @@ def test_match_detail_has_every_market_by_family_and_the_choices_mix_them(db_ses
         assert total == pytest.approx(2 if market["label"] == "Doppia chance" else 1)
         for o in market["outcomes"]:
             assert o["fair_odds"] == pytest.approx(1 / o["probability"])
+            edge = 0.03 if market["family"] in ("RESULT", "GOALS") else 0.08
+            assert o["fair_odds"] * (1 + edge) - 1e-6 <= o["min_odds"] < o["fair_odds"] * (1 + edge) + 0.01
+            if o["reason"] == "VALUE":
+                assert o["value"] > 0
+            else:
+                assert (o["reason"] == "UNUSUAL") == (o["probability"] > o["usual_probability"])
             assert 0 < o["usual_probability"] < 1
             if market["family"] not in ("RESULT", "GOALS"):  # nothing to compare them with
                 assert (o["market_probability"], o["value"], o["alert"]) == (None, None, None)

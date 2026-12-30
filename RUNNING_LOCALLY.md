@@ -45,12 +45,30 @@ Quando manca una quota vera, la selezione è quella che distingue di più la par
 altre: se di solito un esito capita il 45% delle volte e qui il 70%, viene prima. Non
 vuol dire che convenga: vuol dire che qui è più probabile del solito.
 
+**Perché** è stata scelta è scritto sotto la selezione: "value" (una quota vera paga più
+del giusto), "esito insolito, convenienza da verificare", oppure "esito nella norma,
+convenienza da verificare" quando nella fascia non c'era di meglio.
+
 La quota usata è quella di ePlay24 se l'hai inserita, altrimenti la media di mercato,
 altrimenti una "stimata" (di doppia chance, goal/no goal, corner, cartellini, falli, tiri e
 delle altre linee nessuno pubblica la media).
 
 Vuoi cambiare le fasce? Sono in un solo punto: `risk_band_starts` in
 `backend/app/config.py`. Poi riavvia e premi AGGIORNA ANALISI.
+
+### La quota minima
+
+Accanto a ogni selezione, alternativa e mercato leggi **"Gioca solo se paga almeno X"**.
+X è la quota equa più un margine: **3%** per risultato e gol, **8%** per corner,
+cartellini, falli e tiri, mai verificati su quote reali.
+
+Quando inserisci la quota ePlay24 la scritta diventa **verde** ("raggiunto") o **grigia**
+("non raggiunto"). Su 1X2 e over/under 2.5 il verde sarà raro: in passato ci arrivava
+circa una quota su 750. Su corner, cartellini, falli e tiri può essere più frequente, ma
+può voler dire che a sbagliare è il modello.
+
+Le due percentuali sono in `backend/app/config.py`: `min_edge_result_goals` e
+`min_edge_other_markets`. Poi riavvia: non serve AGGIORNA ANALISI.
 
 ### Le quote ePlay24
 

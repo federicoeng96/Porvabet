@@ -10,6 +10,7 @@ then the choice is the one that most sets this match apart from the others of it
 league (`Candidate.unusual`).
 """
 
+import enum
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -60,6 +61,30 @@ def pairings(played: Sequence[tuple[date, str, str]]) -> tuple[list[str], list[s
     return [home for home, _ in pairs], [away for _, away in pairs]
 
 
+class Reason(enum.StrEnum):
+    """Why a selection was chosen."""
+
+    VALUE = "VALUE"  # a real price that pays more than it should
+    UNUSUAL = "UNUSUAL"  # more likely than usual in its league: it may not be worth playing
+    ORDINARY = "ORDINARY"  # neither: the best there was in the band
+
+
+def credible_return(category: MarketCategory, probability: float, odds: float) -> float:
+    """Expected return if the probability were wrong by as much as it usually is; zero
+    when nothing is left."""
+    return max(0.0, expected_value(probability - TYPICAL_ERROR[category], odds))
+
+
+def reason_for(
+    category: MarketCategory, probability: float, usual: float | None, odds: float, value: float | None
+) -> Reason:
+    """`usual` is the average probability in the league, `value` is None without a real
+    price: the same numbers `Candidate.preference` decides with."""
+    if value is not None and value <= MAX_PLAUSIBLE_VALUE and credible_return(category, probability, odds) > 0:
+        return Reason.VALUE
+    return Reason.UNUSUAL if usual is not None and probability > usual else Reason.ORDINARY
+
+
 @dataclass(frozen=True)
 class Candidate:
     market: MatchMarket
@@ -97,8 +122,7 @@ class Candidate:
         """Lowest first."""
         real_value = 0.0
         if self.value is not None:
-            # Expected return if the probability were wrong by as much as it usually is.
-            real_value = max(0.0, expected_value(self.probability - TYPICAL_ERROR[self.market.category], self.odds))
+            real_value = credible_return(self.market.category, self.probability, self.odds)
         pays_little = self.odds_source == EPLAY24 and self.odds < self.typical_odds
         return self.suspicious, -real_value, pays_little, -self.unusual
 

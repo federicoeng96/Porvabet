@@ -16,10 +16,12 @@ from app.engine.decision.markets import (
 from app.engine.decision.risk_level import EPLAY24, ESTIMATED, estimated_odds, risk_band, risk_level
 from app.engine.decision.selection import (
     Candidate,
+    Reason,
     Usual,
     build_candidates,
     build_risk_ladders,
     pairings,
+    reason_for,
 )
 from app.engine.statistical.coherent_scores import AWAY_GOALS, HOME_GOALS, coherent_score_matrices
 from app.engine.statistical.market_ratings import remove_margin
@@ -148,6 +150,25 @@ def test_inside_a_family_only_its_markets_and_never_the_same_bet_twice():
     # The favourite and the double chance against it are two different bets.
     home, against = _in_level_5(MATCH_RESULT, "HOME", 0.52), _in_level_5(DOUBLE_CHANCE, "DRAW_AWAY", 0.51)
     assert set(_level([home, against], family=MarketFamily.RESULT).picks) == {home, against}
+
+
+@pytest.mark.parametrize(
+    ("probability", "usual", "odds", "value", "reason"),
+    [
+        (0.58, 0.60, 1.80, 0.044, Reason.VALUE),
+        (0.56, 0.50, 1.80, 0.008, Reason.UNUSUAL),  # less than the usual error of the market
+        (0.56, 0.60, 1.80, 0.008, Reason.ORDINARY),
+        (0.80, 0.60, 1.80, 0.440, Reason.UNUSUAL),  # a price to check is not a value
+        (0.56, 0.50, 1.70, None, Reason.UNUSUAL),  # estimated price
+        (0.56, None, 1.70, None, Reason.ORDINARY),
+    ],
+)
+def test_why_a_selection_was_chosen(probability, usual, odds, value, reason):
+    assert reason_for(GOAL.category, probability, usual, odds, value) == reason
+
+
+def test_a_value_is_never_given_as_the_reason_without_a_market_reference():
+    assert reason_for(MarketCategory.CORNERS, 0.6, 0.5, 5.0, None) == Reason.UNUSUAL
 
 
 def test_a_price_below_the_typical_one_is_passed_over():

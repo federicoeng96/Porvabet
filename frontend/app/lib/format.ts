@@ -1,4 +1,4 @@
-import type { RiskBandOut } from "./types";
+import type { RiskBandOut, SelectionOut } from "./types";
 
 export function formatDateTime(iso: string | null): string {
   if (iso === null) return "mai";
@@ -24,6 +24,12 @@ export function bandText(band: RiskBandOut): string {
   const from = `quota da ${band.min_odds.toFixed(2)}`;
   return band.max_odds === null ? `${from} in su` : `${from} a ${band.max_odds.toFixed(2)}`;
 }
+
+export const REASONS: Record<SelectionOut["reason"], string> = {
+  VALUE: "value",
+  UNUSUAL: "esito insolito, convenienza da verificare",
+  ORDINARY: "esito nella norma, convenienza da verificare",
+};
 
 export const EMPTY_BAND = "nessuna selezione in questa fascia";
 

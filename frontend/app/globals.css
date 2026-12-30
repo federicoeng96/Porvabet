@@ -394,3 +394,26 @@ tbody tr:hover {
 .market-table td {
   vertical-align: top;
 }
+
+.min-odds {
+  color: var(--text);
+  display: block;
+  font-size: 12px;
+  margin-top: 3px;
+}
+
+.min-odds-reached {
+  color: var(--risk-low);
+  font-weight: 700;
+}
+
+.min-odds-missed {
+  color: var(--muted);
+}
+
+.reason {
+  color: var(--muted);
+  display: block;
+  font-size: 12px;
+  margin-top: 3px;
+}

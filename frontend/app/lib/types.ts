@@ -33,6 +33,8 @@ export interface SelectionOut {
   bookmaker_odds: number;
   bookmaker_name: string;
   fair_odds: number;
+  min_odds: number; // the lowest price worth playing, already rounded to the cent
+  reason: "VALUE" | "UNUSUAL" | "ORDINARY"; // why it was chosen, when it was
   value: number | null;
   uncertainty: number;
   confidence: number;

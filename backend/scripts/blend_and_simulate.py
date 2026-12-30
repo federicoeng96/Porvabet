@@ -11,7 +11,8 @@ Rules written before seeing any result:
   2025/26 and 2026/27 never take part in the choice.
 - ePlay24 publishes no past odds, so Bet365 (pre-match) stands in for it: one unit
   on every outcome whose Bet365 odds are above the fair price, against one unit on
-  every outcome. Two fair prices: the market's alone, and the final probability.
+  every outcome. Two fair prices: the market's alone, and the final probability. The
+  last line only takes the prices the site shows in green ("Gioca solo se paga almeno").
 - CLV: Bet365 odds x closing probability (average closing odds, margin removed) - 1.
   Closing averages start in 2019/20, so the simulation does too.
 - 95% intervals resample whole weeks of a league.
@@ -26,6 +27,7 @@ from datetime import date
 import numpy as np
 
 from app.backtest.metrics import weekly_interval as interval
+from app.config import settings
 from app.engine.statistical.market_ratings import MarketRatingsModel, remove_margin
 from scripts.compare_goal_models import (
     FINAL_FROM,
@@ -92,6 +94,7 @@ def simulate(rows: list[dict], weight: float) -> None:
         "every outcome": lambda r: np.ones(len(r["bet365"]), dtype=bool),
         "above market fair price": lambda r: r["bet365"] * r["fair"] > 1,
         "above final fair price": lambda r: r["bet365"] * blend(r, weight) > 1,
+        "at the minimum odds": lambda r: r["bet365"] * blend(r, weight) >= 1 + settings.min_edge_result_goals,
     }
     for markets in (tuple(MARKETS), *((m,) for m in MARKETS)):
         print("  " + " + ".join(markets))
