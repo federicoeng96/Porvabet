@@ -24,6 +24,7 @@ _FAMILIES = {
     MarketCategory.BOTH_TEAMS_TO_SCORE: MarketFamily.GOALS,
     MarketCategory.TEAM_GOALS: MarketFamily.GOALS,
     MarketCategory.CORNERS: MarketFamily.CORNERS,
+    MarketCategory.CORNERS_RESULT: MarketFamily.CORNERS,
     MarketCategory.CARDS: MarketFamily.CARDS,
     MarketCategory.FOULS: MarketFamily.FOULS,
     MarketCategory.SHOTS: MarketFamily.SHOTS,
@@ -52,6 +53,7 @@ class MatchMarket:
     def codes(self) -> tuple[str, ...]:
         return {
             MarketCategory.MATCH_RESULT: ("HOME", "DRAW", "AWAY"),
+            MarketCategory.CORNERS_RESULT: ("HOME", "DRAW", "AWAY"),
             MarketCategory.DOUBLE_CHANCE: ("HOME_DRAW", "DRAW_AWAY", "HOME_AWAY"),
             MarketCategory.BOTH_TEAMS_TO_SCORE: ("YES", "NO"),
         }.get(self.category, ("OVER", "UNDER"))
@@ -68,6 +70,8 @@ class MatchMarket:
     def label(self, home_team: str, away_team: str) -> str:
         if self.category == MarketCategory.MATCH_RESULT:
             return "1X2"
+        if self.category == MarketCategory.CORNERS_RESULT:
+            return "1X2 corner"
         if self.category == MarketCategory.DOUBLE_CHANCE:
             return "Doppia chance"
         if self.category == MarketCategory.BOTH_TEAMS_TO_SCORE:

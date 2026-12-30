@@ -41,8 +41,8 @@ export default function SettingsPage() {
       <h1 style={{ fontSize: 20 }}>Impostazioni</h1>
       <h2 className="section-title">Bookmaker</h2>
       <p className="muted">
-        Ogni bookmaker acceso ha un riquadro accanto a ogni proposta. Le quote le scrivi tu: Porvabet non legge i
-        siti. Se ne spegni uno il riquadro sparisce, ma le sue quote restano salvate.
+        Ogni bookmaker acceso ha un riquadro accanto a ogni proposta. Le quote le scrivi o le importi tu: Porvabet non
+        legge i siti. Se ne spegni uno il riquadro sparisce, ma le sue quote restano salvate.
       </p>
       {error && (
         <p className="odds-error" role="alert">

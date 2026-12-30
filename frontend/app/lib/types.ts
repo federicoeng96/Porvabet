@@ -17,12 +17,51 @@ export interface AlertOut {
 
 export type Family = "RESULT" | "GOALS" | "CORNERS" | "CARDS" | "FOULS" | "SHOTS";
 
-// A betting site whose prices the user types in.
+// A betting site whose prices the user types in or imports.
 export interface BookmakerOut {
   id: number;
   name: string;
   active: boolean;
   used: boolean; // it has prices, so it can't be deleted
+}
+
+// What was understood of a text of prices, before saving it.
+export interface ImportPreviewOut {
+  recognized: number;
+  to_save: number;
+  already_there: number; // recognized too: same price, read at the same time
+  rejected: { line: number; text: string; reason: string }[];
+  unknown_bookmakers: string[];
+  matches: {
+    home_team: string;
+    away_team: string;
+    kickoff_utc: string;
+    is_new: boolean; // not in Porvabet: the save creates it
+    kickoff_in_text: string | null; // only when it is another one
+    prices: number;
+    bookmakers: number;
+  }[];
+  bookmakers: { name: string; prices: number; active: boolean }[];
+  markets: { name: string; prices: number }[];
+}
+
+export interface ImportSavedOut extends ImportPreviewOut {
+  analyzed: number; // matches
+  not_analyzed: string[]; // too few past matches: prices but no probabilities
+}
+
+export interface PastImportOut {
+  id: number;
+  imported_at: string;
+  saved: number;
+  already_there: number;
+  rejected: number;
+  new_matches: number;
+}
+
+export interface ImportFormatOut {
+  columns: string[];
+  markets: string[];
 }
 
 // The kinds of bet the sites are compared on. ALL = every price together.
@@ -47,7 +86,7 @@ export interface ComparisonOut {
   families: FamilyComparisonOut[];
 }
 
-// What the user last wrote about a selection on one site.
+// What the user last wrote or imported about a selection on one site.
 export interface TypedPriceOut {
   bookmaker_id: number;
   odds: number | null; // null = the site doesn't have the selection

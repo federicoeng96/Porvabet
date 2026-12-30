@@ -48,6 +48,7 @@ class MarketCategory(str, enum.Enum):
     BOTH_TEAMS_TO_SCORE = "BOTH_TEAMS_TO_SCORE"
     TEAM_GOALS = "TEAM_GOALS"              # goals of one team, Over/Under
     CORNERS = "CORNERS"
+    CORNERS_RESULT = "CORNERS_RESULT"      # who gets more corners: only for imported prices
     CARDS = "CARDS"
     FOULS = "FOULS"
     SHOTS = "SHOTS"

@@ -1,5 +1,5 @@
-"""The betting sites the user compares. Their prices are typed in by hand: nothing here
-reads a site."""
+"""The betting sites the user compares. Their prices are typed in or imported by hand:
+nothing here reads a site."""
 
 from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session

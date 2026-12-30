@@ -1114,3 +1114,14 @@ completi — è un indice.
     squadra, e chi paga meglio. Sotto le 10 quote "pochi dati".
   - "Parti da Sisal: di solito qui paga circa 1,12" accanto alle proposte senza quote.
   - Il conto provvisorio della schedina usa la quota tipica di quel bookmaker, quando è nota.
+- **30/12/2026 — importa quote.**
+  - Pagina "Importa quote": testo incollato o file, una quota per riga separata da ";". Prima
+    un'anteprima con le righe riconosciute e quelle scartate, ognuna con il motivo; poi il
+    salvataggio, che aggiorna l'analisi di quelle partite.
+  - Nomi diversi della stessa squadra (`app/ingestion/team_names.py`); un nome sconosciuto non
+    viene indovinato. Le partite che mancano nascono dal file e poi si uniscono a quelle della
+    fonte dei calendari.
+  - Storico completo in `typed_odds`, legato alla sua importazione (`price_imports`, migration
+    `e5a17c93b4d8`). Vale la quota letta per ultima, non quella salvata per ultima.
+  - Nuovo mercato "1X2 corner", solo per le quote importate: il modello non lo calcola.
+  - bet365 aggiunto ai bookmaker. Le quote importate non entrano tra le giocate del registro.

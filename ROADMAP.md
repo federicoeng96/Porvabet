@@ -61,6 +61,8 @@ cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
   - ✅ schedina calcolata su ogni sito, con il migliore, e salvata con il suo bookmaker;
   - ✅ quota tipica per bookmaker e famiglia, tabella "Confronto bookmaker", "Parti da…".
     Serve tempo: almeno 10 quote per bookmaker e tipo di mercato.
+- 18. Quote importate da un testo (30/12/2026): mai lette dai siti da Porvabet.
+  - ✅ pagina "Importa quote": anteprima, storico con l'ora di lettura, partite create dal file.
 - Fonti escluse dall'utente: FotMob, Understat, OddsPapi. BSD è in prova solo per i giocatori.
 
 **✅ Verificato end-to-end con dati reali** (non solo unit test/mock):

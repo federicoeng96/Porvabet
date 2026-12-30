@@ -65,6 +65,9 @@ export default function HomePage() {
           <Link className="link-back" href="/inserimento">
             Inserimento veloce quote
           </Link>
+          <Link className="link-back" href="/importa">
+            Importa quote
+          </Link>
           <Link className="link-back" href="/registro">
             Registro giocate simulate
           </Link>

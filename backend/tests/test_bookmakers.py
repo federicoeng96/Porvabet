@@ -5,7 +5,8 @@ from tests.test_bet_register import _prediction, client, match, site, type_odds 
 
 def test_the_sites_at_the_start(client):  # noqa: F811
     sites = client.get("/bookmakers").json()
-    assert [(s["name"], s["active"]) for s in sites] == [("ePlay24", True), ("Sisal", True), ("Betsson", True)]
+    assert [s["name"] for s in sites] == ["ePlay24", "Sisal", "Betsson", "bet365"]
+    assert all(s["active"] for s in sites)
 
 
 def test_a_site_is_added_once_and_turned_off(client):  # noqa: F811

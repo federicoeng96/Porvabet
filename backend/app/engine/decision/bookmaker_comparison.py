@@ -1,4 +1,5 @@
-"""What each site usually pays for each kind of bet, learned from the prices typed in.
+"""What each site usually pays for each kind of bet, learned from the prices typed in
+or imported.
 
 A price is compared with our own probability: a site that offers `probability ** -power`
 pays the fair odds with power 1, and less the lower the power is. It is the same shape as
@@ -83,7 +84,7 @@ def compare_bookmakers(db: Session) -> list[FamilyComparison]:
     for outcome_id, entries in last_odds(db, outcome_ids).items():
         for entry in entries:
             p, odds = entry.final_probability, entry.decimal_odds
-            if odds is None or expected_value(p, odds) > MAX_PLAUSIBLE_VALUE:
+            if odds is None or p is None or expected_value(p, odds) > MAX_PLAUSIBLE_VALUE:
                 continue
             for family in (price_family(markets[outcome_id]), EVERYTHING):
                 powers[family][entry.bookmaker_id].append(math.log(odds) / -math.log(p))

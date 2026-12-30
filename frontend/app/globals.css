@@ -845,3 +845,51 @@ tbody tr:hover {
 .entry-table .odds-source:not(.odds-error) {
   white-space: nowrap;
 }
+
+.import-text {
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  color: var(--text);
+  display: block;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  margin: 6px 0 12px;
+  padding: 10px;
+  width: 100%;
+}
+
+.import-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.import-actions input {
+  max-width: 100%;
+}
+
+.import-format {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 12px 0;
+}
+
+.import-format code,
+.import-line {
+  overflow-wrap: anywhere;
+}
+
+.import-line {
+  font-size: 12px;
+}
+
+.import-summary {
+  margin-top: 16px;
+}
+
+.import-summary ul {
+  margin: 8px 0;
+  padding-left: 20px;
+}

@@ -20,6 +20,11 @@ export function formatDayTime(iso: string): string {
   });
 }
 
+// "1 riga", "759 righe".
+export function countOf(count: number, one: string, many: string): string {
+  return `${count.toLocaleString("it-IT")} ${count === 1 ? one : many}`;
+}
+
 // "12,50 €" also with "12.5".
 export function euros(value: number): string {
   return value.toLocaleString("it-IT", { style: "currency", currency: "EUR" });

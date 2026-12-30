@@ -24,7 +24,7 @@ from app.engine.decision.final_probability import REFERENCE_BOOKMAKER, market_fa
 from app.engine.decision.markets import MatchMarket
 from app.engine.decision.value import MAX_PLAUSIBLE_VALUE, EdgeGrade, edge_grade, expected_value
 from app.models.bookmaker import Bookmaker, TypedOdds
-from app.models.enums import MarketFamily
+from app.models.enums import MarketCategory, MarketFamily
 from app.models.market import Market, MarketOutcome, OddsQuote
 from app.models.match import Match
 from app.models.prediction import AnalysisVersion, Prediction
@@ -81,12 +81,21 @@ def save_odds(
     return entry
 
 
-def last_odds(db: Session, market_outcome_ids: list[int], active_only: bool = True) -> dict[int, list[TypedOdds]]:
+def last_odds(
+    db: Session, market_outcome_ids: list[int], active_only: bool = True, by_hand_only: bool = False
+) -> dict[int, list[TypedOdds]]:
     """What is in force for each outcome, one row per site: a price, or the note that the
-    site doesn't have it. Removed prices are left out."""
-    query = select(TypedOdds).where(TypedOdds.market_outcome_id.in_(market_outcome_ids)).order_by(TypedOdds.id)
+    site doesn't have it. The one read last counts, whatever the order they were saved in.
+    Removed prices are left out."""
+    query = (
+        select(TypedOdds)
+        .where(TypedOdds.market_outcome_id.in_(market_outcome_ids))
+        .order_by(TypedOdds.entered_at, TypedOdds.id)
+    )
     if active_only:
         query = query.join(Bookmaker, Bookmaker.id == TypedOdds.bookmaker_id).where(Bookmaker.active)
+    if by_hand_only:
+        query = query.where(TypedOdds.import_id.is_(None))
     last = {(row.market_outcome_id, row.bookmaker_id): row for row in db.scalars(query)}
     out: dict[int, list[TypedOdds]] = {}
     for (outcome_id, _), row in sorted(last.items()):
@@ -141,10 +150,11 @@ class RegisterSummary:
 
 
 def register(db: Session) -> list[RegisterRow]:
-    """One row per selection with a price in force, latest matches first."""
+    """One row per selection with a price typed in, latest matches first. An import brings
+    hundreds of prices nobody chose to look at: they are not bets."""
     outcome_ids = list(db.scalars(select(TypedOdds.market_outcome_id).distinct()))
     # Turning a site off must not rewrite the past, so here they all count.
-    prices = last_odds(db, outcome_ids, active_only=False)
+    prices = last_odds(db, outcome_ids, active_only=False, by_hand_only=True)
     entries = {outcome_id: best for outcome_id, rows in prices.items() if (best := best_price(rows))}
     names = {b.id: b.name for b in db.scalars(select(Bookmaker))}
     found = db.execute(
@@ -199,9 +209,10 @@ def has_won(db: Session, market: Market, code: str, match: Match) -> bool | None
     if not is_played(match):
         return None
     home, away = match.home_goals_ft, match.away_goals_ft
-    if market.category in COUNTED_COLUMNS:
+    counted = MarketCategory.CORNERS if market.category == MarketCategory.CORNERS_RESULT else market.category
+    if counted in COUNTED_COLUMNS:
         stats = db.scalars(select(TeamMatchStats).where(TeamMatchStats.match_id == match.id))
-        counts = {s.is_home: count_of(s, market.category) for s in stats}
+        counts = {s.is_home: count_of(s, counted) for s in stats}
         home, away = counts.get(True), counts.get(False)
         if home is None or away is None:
             return None

@@ -87,13 +87,13 @@ Il **?** in alto riassume tutto. La soglia del 3% è `yellow_max_loss` in
 
 ### Quali bookmaker
 
-In alto a destra apri **Impostazioni**. All'inizio trovi ePlay24, Sisal e Betsson, tutti
-accesi. Spegni quelli che non usi e aggiungi quelli che vuoi.
+In alto a destra apri **Impostazioni**. All'inizio trovi ePlay24, Sisal, Betsson e bet365,
+tutti accesi. Spegni quelli che non usi e aggiungi quelli che vuoi.
 
 - Le quote salvate prima di questa versione sono di ePlay24.
 - Se spegni un bookmaker il suo riquadro sparisce, ma le quote restano salvate: riaccendilo e
   le ritrovi. Si elimina solo un nome senza quote, per esempio scritto male.
-- Porvabet non legge i siti: le quote le scrivi tu.
+- Porvabet non legge i siti: le quote le scrivi o le importi tu.
 
 ### Le quote dei bookmaker
 
@@ -129,13 +129,44 @@ tiri ribattuti, corner non battuti. La nota "Come si conta" è in cima a ogni ri
 tutte le selezioni del giorno, alternative comprese, con lo stesso uso di **Invio**. Giorno, livello
 di rischio e tipo di mercato si cambiano in alto; gli ultimi due sono gli stessi della tabella.
 
+### Importa quote
+
+Per portare dentro centinaia di quote in una volta. In alto a destra apri **Importa quote**:
+
+1. Incolla il testo e premi **Controlla le quote**, oppure carica il file.
+2. Leggi l'anteprima: quante righe sono riconosciute, quali sono scartate e perché. Fin qui non
+   è cambiato nulla. Se un nome è scritto male, correggilo nel testo e ricontrolla. Un bookmaker
+   che non hai ancora si aggiunge con il suo pulsante.
+3. Premi **Salva**: alla fine leggi il riepilogo. L'analisi delle partite si aggiorna da sola.
+
+Il testo ha una quota per riga, con il punto e virgola in mezzo e i titoli nella prima riga:
+
+```
+data;ora;campionato;casa;ospite;mercato;linea;esito;bookmaker;quota;letta_il
+30/12/2026;20:30;Premier League;Coventry;Brentford;1X2;;1;Sisal;4.50;30/12/2026 15:35
+30/12/2026;20:30;Premier League;Coventry;Brentford;GOL_TOTALI;2.5;OVER;Sisal;1.60;30/12/2026 15:35
+```
+
+- **Mercati**: `1X2`, `DOPPIA_CHANCE`, `GOAL_NOGOAL`, `CORNER_1X2`; con la linea `GOL_TOTALI`,
+  `CORNER_TOTALI`, `CARTELLINI_TOTALI`, `FALLI_TOTALI`, `TIRI_TOTALI`, `TIRI_IN_PORTA_TOTALI`, e
+  gli stessi con `_CASA` o `_OSPITE` per una squadra sola (`CORNER_CASA`).
+- **Esiti**: `1` `X` `2`, `1X` `12` `X2`, `OVER` `UNDER`, `SI` `NO`.
+- **Squadre**: i nomi più comuni sono riconosciuti (Nottingham, Man Utd, Inter Milan). Uno
+  sconosciuto non viene mai indovinato: la riga è scartata, con il nome più simile.
+- **Partite**: se in Porvabet manca, la crea il file. Se l'orario è diverso resta quello di
+  Porvabet, e l'anteprima lo segnala.
+- **Storico**: ogni quota resta salvata con la sua ora di lettura. Vale quella letta per ultima,
+  anche se importi i file in disordine; lo stesso file due volte non crea doppioni. Le quote
+  lette dopo il calcio d'inizio sono scartate.
+- Nel registro le quote importate non contano come giocate: sono centinaia, e non le hai scelte.
+
 ### Da quale bookmaker partire
 
 Prima che tu cerchi una quota, accanto alla proposta leggi per esempio:
 
 > Parti da **Sisal**: di solito qui paga circa 1,12 (Betsson 1,10 · ePlay24 1,04).
 
-Sono stime, fatte solo con le quote che hai scritto tu. Spariscono appena inserisci una quota; se
+Sono stime, fatte solo con le quote che hai scritto o importato tu. Spariscono appena inserisci una quota; se
 scrivi **no** su Sisal, il consiglio passa al bookmaker dopo.
 
 In alto a destra apri **Confronto bookmaker**: una riga per tipo di mercato (risultato, gol,

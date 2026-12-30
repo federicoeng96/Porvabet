@@ -271,11 +271,12 @@ def analyze_matches_batch(payload: BatchAnalyzeRequest, db: Session = Depends(ge
     unexpected failure must not roll back or block every other match in the
     same batch, so failures are collected per item rather than raised.
     """
-    if payload.match_ids is not None:
-        match_ids = payload.match_ids
-    else:
-        match_ids = list(db.scalars(select(Match.id)).all())
+    match_ids = payload.match_ids if payload.match_ids is not None else list(db.scalars(select(Match.id)))
+    return analyze_batch(db, match_ids)
 
+
+def analyze_batch(db: Session, match_ids: list[int], refresh_odds: bool = True) -> BatchRefreshResultOut:
+    """See `analyze_matches_batch`. It commits after every match."""
     results: list[BatchRefreshItemOut] = []
     succeeded = insufficient_data = failed = 0
     # Shared across every match in this one request: matches that fall on the
@@ -288,12 +289,16 @@ def analyze_matches_batch(payload: BatchAnalyzeRequest, db: Session = Depends(ge
     # Same reason: the providers keep per-instance state (Betfair's login
     # session, The Odds API's per-league cache) that is lost, and paid for
     # again in requests, if every match builds its own chain.
-    odds_provider = analysis_runner.build_default_odds_provider_chain()
+    odds_provider = analysis_runner.build_default_odds_provider_chain() if refresh_odds else None
 
     for match_id in match_ids:
         try:
             result = run_analysis_for_match(
-                db, match_id, odds_provider=odds_provider, model_fit_cache=model_fit_cache
+                db,
+                match_id,
+                odds_provider=odds_provider,
+                model_fit_cache=model_fit_cache,
+                refresh_odds=refresh_odds,
             )
             db.commit()
             succeeded += 1

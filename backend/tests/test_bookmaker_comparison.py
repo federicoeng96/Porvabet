@@ -71,7 +71,7 @@ def test_the_usual_price_of_each_site_and_who_pays_best(db_session, corners):
     type_odds(db_session, team[0].market_outcome_id, 50, "ePlay24")
     assert {s.bookmaker_id: s.count for s in _family(db_session, TEAM_CORNERS).sites}[ids["ePlay24"]] == MIN_PRICES - 1
     # The totals are another family, but all of them count in the last row.
-    assert [s.count for s in _family(db_session, "CORNERS").sites] == [0, 0, 0]
+    assert [s.count for s in _family(db_session, "CORNERS").sites] == [0, 0, 0, 0]
     assert _family(db_session, EVERYTHING).best == [ids["Sisal"]]
 
 
@@ -83,7 +83,7 @@ def test_few_prices_say_nothing(db_session, corners):
     for prediction in team[: MIN_PRICES - 1]:
         _type(db_session, prediction, "ePlay24", 0.5)
     found = _family(db_session, TEAM_CORNERS)
-    assert [(s.count, s.power is None) for s in found.sites] == [(9, True), (10, False), (0, True)]
+    assert [(s.count, s.power is None) for s in found.sites] == [(9, True), (10, False), (0, True), (0, True)]
     assert found.best == []  # one site alone can't be the best
 
     _type(db_session, total[0], "ePlay24", 0.5)
@@ -109,7 +109,7 @@ def test_the_table_of_the_site(db_session, corners, client):  # noqa: F811
     assert [f["family"] for f in body["families"]] == [
         "RESULT", "GOALS", "CORNERS", "TEAM_CORNERS", "CARDS", "FOULS", "SHOTS", "ALL",
     ]  # fmt: skip
-    assert [len(f["sites"]) for f in body["families"]] == [2] * 8
+    assert [len(f["sites"]) for f in body["families"]] == [3] * 8
 
     match_id = client.get("/matches").json()[0]["id"]
     markets = client.get(f"/matches/{match_id}").json()["markets"]

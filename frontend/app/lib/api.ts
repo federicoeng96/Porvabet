@@ -3,9 +3,13 @@ import type {
   BookmakerOut,
   ComparisonOut,
   DataStatusOut,
+  ImportFormatOut,
+  ImportPreviewOut,
+  ImportSavedOut,
   MatchDetailOut,
   MatchSummaryOut,
   OddsOut,
+  PastImportOut,
   RefreshResultOut,
   RegisterOut,
   SavedSlipOut,
@@ -84,6 +88,23 @@ export function saveOdds(marketOutcomeId: number, bookmakerId: number, quote: Qu
     odds: quote === "NO" ? null : quote,
     offered: quote !== "NO",
   });
+}
+
+export function getImportFormat(): Promise<ImportFormatOut> {
+  return getJson("/price-import/format");
+}
+
+export function previewImport(text: string): Promise<ImportPreviewOut> {
+  return send("POST", "/price-import/preview", { text });
+}
+
+export function saveImport(text: string): Promise<ImportSavedOut> {
+  return send("POST", "/price-import", { text });
+}
+
+// The last ones, latest first.
+export function getImports(): Promise<PastImportOut[]> {
+  return getJson("/price-import");
 }
 
 export function getRegister(): Promise<RegisterOut> {

@@ -1,13 +1,13 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, String
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, TimestampMixin
 
 
 class Bookmaker(Base, TimestampMixin):
-    """A betting site whose prices the user types in by hand."""
+    """A betting site whose prices the user types in or imports."""
 
     __tablename__ = "bookmakers"
 
@@ -17,12 +17,25 @@ class Bookmaker(Base, TimestampMixin):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
-class TypedOdds(Base, TimestampMixin):
-    """What the user wrote about one selection on one site. Rows are only ever added:
-    correcting a price adds a new one, and the last before kickoff counts.
+class PriceImport(Base, TimestampMixin):
+    """One file or pasted text of prices, already read by somebody on the sites."""
 
-    Kept apart from `OddsQuote` on purpose: a hand-typed price must never reach the
-    goals model or a backtest.
+    __tablename__ = "price_imports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    saved: Mapped[int] = mapped_column(Integer)
+    already_there: Mapped[int] = mapped_column(Integer)
+    rejected: Mapped[int] = mapped_column(Integer)
+    new_matches: Mapped[int] = mapped_column(Integer)
+
+
+class TypedOdds(Base, TimestampMixin):
+    """What the user wrote or imported about one selection on one site. Rows are only ever
+    added: a new price is a new row, and the one read last before kickoff counts.
+
+    Kept apart from `OddsQuote` on purpose: these prices must never reach the goals model
+    or a backtest.
     """
 
     __tablename__ = "typed_odds"
@@ -33,7 +46,12 @@ class TypedOdds(Base, TimestampMixin):
     # None = price removed, or never there when `offered` is false.
     decimal_odds: Mapped[float | None] = mapped_column(Float, nullable=True)
     offered: Mapped[bool] = mapped_column(Boolean, default=True)  # False = the site doesn't have this selection
+    # When it was read on the site: for a price typed in, the moment it was saved.
     entered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    # As shown to the user at that moment: later analyses must not rewrite history.
-    final_probability: Mapped[float] = mapped_column(Float)
+    # None = typed in by hand.
+    import_id: Mapped[int | None] = mapped_column(ForeignKey("price_imports.id"), nullable=True)
+    # As shown to the user at that moment: later analyses must not rewrite history. None only
+    # for an imported price without an analysis yet (the first one fills it in), or on a
+    # market the engine doesn't price.
+    final_probability: Mapped[float | None] = mapped_column(Float, nullable=True)
     market_probability: Mapped[float | None] = mapped_column(Float, nullable=True)  # None = not verified

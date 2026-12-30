@@ -51,9 +51,9 @@ funzionanti in questo progetto:
 
 Il frontend mostra sempre la quota del bookmaker realmente presente nei dati
 ingeriti (es. "Bet365", "1XBet", "Market Average" da football-data.co.uk, o
-"Betfair" per una partita futura con quota Exchange live). Le quote ePlay24, per
-cui non esiste accesso automatico noto (v. `DATA_SOURCES.md`), si inseriscono a
-mano nel sito.
+"Betfair" per una partita futura con quota Exchange live). Le quote di ePlay24 e
+degli altri siti si inseriscono a mano, o si importano da un testo
+(`RUNNING_LOCALLY.md`): Porvabet non legge i siti (v. `DATA_SOURCES.md`).
 
 ## ⚠️ Rischi legali noti
 
@@ -162,7 +162,7 @@ dell'utente per il test end-to-end reale — v. `RUNNING_LOCALLY.md`.
 ## Cosa NON fa (onestamente, oggi)
 
 - Non legge le quote dai siti dei bookmaker: quelle di ePlay24, Sisal, Betsson e degli altri
-  vanno inserite a mano (v. `DATA_SOURCES.md` per ePlay24).
+  si scrivono o si importano a mano (v. `DATA_SOURCES.md` per ePlay24).
   Senza la tua quota il sito usa la media di mercato di football-data.co.uk (1X2 e
   over/under 2.5) o, per gli altri mercati, una quota stimata, scritta "stimata".
 - Per corner, cartellini, falli e tiri nessuna fonte pubblica le quote: il sito mostra

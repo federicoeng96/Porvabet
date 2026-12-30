@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
-from app.api.routers import bookmakers, data_status, matches, register
+from app.api.routers import bookmakers, data_status, matches, price_import, register
 from app.config import settings
 
 app = FastAPI(
@@ -23,6 +23,7 @@ app.include_router(matches.router)
 app.include_router(data_status.router)
 app.include_router(bookmakers.router)
 app.include_router(register.router)
+app.include_router(price_import.router)
 
 
 @app.get("/health")

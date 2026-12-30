@@ -122,7 +122,8 @@ def test_the_best_typed_price_decides_the_level_but_not_the_probability(db_sessi
     over = before["TOTAL_GOALS", 1.5, None, "OVER"]
     earlier = match.kickoff_utc - timedelta(hours=1)
     prices = {name: share * over.fair_odds for name, share in (("ePlay24", 0.9), ("Sisal", 0.98), ("Betsson", 5))}
-    for bookmaker in db_session.scalars(select(Bookmaker)):  # Betsson's can only be a typo
+    for bookmaker in db_session.scalars(select(Bookmaker).where(Bookmaker.name.in_(prices))):
+        # Betsson's can only be a typo
         save_odds(db_session, over.market_outcome_id, bookmaker.id, prices[bookmaker.name], now=earlier)
 
     after = _predictions(db_session, match, odds_provider=_FakeLiveOddsProvider())

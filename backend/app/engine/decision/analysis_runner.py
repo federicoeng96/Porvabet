@@ -79,10 +79,12 @@ def run_analysis_for_match(
     trigger: str = "manual_refresh",
     odds_provider: OddsProvider | None = None,
     model_fit_cache: dict | None = None,
+    refresh_odds: bool = True,
 ) -> AnalysisResult:
-    """`model_fit_cache`, when provided, lets `analyze_matches_batch` share the fitted
-    models between the matches of one league that kick off at the same time: they have
-    the same past matches, so the fits would be identical."""
+    """`model_fit_cache`, when provided, lets `analyze_batch` share the fitted models
+    between the matches of one league that kick off at the same time: they have the same
+    past matches, so the fits would be identical. `refresh_odds` False asks nothing to the
+    odds services on the network."""
     match = db.get(Match, match_id)
     if match is None:
         raise ValueError(f"Match {match_id} not found")
@@ -92,7 +94,7 @@ def run_analysis_for_match(
     # market exists for it anymore, so skip this for every backtest/history
     # match — which is also what keeps this a no-op (no network call at all)
     # for the large majority of calls in this codebase's test suite.
-    if match.status != MatchStatus.FINISHED:
+    if refresh_odds and match.status != MatchStatus.FINISHED:
         provider = odds_provider if odds_provider is not None else build_default_odds_provider_chain()
         _refresh_live_odds_for_match(db, match, provider)
 
@@ -261,7 +263,7 @@ def _get_or_create_model_version(
     return version
 
 
-def _outcome_rows(db: Session, match: Match, outcomes: Iterable[Outcome]) -> dict[Outcome, MarketOutcome]:
+def outcome_rows(db: Session, match: Match, outcomes: Iterable[Outcome]) -> dict[Outcome, MarketOutcome]:
     """The database row of each outcome of this match, created when missing."""
     team_ids = {None: None, "HOME": match.home_team_id, "AWAY": match.away_team_id}
     markets = {(m.category, m.line, m.team_id): m for m in db.scalars(select(Market).where(Market.match_id == match.id))}
@@ -314,11 +316,16 @@ def _persist_predictions(
     risk level."""
     home_name, away_name = match.home_team.name, match.away_team.name
     counts = count_predictor.predict(home_name, away_name)
-    outcomes = _outcome_rows(db, match, [*usual_goals, *counts])
+    outcomes = outcome_rows(db, match, [*usual_goals, *counts])
     average_odds = _average_odds(db, outcomes)
     typed = last_odds(db, [outcome.id for outcome in outcomes.values()])
     goals = goal_probabilities(model.score_matrix(home_name, away_name), average_odds)
     probabilities = {o: p.final for o, p in goals.items()} | {o: c.probability for o, c in counts.items()}
+    for outcome, row in outcomes.items():
+        for price in typed.get(row.id, []):
+            if price.final_probability is None:  # imported before the first analysis
+                price.final_probability = probabilities[outcome]
+                price.market_probability = goals[outcome].market if outcome in goals else None
     names = {b.id: b.name for b in all_bookmakers(db)}
     best = {o: best_price(typed.get(row.id, []), probabilities[o]) for o, row in outcomes.items()}
     candidates = build_candidates(
