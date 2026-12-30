@@ -1,5 +1,5 @@
 from app.models.backtest import Backtest
-from app.models.bookmaker import Bookmaker, PriceImport, TypedOdds
+from app.models.bookmaker import Bookmaker, PriceImport, PriceSignal, TypedOdds
 from app.models.bsd import BsdAnswer, BsdEvent
 from app.models.core import Coach, Competition, DataUpdate, Player, Referee, Season, Source, Team
 from app.models.enums import (
@@ -49,6 +49,7 @@ __all__ = [
     "PlayerMatchStats",
     "Prediction",
     "PriceImport",
+    "PriceSignal",
     "Referee",
     "RefereeStats",
     "RiskSelection",

@@ -19,6 +19,7 @@ from app.engine.decision.price_import import (
     read_prices,
     save_prices,
 )
+from app.engine.decision.signal_register import record_signals
 from app.models.bookmaker import PriceImport
 
 router = APIRouter(prefix="/price-import", tags=["price-import"])
@@ -118,7 +119,10 @@ def import_prices(payload: TextIn, db: Session = Depends(get_db)):
     now = datetime.now(UTC)
     names = {m.match.id: f"{m.home_team} – {m.away_team}" for m in read.matches if m.kickoff_utc > now}
     batch = analyze_batch(db, list(names), refresh_odds=False)
-    found = Counter(signal.grade for signal in check_prices(db, match_ids=list(names)).signals)
+    signals = check_prices(db, match_ids=list(names)).signals
+    record_signals(db, signals)
+    db.commit()
+    found = Counter(signal.grade for signal in signals)
     return SavedOut(
         **shown.model_dump(),
         analyzed=batch.succeeded,

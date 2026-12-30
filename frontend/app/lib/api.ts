@@ -15,6 +15,7 @@ import type {
   RegisterOut,
   SavedSlipOut,
   SavedSlipsOut,
+  SignalRegisterOut,
 } from "./types";
 import type { Quote } from "./odds";
 
@@ -119,6 +120,10 @@ export function checkPrice(outcomeId: number, bookmakerId: number, stillThere: b
     bookmaker_id: bookmakerId,
     still_there: stillThere,
   });
+}
+
+export function getSignalRegister(): Promise<SignalRegisterOut> {
+  return getJson("/register/signals");
 }
 
 export function getRegister(): Promise<RegisterOut> {

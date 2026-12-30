@@ -13,9 +13,9 @@ from app.engine.decision.price_errors import (
     fair_prices,
     grade_of,
     is_out_of_group,
-    record_check,
 )
 from app.engine.decision.price_import import read_prices, save_prices
+from app.engine.decision.signal_register import record_check
 from app.models.bookmaker import Bookmaker, TypedOdds
 from app.models.enums import MarketCategory
 from tests.test_bet_register import _prediction, client, match, site  # noqa: F401

@@ -28,7 +28,7 @@ export function fairText({ fair_odds }: PriceSignalOut): string | null {
   return fair_odds && range(decimal(fair_odds[0]), decimal(fair_odds[1]));
 }
 
-export function advantageText({ advantage }: PriceSignalOut): string | null {
+export function advantageText({ advantage }: Pick<PriceSignalOut, "advantage">): string | null {
   return advantage && range(signedPercent(advantage[0]), signedPercent(advantage[1]));
 }
 

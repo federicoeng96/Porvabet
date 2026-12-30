@@ -12,6 +12,13 @@ from app.engine.decision.bet_register import (
     save_odds,
     summarize,
 )
+from app.engine.decision.price_errors import SignalGrade
+from app.engine.decision.signal_register import (
+    SignalRow,
+    SignalStatus,
+    once_each,
+    signal_register,
+)
 from app.engine.decision.slip_register import ShownLeg, save_slip, saved_slips
 from app.engine.decision.value import EdgeGrade
 from app.models.enums import MarketFamily
@@ -76,6 +83,38 @@ class RegisterOut(BaseModel):
     grades: dict[EdgeGrade, RegisterSummaryOut]
     everything: RegisterSummaryOut  # all but the prices to check, like every other total
     families: list[FamilySummaryOut]
+
+
+class SignalRowOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    match_id: int
+    home_team: str
+    away_team: str
+    kickoff_utc: datetime
+    market_label: str
+    outcome_label: str
+    bookmaker: str
+    grade: SignalGrade
+    status: SignalStatus | None  # None = never checked on the site
+    found_at: datetime
+    read_at: datetime
+    odds: float
+    advantage: tuple[float, float] | None  # None = could not be computed
+    our_probability: float | None
+    started: bool
+    won: bool | None
+    clv: float | None  # known only from kickoff on
+    closing_at: datetime | None
+
+
+class SignalRegisterOut(BaseModel):
+    rows: list[SignalRowOut]
+    # The ones that were gone could not be played: they are counted on their own.
+    grades: dict[SignalGrade, RegisterSummaryOut]
+    everything: RegisterSummaryOut  # each price once, even with two grades
+    confirmed: RegisterSummaryOut
+    gone: RegisterSummaryOut
 
 
 class SlipLegIn(BaseModel):
@@ -164,6 +203,19 @@ def get_register(db: Session = Depends(get_db)):
     )
 
 
+@router.get("/signals", response_model=SignalRegisterOut)
+def get_signals(db: Session = Depends(get_db)):
+    rows = signal_register(db)
+    playable = [r for r in rows if r.status != SignalStatus.GONE]
+    return SignalRegisterOut(
+        rows=[SignalRowOut.model_validate(r) for r in rows],
+        grades={grade: _summary([r for r in playable if r.grade == grade]) for grade in SignalGrade},
+        everything=_summary(once_each(playable)),
+        confirmed=_summary(once_each([r for r in rows if r.status == SignalStatus.CONFIRMED])),
+        gone=_summary(once_each([r for r in rows if r.status == SignalStatus.GONE])),
+    )
+
+
 @router.post("/slips", response_model=SlipOut)
 def enter_slip(payload: SlipIn, db: Session = Depends(get_db)):
     try:
@@ -186,5 +238,5 @@ def get_slips(db: Session = Depends(get_db)):
     )
 
 
-def _summary(rows: list[RegisterRow]) -> RegisterSummaryOut:
+def _summary(rows: list[RegisterRow] | list[SignalRow]) -> RegisterSummaryOut:
     return RegisterSummaryOut(**vars(summarize(rows)))

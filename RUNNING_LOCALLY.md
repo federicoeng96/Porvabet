@@ -282,8 +282,19 @@ solo indicativo.
 selezione persa e la schedina è persa, anche se le altre partite devono ancora finire. Una
 partita rinviata la lascia "in attesa".
 
-Sotto ci sono le **giocate singole**, con conti separati: ogni selezione con almeno una quota
-finisce lì come una sola giocata da 1 unità, sul bookmaker che pagava di più (è scritto sotto la
+Poi ci sono gli **errori di quota**: ogni segnalazione trovata da un'importazione entra da sola,
+come giocata da 1 unità alla quota vista in quel momento.
+
+- **CLV**: quanto era alta la quota rispetto alle ultime degli altri bookmaker prima dell'inizio.
+  Per averlo **importa di nuovo le quote poco prima della partita**, almeno di altri due
+  bookmaker; altrimenti resta "–".
+- "Da ricontrollare": quando è stata segnalata, la quota era già vecchia di oltre 60 minuti.
+- Quelle segnate "Non c'è più" sono contate a parte: non si potevano giocare. "Solo le confermate"
+  è la riga più affidabile.
+- Con meno di 30 giocate concluse decide la fortuna.
+
+Sotto ancora le **giocate singole**, con conti separati: ogni selezione con almeno una quota
+scritta da te (non importata) finisce lì come una sola giocata da 1 unità, sul bookmaker che pagava di più (è scritto sotto la
 quota). Sono divise in **verdi, gialle e grigie**: se i colori
 funzionano, alla lunga le verdi vanno meglio delle gialle e le gialle meglio delle grigie.
 Inserisci quindi anche le quote senza vantaggio: servono per il confronto. Le quote da controllare

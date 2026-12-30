@@ -11,8 +11,10 @@ shots) the value is "not verified": the statistics by family are there to find o
 whether it can be trusted.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Protocol
 
 import numpy as np
 from sqlalchemy import select
@@ -237,16 +239,25 @@ def _closing_probabilities(db: Session, market_ids: set[int]) -> dict[int, float
     return out
 
 
-def summarize(rows: list[RegisterRow]) -> RegisterSummary:
+class Bet(Protocol):
+    kickoff_utc: datetime
+    odds: float
+    probability: float | None
+    won: bool | None
+    clv: float | None
+
+
+def summarize(rows: Sequence[Bet]) -> RegisterSummary:
     settled = [r for r in rows if r.won is not None]
     priced = [r for r in settled if r.clv is not None]
+    expected = [r.probability for r in settled if r.probability is not None]
     profits = [r.odds * r.won - 1 for r in settled]
     roi, roi_interval = _mean(profits, settled)
     clv, clv_interval = _mean([r.clv for r in priced], priced)
     return RegisterSummary(
         count=len(rows),
         settled=len(settled),
-        predicted=float(np.mean([r.probability for r in settled])) if settled else None,
+        predicted=float(np.mean(expected)) if expected else None,
         observed=float(np.mean([r.won for r in settled])) if settled else None,
         profit=sum(profits),
         roi=roi,
@@ -256,7 +267,7 @@ def summarize(rows: list[RegisterRow]) -> RegisterSummary:
     )
 
 
-def _mean(values: list[float], rows: list[RegisterRow]) -> tuple[float | None, tuple[float, float] | None]:
+def _mean(values: list[float], rows: Sequence[Bet]) -> tuple[float | None, tuple[float, float] | None]:
     if not values:
         return None, None
     weeks = np.array([f"{r.kickoff_utc:%G%V}" for r in rows])

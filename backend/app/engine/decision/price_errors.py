@@ -21,7 +21,7 @@ from statistics import mean
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
-from app.engine.decision.bet_register import OddsNotAccepted, last_odds, market_of
+from app.engine.decision.bet_register import last_odds, market_of
 from app.engine.decision.value import expected_value
 from app.engine.statistical.market_ratings import remove_margin
 from app.models.bookmaker import TypedOdds
@@ -91,7 +91,7 @@ def is_out_of_group(above_average: float) -> bool:
 
 
 @dataclass(frozen=True)
-class PriceSignal:
+class FoundSignal:
     match: Match
     market: Market
     outcome: MarketOutcome
@@ -101,6 +101,7 @@ class PriceSignal:
     above_average: float  # of the prices of the others, margin included
     fair: FairPrice | None  # None = too few complete lines
     grade: SignalGrade
+    compared_until: datetime  # when the last of the prices compared was read
 
     @property
     def advantage(self) -> tuple[float, float] | None:
@@ -109,7 +110,7 @@ class PriceSignal:
 
 @dataclass(frozen=True)
 class Check:
-    signals: list[PriceSignal]  # the best ones first
+    signals: list[FoundSignal]  # the best ones first
     prices: int  # how many could be compared
     skipped: int  # prices on lines with fewer than three bookmakers
 
@@ -152,13 +153,14 @@ def check_prices(db: Session, now: datetime | None = None, match_ids: list[int] 
 
 def _signals_of_line(
     line: list[tuple[MarketOutcome, Market, Match]], prices: dict[int, dict[int, TypedOdds]]
-) -> list[PriceSignal]:
+) -> list[FoundSignal]:
     _, market, match = line[0]
     codes = market_of(market, match).codes
     by_site: dict[int, dict[str, float]] = {}
     for outcome, _, _ in line:
         for site, price in prices[outcome.id].items():
             by_site.setdefault(site, {})[outcome.code] = price.decimal_odds
+    compared_until = max((p.entered_at for sites in prices.values() for p in sites.values()), default=None)
     total = probabilities_total(market.category)
     # What the others think is fair, for each site being judged.
     fair = {
@@ -179,7 +181,7 @@ def _signals_of_line(
             if grade is None:
                 continue
             found.append(
-                PriceSignal(
+                FoundSignal(
                     match=match,
                     market=market,
                     outcome=outcome,
@@ -189,39 +191,7 @@ def _signals_of_line(
                     above_average=above_average,
                     fair=fair_price,
                     grade=grade,
+                    compared_until=compared_until,
                 )
             )
     return found
-
-
-def record_check(
-    db: Session, market_outcome_id: int, bookmaker_id: int, still_there: bool, now: datetime | None = None
-) -> TypedOdds:
-    """The user went back to the site: the price is still there, or it is gone. Either way it
-    is a new reading, made now."""
-    now = now or datetime.now(UTC)
-    prices = last_odds(db, [market_outcome_id]).get(market_outcome_id, [])
-    old = next((p for p in prices if p.bookmaker_id == bookmaker_id and p.decimal_odds is not None), None)
-    if old is None:
-        raise OddsNotAccepted("Questa quota non è più quella in vigore: ricarica la pagina.")
-    match = db.scalar(
-        select(Match)
-        .join(Market, Market.match_id == Match.id)
-        .join(MarketOutcome, MarketOutcome.market_id == Market.id)
-        .where(MarketOutcome.id == market_outcome_id)
-    )
-    if match.kickoff_utc <= now:
-        raise OddsNotAccepted(f"{match.home_team.name} – {match.away_team.name} è già iniziata.")
-    entry = TypedOdds(
-        market_outcome_id=market_outcome_id,
-        bookmaker_id=bookmaker_id,
-        decimal_odds=old.decimal_odds if still_there else None,
-        offered=True,
-        entered_at=max(now, old.entered_at),
-        import_id=old.import_id,
-        final_probability=old.final_probability,
-        market_probability=old.market_probability,
-    )
-    db.add(entry)
-    db.flush()
-    return entry

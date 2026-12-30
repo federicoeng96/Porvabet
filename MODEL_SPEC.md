@@ -305,6 +305,19 @@ metodi sono d'accordo.
 degli altri (almeno due). Le soglie (+5%, zero, 8%) le ha scelte l'utente e non sono state tarate su
 dati: se funzionano lo dirà il registro delle segnalazioni.
 
+**Registro delle segnalazioni** (`signal_register.py`, tabella `price_signals`):
+
+- ogni importazione salva da sola le segnalazioni delle sue partite, a 1 unità e alla quota di quel
+  momento. Una nata da una quota scritta a mano si salva solo con "Confermata": un 22,50 al posto di
+  2,25 sarebbe il miglior "errore" di tutti;
+- una riga per selezione, bookmaker e nome della segnalazione; nel totale ogni quota conta una volta
+  sola, la prima. Quelle segnate "Non c'è più" senza essere mai state confermate restano fuori dai
+  totali: non si potevano giocare;
+- **CLV** = quota × probabilità di chiusura − 1. La chiusura è la media dei due metodi sulle ultime
+  quote degli altri bookmaker prima dell'inizio, almeno due e **lette dopo la segnalazione**: contro
+  le quote da cui è nata, ogni segnalazione sembrerebbe buona. È una chiusura vera solo se
+  l'ultima importazione è vicina all'inizio; accanto si legge l'ora.
+
 ## Schedina
 
 `frontend/app/lib/slip.ts`. Una selezione per partita: gli esiti sono indipendenti e tutto

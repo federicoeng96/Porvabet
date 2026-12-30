@@ -14,7 +14,7 @@ Ogni scelta è stata verificata eseguibile in questo ambiente (Postgres 16 e Nod
 ## ⚠️ Limite attivo: nessun value/edge reale contro ePlay24
 
 > Aggiornamento 30/12/2026: resta vero che le quote ePlay24 non si possono leggere
-> in automatico, ma l'utente può **inserire a mano** quelle di ePlay24, Sisal, Betsson e
+> in automatico, ma l'utente può **inserire a mano**, o importare da un testo, quelle di ePlay24, Sisal, Betsson e
 > degli altri bookmaker che sceglie, e su quelle il value viene calcolato (v. `MODEL_SPEC.md`).
 > Nessun sito viene letto.
 

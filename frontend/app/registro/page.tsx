@@ -3,39 +3,13 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import EdgeText from "../components/EdgeText";
+import { SummaryRow, withInterval } from "../components/RegisterSummary";
 import SavedSlips from "../components/SavedSlips";
-import { getRegister, getSavedSlips } from "../lib/api";
+import SignalRegister from "../components/SignalRegister";
+import { getRegister, getSavedSlips, getSignalRegister } from "../lib/api";
 import { FAMILIES } from "../lib/choices";
 import { decimal, formatDateTime, outcomeName, percent, withComma } from "../lib/format";
-import type { FamilySummaryOut, RegisterOut, RegisterSummaryOut, SavedSlipsOut } from "../lib/types";
-
-function withInterval(value: number | null, interval: [number, number] | null): string {
-  if (value === null) return "–";
-  return interval ? `${percent(value)} (da ${percent(interval[0])} a ${percent(interval[1])})` : percent(value);
-}
-
-function SummaryRow({
-  label,
-  className,
-  summary,
-}: {
-  label: string;
-  className?: string;
-  summary: RegisterSummaryOut;
-}) {
-  return (
-    <tr>
-      <td className={className}>{label}</td>
-      <td>{summary.count}</td>
-      <td>{summary.settled}</td>
-      <td>{summary.predicted !== null ? percent(summary.predicted) : "–"}</td>
-      <td>{summary.observed !== null ? percent(summary.observed) : "–"}</td>
-      <td>{decimal(summary.profit)}</td>
-      <td>{withInterval(summary.roi, summary.roi_interval)}</td>
-      <td>{withInterval(summary.clv, summary.clv_interval)}</td>
-    </tr>
-  );
-}
+import type { FamilySummaryOut, RegisterOut, SavedSlipsOut, SignalRegisterOut } from "../lib/types";
 
 function FamilyRow({ name, summary }: { name: string; summary: FamilySummaryOut }) {
   const { everything, green } = summary;
@@ -56,12 +30,14 @@ function FamilyRow({ name, summary }: { name: string; summary: FamilySummaryOut 
 export default function RegisterPage() {
   const [data, setData] = useState<RegisterOut | null>(null);
   const [slips, setSlips] = useState<SavedSlipsOut | null>(null);
+  const [signals, setSignals] = useState<SignalRegisterOut | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const fail = (e: Error) => setError(e.message);
     getRegister().then(setData, fail);
     getSavedSlips().then(setSlips, fail);
+    getSignalRegister().then(setSignals, fail);
   }, []);
 
   return (
@@ -75,12 +51,18 @@ export default function RegisterPage() {
       <h2 className="section-title">Schedine</h2>
       {slips && <SavedSlips data={slips} />}
 
+      <h2 className="section-title" id="errori-di-quota">
+        Errori di quota
+      </h2>
+      {signals && <SignalRegister data={signals} />}
+
       <h2 className="section-title">Giocate singole</h2>
       <p className="muted">
         Nessun soldo: ogni selezione con una quota conta come una sola giocata da 1 unità, sul bookmaker che pagava
         di più e con l&apos;ultima quota scritta prima dell&apos;inizio. Se i colori funzionano, alla lunga le verdi vanno meglio delle gialle e le
         gialle meglio delle grigie. Le quote da controllare (oltre +15%) restano fuori da ogni totale. Esito
-        e CLV arrivano da soli con i risultati. Le schedine non entrano in questi conti.
+        e CLV arrivano da soli con i risultati. Le schedine non entrano in questi conti, e neanche le quote importate:
+        contano solo quelle scritte da te.
       </p>
       {data && (
         <>

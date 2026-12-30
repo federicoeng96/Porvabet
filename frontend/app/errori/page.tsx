@@ -87,6 +87,9 @@ export default function PriceErrorsPage() {
               Copia elenco
             </button>
             {copied === "yes" && <span role="status">Copiato: incollalo dove vuoi.</span>}
+            <Link className="link-back" href="/registro#errori-di-quota">
+              Come sono andate: registro
+            </Link>
             {picks.length > 0 && (
               <Link className="link-back" href="/#schedina">
                 Vai alla schedina ({picks.length})

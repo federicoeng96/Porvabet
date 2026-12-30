@@ -65,7 +65,9 @@ cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
   - ✅ pagina "Importa quote": anteprima, storico con l'ora di lettura, partite create dal file;
   - ✅ usate in tabella, schedina e "Crea la schedina migliore"; "Altre quote importate" nella
     pagina della partita per i mercati senza una nostra probabilità;
-  - ✅ pagina "Errori di quota": prezzo equo dagli altri bookmaker, con due metodi.
+  - ✅ pagina "Errori di quota": prezzo equo dagli altri bookmaker, con due metodi;
+  - ✅ registro delle segnalazioni, salvate da sole, con esito e CLV. Serve tempo: le soglie si
+    giudicano dopo almeno 30 giocate concluse per tipo.
 - Fonti escluse dall'utente: FotMob, Understat, OddsPapi. BSD è in prova solo per i giocatori.
 
 **✅ Verificato end-to-end con dati reali** (non solo unit test/mock):

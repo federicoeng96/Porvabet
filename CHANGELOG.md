@@ -1142,3 +1142,9 @@ completi — è un indice.
   - Il riepilogo di "Importa quote" dice quante ne ha trovate.
   - Sul file del 30/12 (759 quote): 6 fuori dal gruppo, nessun possibile errore, nessuna
     interessante.
+- **30/12/2026 — le segnalazioni nel registro.**
+  - Ogni importazione salva da sola le sue segnalazioni come giocate simulate da 1 unità, con
+    bookmaker, esito e CLV (`price_signals`, migration `f2d86b1c70a3`).
+  - Il CLV usa le ultime quote degli altri bookmaker prima dell'inizio, lette dopo la
+    segnalazione: senza un'altra importazione resta "–".
+  - Totali per tipo, tutte, solo le confermate; quelle che non c'erano più sono contate a parte.

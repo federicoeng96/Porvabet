@@ -90,6 +90,37 @@ export interface PriceSignalOut {
   // complete = false: it doesn't have every outcome, so it is not in the fair price
   others: { bookmaker: string; odds: number; read_at: string; complete: boolean }[];
   our_probability: number | null; // null = the model doesn't price it
+  in_register: boolean; // false: from a price typed by hand and not confirmed yet
+}
+
+// A price out of line as it was recorded: a simulated bet.
+export interface SignalRowOut {
+  match_id: number;
+  home_team: string;
+  away_team: string;
+  kickoff_utc: string;
+  market_label: string;
+  outcome_label: string;
+  bookmaker: string;
+  grade: SignalGrade;
+  status: "CONFIRMED" | "GONE" | null; // null = never checked on the site
+  found_at: string;
+  read_at: string; // on the site: it can be much earlier
+  odds: number;
+  advantage: [number, number] | null;
+  our_probability: number | null;
+  started: boolean;
+  won: boolean | null;
+  clv: number | null; // known only from kickoff on
+  closing_at: string | null;
+}
+
+export interface SignalRegisterOut {
+  rows: SignalRowOut[]; // latest matches first
+  grades: Record<SignalGrade, RegisterSummaryOut>; // without the ones that were gone
+  everything: RegisterSummaryOut; // each price once, even with two grades
+  confirmed: RegisterSummaryOut;
+  gone: RegisterSummaryOut;
 }
 
 export interface PriceSignalsOut {

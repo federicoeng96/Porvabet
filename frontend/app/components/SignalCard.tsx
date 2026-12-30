@@ -118,6 +118,9 @@ export default function SignalCard({
           <span className="muted">In schedina non può andare: manca una nostra probabilità.</span>
         )}
       </div>
+      {!signal.in_register && !confirmed && (
+        <div className="muted">Quota scritta a mano: entra nel registro quando premi Confermata.</div>
+      )}
       {error && <p className="odds-error">Non salvato: {error}</p>}
     </article>
   );

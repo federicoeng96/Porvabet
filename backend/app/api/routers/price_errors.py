@@ -4,7 +4,6 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
@@ -12,13 +11,12 @@ from app.engine.decision.bet_register import OddsNotAccepted
 from app.engine.decision.bookmakers import all_bookmakers
 from app.engine.decision.price_errors import (
     MIN_BOOKMAKERS,
-    PriceSignal,
+    FoundSignal,
     SignalGrade,
     check_prices,
     is_out_of_group,
-    record_check,
 )
-from app.models.prediction import AnalysisVersion, Prediction
+from app.engine.decision.signal_register import our_probabilities, record_check, recorded
 
 router = APIRouter(prefix="/price-errors", tags=["price-errors"])
 
@@ -49,6 +47,7 @@ class SignalOut(BaseModel):
     advantage: tuple[float, float] | None
     others: list[OtherPriceOut]
     our_probability: float | None  # None: the model doesn't price it
+    in_register: bool  # False: it comes from a price typed by hand and not confirmed yet
 
 
 class SignalsOut(BaseModel):
@@ -72,9 +71,10 @@ class CheckOut(BaseModel):
 def get_signals(db: Session = Depends(get_db)):
     check = check_prices(db)
     names = {b.id: b.name for b in all_bookmakers(db)}
-    ours = _our_probabilities(db, [s.outcome.id for s in check.signals])
+    outcome_ids = [s.outcome.id for s in check.signals]
+    ours, known = our_probabilities(db, outcome_ids), recorded(db, outcome_ids)
     return SignalsOut(
-        signals=[_out(s, names, ours) for s in check.signals],
+        signals=[_out(s, names, ours, known) for s in check.signals],
         prices=check.prices,
         skipped=check.skipped,
         min_bookmakers=MIN_BOOKMAKERS,
@@ -91,16 +91,9 @@ def check_on_the_site(payload: CheckIn, db: Session = Depends(get_db)):
     return CheckOut(read_at=entry.entered_at)
 
 
-def _our_probabilities(db: Session, outcome_ids: list[int]) -> dict[int, float]:
-    rows = db.execute(
-        select(Prediction.market_outcome_id, Prediction.probability)
-        .join(AnalysisVersion, AnalysisVersion.id == Prediction.analysis_version_id)
-        .where(AnalysisVersion.is_current, Prediction.market_outcome_id.in_(outcome_ids))
-    )
-    return dict(rows.tuples().all())
-
-
-def _out(signal: PriceSignal, names: dict[int, str], ours: dict[int, float]) -> SignalOut:
+def _out(
+    signal: FoundSignal, names: dict[int, str], ours: dict[int, float], known: set[tuple[int, int, str]]
+) -> SignalOut:
     price, fair = signal.price, signal.fair
     return SignalOut(
         match_id=signal.match.id,
@@ -129,4 +122,5 @@ def _out(signal: PriceSignal, names: dict[int, str], ours: dict[int, float]) -> 
             for p in sorted(signal.others, key=lambda p: -p.decimal_odds)
         ],
         our_probability=ours.get(signal.outcome.id),
+        in_register=(signal.outcome.id, price.bookmaker_id, signal.grade) in known,
     )
