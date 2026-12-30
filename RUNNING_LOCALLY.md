@@ -123,18 +123,21 @@ la tabella e il riquadro grande resta fisso in basso.
 
 - **Giochi 10 € → incassi X € se esce**: importo × quota totale. L'importo si cambia lì.
 - **Probabilità Y% (circa 1 volta su N)**: quella di tutta la schedina.
-- **Vantaggio +Z%** o **Nessun vantaggio**. Il vantaggio compare solo se ce l'hanno tutte le
-  selezioni: ne basta una gialla o grigia per leggere "Nessun vantaggio", anche quando il
-  conto totale sarebbe sopra zero. Finché manca qualche quota ePlay24 il sito lo scrive e
-  calcola l'incasso con la quota tipica.
+- **Vantaggio +Z%** se il conto su tutta la schedina (probabilità × quota totale − 1) è sopra
+  zero, altrimenti **Nessun vantaggio**. "Non verificato" compare se lo è almeno una selezione.
+- **Senza [selezione] sarebbe +9%**: la selezione gialla o grigia che abbassa di più il
+  vantaggio, con il pulsante per toglierla.
+- "Controlla la quota" (sopra +15%) vale solo per le singole quote: il totale può superarlo,
+  perché i vantaggi si moltiplicano. Se il conto usa una quota da controllare il sito lo scrive.
+- Finché manca qualche quota ePlay24 il conto usa quella tipica, e il sito lo scrive.
 
 **Crea la schedina migliore**: scegli il **numero di partite** e premi il pulsante.
 
 - Usa solo selezioni con la quota ePlay24 inserita e dentro la fascia di rischio, una per
   partita. Guarda tutti i mercati della partita, non solo le 3 proposte, e segue il filtro
   della tabella. Lascia fuori le linee poco affidabili e le quote da controllare.
-- Prende prima le verdi, poi le gialle, mai le grigie. Se usa delle gialle scrive "Schedina
-  senza vantaggio".
+- Prende prima le verdi, poi le gialle, mai le grigie. Dice quante sono gialle e, se il totale
+  non è sopra zero, scrive "Schedina senza vantaggio".
 - Se non bastano, propone meno partite e lo dice. Dice anche se ha lasciato fuori delle verdi
   perché fuori fascia: succede spesso, perché una quota con un vantaggio è più alta del solito
   e può finire nella fascia dopo. Alza il rischio di quella partita e riprova.

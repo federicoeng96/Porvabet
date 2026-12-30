@@ -1,5 +1,5 @@
 import { type FamilyFilter, outcomeOf } from "./choices";
-import { bestOf, type Grade, isOutOfBand, priceOf, type TypedOdds } from "./odds";
+import { bestOf, isOutOfBand, priceOf, type TypedOdds } from "./odds";
 import { type ChangeTable, DEFAULT_SLIP_SIZE, type SlipPick, type TableState } from "./stored";
 import type { MatchDetailOut, SelectionOut } from "./types";
 
@@ -147,17 +147,22 @@ export function bestItems(
   return { items: candidates.sort((a, b) => b.value - a.value).slice(0, size), greenOutOfBand };
 }
 
-// What decides whether a slip has an advantage, for one of its selections.
-export interface LegPrice {
-  typed: boolean; // with an ePlay24 price
-  grade: Grade;
-  checkOdds: boolean;
+// The selection that lowers the advantage of the slip the most, and what the slip would be
+// worth without it. Null when no ePlay24 price is under the fair one, or it is the only one.
+export function loweringItem(items: SlipItem[], typed: TypedOdds): { item: SlipItem; without: number } | null {
+  if (items.length < 2) return null;
+  const [lowest] = items
+    .map((item) => ({ item, price: priceOf(item.selection, typed) }))
+    .filter(({ price }) => price.typed && price.grade !== "GREEN" && price.value < 0)
+    .sort((a, b) => a.price.value - b.price.value);
+  if (!lowest) return null;
+  const rest = items.filter((item) => item !== lowest.item);
+  return { item: lowest.item, without: slipTotals(rest, typed).value };
 }
 
-// One selection without an advantage is enough for the slip to have none. Until every price
-// is there it cannot be said that it has one.
-export function slipVerdict(legs: LegPrice[]): "CHECK_ODDS" | "NONE" | "UNKNOWN" | "ADVANTAGE" {
-  if (legs.some((leg) => leg.typed && leg.checkOdds)) return "CHECK_ODDS";
-  if (legs.some((leg) => leg.typed && leg.grade !== "GREEN")) return "NONE";
-  return legs.every((leg) => leg.typed) ? "ADVANTAGE" : "UNKNOWN";
+// One selection without a market average is enough for the slip to be not verified.
+// Null = not known, only for some slips saved in the past.
+export function allVerified(legs: { verified: boolean | null }[]): boolean | null {
+  if (legs.some((leg) => leg.verified === false)) return false;
+  return legs.some((leg) => leg.verified === null) ? null : true;
 }

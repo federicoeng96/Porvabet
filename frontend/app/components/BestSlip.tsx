@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { BestChoice, Slip, SlipItem } from "../lib/slip";
-import { priceOf, type TypedOdds } from "../lib/odds";
+import { hasAdvantage, priceOf, type TypedOdds } from "../lib/odds";
+import { type BestChoice, type Slip, type SlipItem, slipTotals } from "../lib/slip";
 
 // Identifies a slip and its prices: the message below is about that slip only.
 function signature(items: SlipItem[], typed: TypedOdds): string {
@@ -28,9 +28,10 @@ function messagesFor({ items, greenOutOfBand }: BestChoice, typed: TypedOdds, wa
     found < wanted
       ? `Ho trovato solo ${found} ${found === 1 ? "partita adatta" : "partite adatte"} su ${wanted}: ti propongo una schedina più corta.`
       : "",
-    yellow > 0
-      ? `Schedina senza vantaggio: ${yellow} ${yellow === 1 ? "selezione" : "selezioni"} su ${found} ${yellow === 1 ? "è gialla" : "sono gialle"}.`
-      : "Tutte le selezioni hanno un vantaggio.",
+    hasAdvantage(slipTotals(items, typed).value) ? "" : "Schedina senza vantaggio.",
+    yellow === 0
+      ? "Tutte le selezioni hanno un vantaggio."
+      : `${yellow} ${yellow === 1 ? "selezione" : "selezioni"} su ${found} ${yellow === 1 ? "è gialla" : "sono gialle"}.`,
     found < wanted || yellow > 0 ? leftOut : "",
   ].filter(Boolean);
 }

@@ -26,7 +26,8 @@ export default function NumbersHelp() {
         <strong>La migliore delle 3</strong>: quella con il vantaggio più alto, tra le proposte con la quota scritta.
       </p>
       <p>
-        <strong>Schedina</strong>: scriviamo che ha un vantaggio solo se ce l&apos;hanno tutte le sue selezioni.
+        <strong>Vantaggio della schedina</strong>: lo stesso conto su tutta la schedina. Una selezione gialla o grigia
+        lo abbassa, ma il totale può restare sopra zero.
       </p>
       <p className="muted">
         Il vantaggio vale solo se la nostra probabilità è giusta, e una singola giocata può sempre andare male.

@@ -1,6 +1,6 @@
 import { riskLevelOf } from "../lib/choices";
 import { decimal, outcomeName, withComma } from "../lib/format";
-import { priceOf, type TypedOdds } from "../lib/odds";
+import type { TypedOdds } from "../lib/odds";
 import { type BestChoice, type Slip, type SlipItem, slipTotals } from "../lib/slip";
 import type { SelectionOut } from "../lib/types";
 import BestSlip from "./BestSlip";
@@ -39,12 +39,7 @@ export default function BetSlip({
       <h2>
         Schedina <NumbersHelp />
       </h2>
-      <SlipSummary
-        legs={slip.items.map(({ selection }) => priceOf(selection, typed))}
-        totals={totals}
-        stake={stake}
-        onStake={onStake}
-      />
+      <SlipSummary slip={slip} typed={typed} totals={totals} stake={stake} onStake={onStake} />
       <div className="betslip-body">
         <div className="betslip-row">
           <label htmlFor="slip-size">Numero di partite</label>

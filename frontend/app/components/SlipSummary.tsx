@@ -1,23 +1,28 @@
-import { euros, howOften, percent } from "../lib/format";
-import { parseStake } from "../lib/odds";
-import type { SlipTotals } from "../lib/slip";
+import { euros, howOften, percent, plusPercent, selectionName } from "../lib/format";
+import { hasAdvantage, parseStake, priceOf, type TypedOdds } from "../lib/odds";
+import { allVerified, loweringItem, type Slip, type SlipTotals } from "../lib/slip";
 import { SlipEdge } from "./EdgeText";
 
 // The big box: what comes in if the slip wins, how likely it is, and its advantage. Always
 // on screen, beside the table or at the bottom of a narrow window.
 export default function SlipSummary({
-  legs,
+  slip,
+  typed,
   totals,
   stake,
   onStake,
 }: {
-  legs: React.ComponentProps<typeof SlipEdge>["legs"];
+  slip: Slip;
+  typed: TypedOdds;
   totals: SlipTotals;
   stake: string;
   onStake: (text: string) => void;
 }) {
   const amount = parseStake(stake);
+  const legs = slip.items.map((item) => ({ ...priceOf(item.selection, typed), match: item.match }));
   const missing = legs.filter((leg) => !leg.typed).length;
+  const toCheck = legs.filter((leg) => leg.typed && leg.checkOdds);
+  const lowering = loweringItem(slip.items, typed);
   return (
     <div className="slip-summary">
       <div className="slip-win">
@@ -43,12 +48,34 @@ export default function SlipSummary({
             Probabilità {totals.probability < 0.001 ? "meno dello 0,1%" : percent(totals.probability)} (
             {howOften(totals.probability)})
           </div>
-          <SlipEdge legs={legs} value={totals.value} />
+          <SlipEdge value={totals.value} verified={allVerified(legs)} />
+          {lowering && (
+            <div className="slip-lowering">
+              <span>
+                Senza{" "}
+                <strong>
+                  {lowering.item.match.home_team} – {lowering.item.match.away_team}
+                </strong>
+                , {selectionName(lowering.item.selection)},{" "}
+                {hasAdvantage(lowering.without)
+                  ? `sarebbe ${plusPercent(lowering.without)}`
+                  : "resterebbe senza vantaggio"}
+              </span>
+              <button type="button" className="pick-btn" onClick={() => slip.remove(lowering.item.match.id)}>
+                Togli
+              </button>
+            </div>
+          )}
+          {toCheck.map(({ match }) => (
+            <div key={match.id} className="odds-error slip-note">
+              Il conto usa una quota da controllare: {match.home_team} – {match.away_team}.
+            </div>
+          ))}
           {missing > 0 && (
-            <div className="muted slip-missing">
+            <div className="muted slip-note">
               {missing === 1
-                ? "Manca 1 quota ePlay24: inseriscila per vedere il vantaggio. Per ora l'incasso usa quella tipica."
-                : `Mancano ${missing} quote ePlay24: inseriscile per vedere il vantaggio. Per ora l'incasso usa quelle tipiche.`}
+                ? "Manca 1 quota ePlay24: per ora il conto usa quella tipica."
+                : `Mancano ${missing} quote ePlay24: per ora il conto usa quelle tipiche.`}
             </div>
           )}
         </>

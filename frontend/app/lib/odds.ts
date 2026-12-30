@@ -28,10 +28,13 @@ export function useTypedOdds(): [TypedOdds, ChangeOdds] {
 // How good a price is: an advantage, nearly fair, or no advantage (`edge_grade` in value.py).
 export type Grade = "GREEN" | "YELLOW" | "GREY";
 
+const clean = (value: number) => Number(value.toFixed(9)); // removes only the noise of binary fractions
+
+export const hasAdvantage = (value: number) => clean(value) > 0;
+
 export function gradeOf(value: number, yellowMaxLoss: number): Grade {
-  const clean = Number(value.toFixed(9)); // removes only the noise of binary fractions
-  if (clean > 0) return "GREEN";
-  return clean >= -yellowMaxLoss ? "YELLOW" : "GREY";
+  if (hasAdvantage(value)) return "GREEN";
+  return clean(value) >= -yellowMaxLoss ? "YELLOW" : "GREY";
 }
 
 export interface Price {

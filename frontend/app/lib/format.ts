@@ -33,10 +33,10 @@ export function percent(value: number): string {
   return `${decimal(value * 100, 1).replace("-0,0", "0,0")}%`;
 }
 
-// "Vantaggio +5%", "Vantaggio +5,4%". Only for a value above zero.
-export function advantage(value: number): string {
+// "+5%", "+5,4%". Only for a value above zero.
+export function plusPercent(value: number): string {
   const text = decimal(value * 100, 1).replace(",0", "");
-  return text === "0" ? "Vantaggio sotto lo 0,1%" : `Vantaggio +${text}%`;
+  return text === "0" ? "sotto lo 0,1%" : `+${text}%`;
 }
 
 // "circa 1 volta su 7", or "circa 8 volte su 10" when it comes out more often than not.
@@ -83,4 +83,8 @@ const OUTCOME_NAMES: Record<string, string> = {
 
 export function outcomeName(code: string): string {
   return OUTCOME_NAMES[code] ?? code;
+}
+
+export function selectionName(selection: { market_label: string; outcome_label: string }): string {
+  return `${withComma(selection.market_label)} · ${outcomeName(selection.outcome_label)}`;
 }

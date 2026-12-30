@@ -1,5 +1,6 @@
 import { decimal, euros, formatDateTime, outcomeName, percent, sourceName, withComma } from "../lib/format";
 import { CHECK_ODDS_ABOVE } from "../lib/odds";
+import { allVerified } from "../lib/slip";
 import EdgeText, { SlipEdge } from "./EdgeText";
 import type { SavedSlipOut, SavedSlipsOut, SlipLegOut } from "../lib/types";
 
@@ -35,7 +36,7 @@ function SlipCard({ slip }: { slip: SavedSlipOut }) {
             : `${slip.profit > 0 ? "guadagno" : "perdita"} ${euros(Math.abs(slip.profit))}`}
         </strong>
       </div>
-      <SlipEdge legs={legs} value={slip.value} />
+      <SlipEdge value={slip.value} verified={allVerified(slip.legs)} />
       <div className="table-scroll">
         <table>
           <tbody>

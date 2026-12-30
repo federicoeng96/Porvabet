@@ -324,8 +324,24 @@ tbody tr:hover {
   font-size: 13px;
 }
 
-.slip-missing {
+.slip-note {
   font-size: 12px;
+}
+
+.slip-lowering {
+  align-items: center;
+  display: flex;
+  font-size: 13px;
+  gap: 10px;
+  justify-content: space-between;
+  line-height: 1.35;
+  margin: 4px 0;
+}
+
+.slip-lowering .pick-btn {
+  border-color: var(--odds-border);
+  flex: none;
+  padding: 4px 12px;
 }
 
 .slip-jump {
@@ -385,11 +401,11 @@ tbody tr:hover {
   }
 
   .container:has(.slip-summary) {
-    padding-bottom: 190px;
+    padding-bottom: 240px;
   }
 
   html:has(.slip-summary) {
-    scroll-padding-bottom: 180px; /* a field reached with Enter is not hidden behind it */
+    scroll-padding-bottom: 240px; /* a field reached with Enter is not hidden behind it */
   }
 }
 

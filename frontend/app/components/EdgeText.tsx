@@ -1,20 +1,21 @@
-import { advantage } from "../lib/format";
-import { type Grade, priceOf, type TypedOdds } from "../lib/odds";
-import { type LegPrice, slipVerdict } from "../lib/slip";
+import { plusPercent } from "../lib/format";
+import { type Grade, hasAdvantage, priceOf, type TypedOdds } from "../lib/odds";
 import type { SelectionOut } from "../lib/types";
 
 const CLASS: Record<Grade, string> = { GREEN: "edge-green", YELLOW: "edge-yellow", GREY: "edge-grey" };
 
-function Edge({ grade, text, verified }: { grade: Grade; text: string; verified: boolean }) {
+// null = not known whether there was a market average: only for some slips saved in the past.
+type Verified = boolean | null;
+
+function Edge({ grade, text, verified }: { grade: Grade; text: string; verified: Verified }) {
   return (
     <span className="edge">
       <span className={CLASS[grade]}>{text}</span>
-      {!verified && <span className="muted"> · non verificato</span>}
+      {verified === false && <span className="muted"> · non verificato</span>}
+      {verified === null && <span className="muted"> · media dei bookmaker: dato non disponibile</span>}
     </span>
   );
 }
-
-const CHECK_ODDS = <span className="edge odds-error">Controlla la quota</span>;
 
 // "Vantaggio +5%", "Quasi giusta" or "Nessun vantaggio".
 export default function EdgeText({
@@ -25,11 +26,11 @@ export default function EdgeText({
 }: {
   value: number;
   grade: Grade;
-  verified: boolean;
+  verified: Verified;
   checkOdds?: boolean;
 }) {
-  if (checkOdds) return CHECK_ODDS;
-  const text = grade === "GREEN" ? advantage(value) : grade === "YELLOW" ? "Quasi giusta" : "Nessun vantaggio";
+  if (checkOdds) return <span className="edge odds-error">Controlla la quota</span>;
+  const text = grade === "GREEN" ? `Vantaggio ${plusPercent(value)}` : grade === "YELLOW" ? "Quasi giusta" : "Nessun vantaggio";
   return <Edge grade={grade} text={text} verified={verified} />;
 }
 
@@ -39,17 +40,15 @@ export function SelectionEdge({ selection, typed }: { selection: SelectionOut; t
   return price.typed ? <EdgeText {...price} /> : null;
 }
 
-// Nothing when some ePlay24 prices are missing: it cannot be said.
-export function SlipEdge({ legs, value }: { legs: (LegPrice & { verified: boolean })[]; value: number }) {
-  const verified = legs.every((leg) => leg.verified);
-  switch (slipVerdict(legs)) {
-    case "CHECK_ODDS":
-      return CHECK_ODDS;
-    case "NONE":
-      return <Edge grade="GREY" text="Nessun vantaggio" verified={verified} />;
-    case "ADVANTAGE":
-      return <Edge grade="GREEN" text={advantage(value)} verified={verified} />;
-    case "UNKNOWN":
-      return null;
-  }
+// The whole slip: "Vantaggio +6%" above zero, "Nessun vantaggio" otherwise, whatever its
+// selections are. "Controlla la quota" is only for single prices.
+export function SlipEdge({ value, verified }: { value: number; verified: Verified }) {
+  const good = hasAdvantage(value);
+  return (
+    <Edge
+      grade={good ? "GREEN" : "GREY"}
+      text={good ? `Vantaggio ${plusPercent(value)}` : "Nessun vantaggio"}
+      verified={verified}
+    />
+  );
 }

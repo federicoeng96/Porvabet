@@ -1,12 +1,8 @@
-import { outcomeName, withComma } from "../lib/format";
+import { selectionName } from "../lib/format";
 import { bestOf, priceOf, type TypedOdds } from "../lib/odds";
 import type { Slip, SlipItem } from "../lib/slip";
 import type { SelectionOut } from "../lib/types";
 import { SelectionEdge } from "./EdgeText";
-
-function selectionName(selection: SelectionOut): string {
-  return `${withComma(selection.market_label)} · ${outcomeName(selection.outcome_label)}`;
-}
 
 // The selection with the lowest advantage and, when another proposal of the same match is
 // better, a button to swap them.
