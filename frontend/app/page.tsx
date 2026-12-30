@@ -67,6 +67,9 @@ export default function HomePage() {
           <Link className="link-back" href="/registro">
             Registro giocate simulate
           </Link>
+          <Link className="link-back" href="/impostazioni">
+            Impostazioni
+          </Link>
           <button className="refresh-btn" onClick={handleRefreshAll} disabled={refreshing}>
             {refreshing ? "Aggiornamento in corso…" : "AGGIORNA ANALISI"}
           </button>
@@ -90,7 +93,7 @@ export default function HomePage() {
               <thead>
                 <tr>
                   <th>Partita</th>
-                  <th>Proposte e quote ePlay24</th>
+                  <th>Proposte e quote</th>
                 </tr>
               </thead>
               <tbody className="odds-list">

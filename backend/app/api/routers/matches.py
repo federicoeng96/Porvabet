@@ -27,6 +27,7 @@ from app.schemas.analysis import (
     RefreshResultOut,
     RiskBandOut,
     SelectionOut,
+    TypedPriceOut,
 )
 
 router = APIRouter(prefix="/matches", tags=["matches"])
@@ -40,12 +41,14 @@ def _selections_out(db: Session, rows: list[tuple[Prediction, MarketOutcome, Mar
     typed = last_odds(db, [outcome.id for _, outcome, _ in rows])
     out = []
     for prediction, outcome, market in rows:
-        eplay24, alert = typed.get(outcome.id), alerts.get(prediction.id)
+        alert = alerts.get(prediction.id)
         out.append(
             SelectionOut(
                 market_outcome_id=outcome.id,
-                eplay24_odds=eplay24.decimal_odds if eplay24 else None,
-                eplay24_entered_at=eplay24.entered_at if eplay24 else None,
+                prices=[
+                    TypedPriceOut(bookmaker_id=p.bookmaker_id, odds=p.decimal_odds, entered_at=p.entered_at)
+                    for p in typed.get(outcome.id, [])
+                ],
                 family=MatchMarket(market.category).family,
                 market_category=market.category.value,
                 market_label=market.label,
@@ -54,6 +57,8 @@ def _selections_out(db: Session, rows: list[tuple[Prediction, MarketOutcome, Mar
                 usual_probability=prediction.usual_probability,
                 bookmaker_odds=prediction.bookmaker_odds,
                 bookmaker_name=prediction.bookmaker_name,
+                typical_odds=prediction.typical_odds,
+                typical_source=prediction.typical_source,
                 fair_odds=prediction.fair_odds,
                 yellow_max_loss=settings.yellow_max_loss,
                 reason=reason_for(

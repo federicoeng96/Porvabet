@@ -65,8 +65,11 @@ class Prediction(Base, TimestampMixin):
     usual_probability: Mapped[float | None] = mapped_column(Float, nullable=True)
     fair_odds: Mapped[float] = mapped_column(Float)  # 1 / probability
     bookmaker_odds: Mapped[float | None] = mapped_column(Float, nullable=True)  # used for the level: see bookmaker_name
-    # "ePlay24", "Market Average" or "stimata" (risk_level.py).
+    # The site of the best typed price, "Market Average" or "stimata" (risk_level.py).
     bookmaker_name: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # What bookmakers usually pay, whatever the user typed in: "Market Average" or "stimata".
+    typical_odds: Mapped[float | None] = mapped_column(Float, nullable=True)
+    typical_source: Mapped[str | None] = mapped_column(String(64), nullable=True)
     value: Mapped[float | None] = mapped_column(Float, nullable=True)  # EV = p * odds - 1
     uncertainty: Mapped[float] = mapped_column(Float)  # 0..1, higher = less confident
     confidence: Mapped[float] = mapped_column(Float)  # 0..1, data-quality-adjusted confidence

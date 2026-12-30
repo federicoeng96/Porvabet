@@ -14,8 +14,8 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.engine.decision.bet_register import OddsNotAccepted, has_won, is_played, open_prediction
 from app.engine.decision.markets import MatchMarket
-from app.engine.decision.risk_level import EPLAY24
 from app.engine.decision.value import EdgeGrade, edge_grade, expected_value
+from app.models.bookmaker import Bookmaker
 from app.models.enums import MarketFamily
 from app.models.market import Market, MarketOutcome
 from app.models.match import Match
@@ -27,7 +27,8 @@ class ShownLeg:
     """A selection as the user sees it when pressing the button."""
 
     market_outcome_id: int
-    eplay24_odds: float | None  # None = not typed: the price of the analysis is used
+    odds: float | None  # None = not typed: the typical one is used
+    bookmaker_id: int | None
     probability: float
 
 
@@ -101,12 +102,13 @@ def save_slip(db: Session, stake: float, legs: list[ShownLeg], now: datetime | N
         if match.id in matches:
             raise OddsNotAccepted("Una schedina può avere una sola selezione per partita.")
         matches.add(match.id)
-        typed = leg.eplay24_odds is not None
+        bookmaker = db.get(Bookmaker, leg.bookmaker_id) if leg.bookmaker_id is not None else None
+        typed = leg.odds is not None and bookmaker is not None
         rows.append(
             SimulatedSlipLeg(
                 market_outcome_id=leg.market_outcome_id,
-                odds=leg.eplay24_odds if typed else prediction.bookmaker_odds,
-                odds_source=EPLAY24 if typed else prediction.bookmaker_name,
+                odds=leg.odds if typed else prediction.typical_odds,
+                odds_source=bookmaker.name if typed else prediction.typical_source,
                 probability=prediction.probability,
                 verified=prediction.market_probability is not None,
             )

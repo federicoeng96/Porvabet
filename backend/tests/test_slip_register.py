@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import text
+from sqlalchemy.orm import object_session
 
 from app.config import settings
 from app.engine.decision.analysis_runner import run_analysis_for_match
-from app.engine.decision.bet_register import save_odds
 from app.engine.decision.slip_register import saved_slips
 from app.ingestion.match_ingestion import ingest_historical_match, ingest_upcoming_fixture
 from app.models.enums import MarketCategory
@@ -17,7 +17,7 @@ from app.models.prediction import Prediction
 from app.models.slip import SimulatedSlip
 from app.providers.base.dto import HistoricalMatchRecord, UpcomingFixtureRecord
 from tests.test_analysis_runner import _seed_matches
-from tests.test_bet_register import AVERAGE, KICKOFF, SEASON, _prediction, client  # noqa: F401
+from tests.test_bet_register import AVERAGE, KICKOFF, SEASON, _prediction, client, site, type_odds  # noqa: F401
 from tests.test_matches_api import _NoOpOddsProvider
 
 PAIRS = {"first": ("Synth A", "Synth B"), "second": ("Synth C", "Synth D")}
@@ -54,16 +54,17 @@ def _play(db, name: str, home_goals: int, away_goals: int) -> None:
     db.expire_all()
 
 
-def _leg(prediction: Prediction, eplay24_odds: float | None) -> dict:
+def _leg(prediction: Prediction, odds: float | None) -> dict:
     return {
         "market_outcome_id": prediction.market_outcome_id,
-        "eplay24_odds": eplay24_odds,
+        "odds": odds,
+        "bookmaker_id": None if odds is None else site(object_session(prediction)),
         "probability": prediction.probability,
     }
 
 
 def _save(client, legs, stake=10.0):  # noqa: F811
-    return client.post("/eplay24/slips", json={"stake": stake, "legs": legs})
+    return client.post("/register/slips", json={"stake": stake, "legs": legs})
 
 
 def test_a_winning_slip_pays_the_product_of_its_odds(db_session, matches, client):  # noqa: F811
@@ -77,12 +78,12 @@ def test_a_winning_slip_pays_the_product_of_its_odds(db_session, matches, client
     assert (slip["won"], slip["profit"]) == (None, None)
 
     _play(db_session, "first", 2, 0)
-    page = client.get("/eplay24/slips").json()
+    page = client.get("/register/slips").json()
     assert [leg["won"] for leg in page["slips"][0]["legs"]] == [True, None]
     assert (page["slips"][0]["won"], page["settled"], page["profit"]) == (None, 0, 0)
 
     _play(db_session, "second", 2, 2)
-    page = client.get("/eplay24/slips").json()
+    page = client.get("/register/slips").json()
     assert page["slips"][0]["won"] is True
     assert page["slips"][0]["profit"] == pytest.approx(12.5 * 2.1 * 1.8 - 12.5, abs=0.006)
     assert (page["settled"], page["staked"], page["profit"]) == (1, 12.5, page["slips"][0]["profit"])
@@ -92,7 +93,7 @@ def test_one_lost_selection_loses_the_whole_slip_at_once(db_session, matches, cl
     legs = [_leg(_prediction(db_session, m, "HOME"), 2.0) for m in matches.values()]
     _save(client, legs)
     _play(db_session, "first", 0, 1)
-    (slip,) = client.get("/eplay24/slips").json()["slips"]
+    (slip,) = client.get("/register/slips").json()["slips"]
     assert (slip["won"], slip["profit"]) == (False, -10)
     assert [leg["won"] for leg in slip["legs"]] == [False, None]
 
@@ -101,10 +102,10 @@ def test_a_saved_slip_never_changes(db_session, matches, client, monkeypatch):  
     home = _prediction(db_session, matches["first"], "HOME")
     over = _prediction(db_session, matches["second"], "OVER")
     _save(client, [_leg(home, 2.1), _leg(over, None)])
-    before = client.get("/eplay24/slips").json()
+    before = client.get("/register/slips").json()
 
-    save_odds(db_session, home.market_outcome_id, 3.5)
-    save_odds(db_session, over.market_outcome_id, 3.5)
+    type_odds(db_session, home.market_outcome_id, 3.5)
+    type_odds(db_session, over.market_outcome_id, 3.5)
     monkeypatch.setattr(settings, "market_ratings_enabled", False)
     monkeypatch.setattr(settings, "typical_margin", 0.2)
     _play(db_session, "second", 5, 5)  # other data for the model
@@ -112,22 +113,22 @@ def test_a_saved_slip_never_changes(db_session, matches, client, monkeypatch):  
     db_session.flush()
     db_session.expire_all()
 
-    after = client.get("/eplay24/slips").json()
+    after = client.get("/register/slips").json()
     for leg in before["slips"][0]["legs"] + after["slips"][0]["legs"]:
         del leg["won"], leg["played"]
     assert after == before
     # No way to change or remove one from outside either.
-    assert client.delete("/eplay24/slips").status_code == 405
-    assert client.put("/eplay24/slips", json={}).status_code == 405
+    assert client.delete("/register/slips").status_code == 405
+    assert client.put("/register/slips", json={}).status_code == 405
 
 
 def test_slips_and_single_bets_are_kept_apart(db_session, matches, client):  # noqa: F811
     home = _prediction(db_session, matches["first"], "HOME")
     _save(client, [_leg(home, 2.1)])
-    assert client.get("/eplay24/register").json()["rows"] == []
-    save_odds(db_session, home.market_outcome_id, 2.2)
-    assert client.get("/eplay24/register").json()["everything"]["count"] == 1
-    assert len(client.get("/eplay24/slips").json()["slips"]) == 1
+    assert client.get("/register").json()["rows"] == []
+    type_odds(db_session, home.market_outcome_id, 2.2)
+    assert client.get("/register").json()["everything"]["count"] == 1
+    assert len(client.get("/register/slips").json()["slips"]) == 1
 
 
 def test_the_advantage_of_the_slip_and_of_each_selection(db_session, matches, client):  # noqa: F811
@@ -160,7 +161,7 @@ def test_a_result_without_a_market_average_is_not_verified(
     result = _prediction(db_session, no_average, "HOME")
     over = _prediction(db_session, matches["second"], "OVER")  # these matches have 1X2 odds only
     _save(client, [_leg(with_average, 2.1), _leg(result, 2.1), _leg(over, 1.8)])
-    (slip,) = client.get("/eplay24/slips").json()["slips"]
+    (slip,) = client.get("/register/slips").json()["slips"]
     assert [leg["verified"] for leg in slip["legs"]] == [True, False, False]
 
 
@@ -189,12 +190,12 @@ def test_the_slips_already_saved_get_what_the_analysis_of_that_moment_said(
     db_session.execute(text("UPDATE simulated_slip_legs SET verified = NULL"))
     db_session.execute(text(migration.RECOVER))
     db_session.expire_all()
-    only_over_3_5, slip = client.get("/eplay24/slips").json()["slips"]
+    only_over_3_5, slip = client.get("/register/slips").json()["slips"]
     assert [leg["verified"] for leg in slip["legs"]] == [True, False, None]
     assert [leg["verified"] for leg in only_over_3_5["legs"]] == [False]  # there is never an average
 
 
-def test_without_an_eplay24_price_the_one_of_the_analysis_is_saved_with_its_source(
+def test_without_a_typed_price_the_typical_one_is_saved_with_its_source(
     db_session, matches, client  # noqa: F811
 ):
     average = _prediction(db_session, matches["first"], "HOME")
@@ -202,7 +203,7 @@ def test_without_an_eplay24_price_the_one_of_the_analysis_is_saved_with_its_sour
     legs = _save(client, [_leg(average, None), _leg(estimated, None)]).json()["legs"]
     assert [(leg["odds"], leg["odds_source"]) for leg in legs] == [
         (2.0, "Market Average"),
-        (estimated.bookmaker_odds, "stimata"),
+        (estimated.typical_odds, "stimata"),
     ]
 
 

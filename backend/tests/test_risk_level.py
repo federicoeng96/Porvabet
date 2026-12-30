@@ -13,7 +13,7 @@ from app.engine.decision.markets import (
     MatchMarket,
     outcome_probabilities,
 )
-from app.engine.decision.risk_level import EPLAY24, ESTIMATED, estimated_odds, risk_band, risk_level
+from app.engine.decision.risk_level import ESTIMATED, estimated_odds, risk_band, risk_level
 from app.engine.decision.selection import (
     Candidate,
     Reason,
@@ -172,7 +172,7 @@ def test_a_value_is_never_given_as_the_reason_without_a_market_reference():
 
 
 def test_a_price_below_the_typical_one_is_passed_over():
-    low = _in_level_5(CORNERS, "OVER", 0.52, 1.72, EPLAY24, verified=False, usual=Usual(0.3, 0.1), typical_odds=1.80)
+    low = _in_level_5(CORNERS, "OVER", 0.52, 1.72, "Sisal", verified=False, usual=Usual(0.3, 0.1), typical_odds=1.80)
     other = _estimated(CARDS, "OVER", 0.52, usual=0.50)
     assert _level([low, other]).picks == (other, low)
 
@@ -193,12 +193,12 @@ def test_an_empty_band_stays_empty():
 
 
 def test_a_price_to_check_is_not_preferred():
-    typo = _in_level_5(MATCH_RESULT, "HOME", 0.80, source=EPLAY24)  # value +44%
+    typo = _in_level_5(MATCH_RESULT, "HOME", 0.80, source="Sisal")  # value +44%
     normal = _in_level_5(OVER_UNDER_2_5, "OVER", 0.52)
     assert _level([typo, normal]).main == normal
 
 
-def test_odds_used_eplay24_then_average_then_estimated():
+def test_odds_used_typed_then_average_then_estimated():
     matrix = coherent_score_matrices(np.array([[0.45, 0.27, 0.28, 0.52]]))[0]
     probabilities = outcome_probabilities(matrix)
     home, draw = (MATCH_RESULT, "HOME"), (MATCH_RESULT, "DRAW")
@@ -207,12 +207,12 @@ def test_odds_used_eplay24_then_average_then_estimated():
         for c in build_candidates(
             probabilities,
             {home: 2.1, draw: 3.5},
-            {home: 2.05},
+            {home: (2.05, "Sisal")},
             dict.fromkeys(probabilities, True),
             dict.fromkeys(probabilities, Usual(0.4, 0.1)),
         )
     }
-    assert (candidates[home].odds, candidates[home].odds_source) == (2.05, EPLAY24)
+    assert (candidates[home].odds, candidates[home].odds_source) == (2.05, "Sisal")
     assert (candidates[draw].odds, candidates[draw].odds_source) == (3.5, AVERAGE)
     assert candidates[draw].value == pytest.approx(0.27 * 3.5 - 1)
     away = candidates[MATCH_RESULT, "AWAY"]

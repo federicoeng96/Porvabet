@@ -1,9 +1,10 @@
-"""ePlay24 prices typed in by the user, and the register of simulated bets.
+"""Prices typed in by the user, and the register of simulated bets.
 
-No money, no choice to make: every price is recorded, and counts as a simulated bet of
-one unit at the last price entered before kickoff. Results and CLV are read from the
-matches once they are played, so the register is a check on matches nobody had seen when
-the price was entered: do the green prices really do better than the yellow and red ones?
+No money, no choice to make: every price is recorded, and every selection with a price
+counts as a simulated bet of one unit on the site that paid best, at the last price entered
+before kickoff. Results and CLV are read from the matches once they are played, so the
+register is a check on matches nobody had seen when the price was entered: do the green
+prices really do better than the yellow and grey ones?
 
 Where no market average exists to check the model against (corners, cards, fouls,
 shots) the value is "not verified": the statistics by family are there to find out
@@ -22,8 +23,8 @@ from app.engine.decision.count_markets import COUNTED_COLUMNS, count_of
 from app.engine.decision.final_probability import REFERENCE_BOOKMAKER, market_fair_probabilities
 from app.engine.decision.markets import MatchMarket
 from app.engine.decision.value import MAX_PLAUSIBLE_VALUE, EdgeGrade, edge_grade, expected_value
+from app.models.bookmaker import Bookmaker, TypedOdds
 from app.models.enums import MarketFamily
-from app.models.eplay24 import EPlay24Odds
 from app.models.market import Market, MarketOutcome, OddsQuote
 from app.models.match import Match
 from app.models.prediction import AnalysisVersion, Prediction
@@ -53,12 +54,24 @@ def open_prediction(db: Session, market_outcome_id: int, now: datetime) -> tuple
     return prediction, match
 
 
-def save_odds(db: Session, market_outcome_id: int, odds: float | None, now: datetime | None = None) -> EPlay24Odds:
+def save_odds(
+    db: Session,
+    market_outcome_id: int,
+    bookmaker_id: int,
+    odds: float | None,
+    offered: bool = True,
+    now: datetime | None = None,
+) -> TypedOdds:
+    """`odds` None removes the price; `offered` False says that the site doesn't have it."""
     now = now or datetime.now(UTC)
     prediction, _ = open_prediction(db, market_outcome_id, now)
-    entry = EPlay24Odds(
+    if db.get(Bookmaker, bookmaker_id) is None:
+        raise OddsNotAccepted("Questo bookmaker non c'è più: ricarica la pagina.")
+    entry = TypedOdds(
         market_outcome_id=market_outcome_id,
-        decimal_odds=odds,
+        bookmaker_id=bookmaker_id,
+        decimal_odds=odds if offered else None,
+        offered=offered,
         entered_at=now,
         final_probability=prediction.probability,
         market_probability=prediction.market_probability,
@@ -68,14 +81,29 @@ def save_odds(db: Session, market_outcome_id: int, odds: float | None, now: date
     return entry
 
 
-def last_odds(db: Session, market_outcome_ids: list[int]) -> dict[int, EPlay24Odds]:
-    """The price in force for each outcome. Removed prices are left out."""
-    rows = db.scalars(
-        select(EPlay24Odds)
-        .where(EPlay24Odds.market_outcome_id.in_(market_outcome_ids))
-        .order_by(EPlay24Odds.id)
-    )
-    return {k: v for k, v in {r.market_outcome_id: r for r in rows}.items() if v.decimal_odds is not None}
+def last_odds(db: Session, market_outcome_ids: list[int], active_only: bool = True) -> dict[int, list[TypedOdds]]:
+    """What is in force for each outcome, one row per site: a price, or the note that the
+    site doesn't have it. Removed prices are left out."""
+    query = select(TypedOdds).where(TypedOdds.market_outcome_id.in_(market_outcome_ids)).order_by(TypedOdds.id)
+    if active_only:
+        query = query.join(Bookmaker, Bookmaker.id == TypedOdds.bookmaker_id).where(Bookmaker.active)
+    last = {(row.market_outcome_id, row.bookmaker_id): row for row in db.scalars(query)}
+    out: dict[int, list[TypedOdds]] = {}
+    for (outcome_id, _), row in sorted(last.items()):
+        if row.decimal_odds is not None or not row.offered:
+            out.setdefault(outcome_id, []).append(row)
+    return out
+
+
+def best_price(entries: list[TypedOdds], probability: float | None = None) -> TypedOdds | None:
+    """The highest price. One too good to be true counts only if there is no other.
+    Each price is judged with the probability it was typed in with, unless one is given."""
+
+    def rank(entry: TypedOdds) -> tuple[bool, float]:
+        value = expected_value(probability or entry.final_probability, entry.decimal_odds)
+        return value <= MAX_PLAUSIBLE_VALUE, entry.decimal_odds
+
+    return max((e for e in entries if e.decimal_odds is not None), key=rank, default=None)
 
 
 @dataclass(frozen=True)
@@ -88,6 +116,7 @@ class RegisterRow:
     market_label: str
     outcome_label: str
     entered_at: datetime
+    bookmaker: str
     odds: float
     probability: float
     value: float
@@ -113,8 +142,11 @@ class RegisterSummary:
 
 def register(db: Session) -> list[RegisterRow]:
     """One row per selection with a price in force, latest matches first."""
-    outcome_ids = list(db.scalars(select(EPlay24Odds.market_outcome_id).distinct()))
-    entries = last_odds(db, outcome_ids)
+    outcome_ids = list(db.scalars(select(TypedOdds.market_outcome_id).distinct()))
+    # Turning a site off must not rewrite the past, so here they all count.
+    prices = last_odds(db, outcome_ids, active_only=False)
+    entries = {outcome_id: best for outcome_id, rows in prices.items() if (best := best_price(rows))}
+    names = {b.id: b.name for b in db.scalars(select(Bookmaker))}
     found = db.execute(
         select(MarketOutcome, Market, Match)
         .join(Market, Market.id == MarketOutcome.market_id)
@@ -139,6 +171,7 @@ def register(db: Session) -> list[RegisterRow]:
                 market_label=market.label,
                 outcome_label=outcome.code,
                 entered_at=entry.entered_at,
+                bookmaker=names[entry.bookmaker_id],
                 odds=entry.decimal_odds,
                 probability=entry.final_probability,
                 value=value,

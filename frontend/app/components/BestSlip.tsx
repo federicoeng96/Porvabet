@@ -19,7 +19,7 @@ function messagesFor({ items, greenOutOfBand }: BestChoice, typed: TypedOdds, wa
         : `${greenOutOfBand} selezioni verdi sono fuori dalla fascia di rischio: non le ho usate.`;
   if (found === 0) {
     return [
-      "Nessuna partita adatta, la schedina resta com'era. Serve una quota ePlay24 verde o gialla, dentro la fascia di rischio scelta.",
+      "Nessuna partita adatta, la schedina resta com'era. Serve una quota verde o gialla, dentro la fascia di rischio scelta.",
       leftOut,
     ].filter(Boolean);
   }
@@ -36,7 +36,7 @@ function messagesFor({ items, greenOutOfBand }: BestChoice, typed: TypedOdds, wa
   ].filter(Boolean);
 }
 
-// The button that fills the slip with the best ePlay24 prices, and says what it found.
+// The button that fills the slip with the best prices, and says what it found.
 export default function BestSlip({
   slip,
   typed,

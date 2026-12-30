@@ -1,4 +1,5 @@
 from app.models.backtest import Backtest
+from app.models.bookmaker import Bookmaker, TypedOdds
 from app.models.bsd import BsdAnswer, BsdEvent
 from app.models.core import Coach, Competition, DataUpdate, Player, Referee, Season, Source, Team
 from app.models.enums import (
@@ -9,7 +10,6 @@ from app.models.enums import (
     MatchStatus,
     ModelFamily,
 )
-from app.models.eplay24 import EPlay24Odds
 from app.models.market import Market, MarketOutcome, OddsQuote
 from app.models.match import Injury, Lineup, Match, Transfer
 from app.models.prediction import Alert, AnalysisVersion, ModelVersion, Prediction, RiskSelection
@@ -27,13 +27,13 @@ __all__ = [
     "AlertLevel",
     "AnalysisVersion",
     "Backtest",
+    "Bookmaker",
     "BsdAnswer",
     "BsdEvent",
     "Coach",
     "Competition",
     "DataSourceCategory",
     "DataUpdate",
-    "EPlay24Odds",
     "Injury",
     "Lineup",
     "LineupConfidence",
@@ -59,5 +59,6 @@ __all__ = [
     "Team",
     "TeamMatchStats",
     "Transfer",
+    "TypedOdds",
     "Weather",
 ]

@@ -1,4 +1,4 @@
-"""The colour of an ePlay24 price, from its average gain or loss."""
+"""The colour of a typed price, from its average gain or loss."""
 
 import pytest
 

@@ -12,11 +12,17 @@ class AlertOut(BaseModel):
     explanation: str
 
 
+class TypedPriceOut(BaseModel):
+    """What the user last wrote about a selection on one site."""
+
+    bookmaker_id: int
+    odds: float | None  # None: the site doesn't have this selection
+    entered_at: datetime
+
+
 class SelectionOut(BaseModel):
     market_outcome_id: int
-    # Last ePlay24 price typed in by the user, if any (see bet_register.py).
-    eplay24_odds: float | None = None
-    eplay24_entered_at: datetime | None = None
+    prices: list[TypedPriceOut] = []  # only the active sites (see bet_register.py)
     family: MarketFamily
     market_category: str
     market_label: str
@@ -27,10 +33,13 @@ class SelectionOut(BaseModel):
     # Fair market probability; None = no reference odds, shown as "non verificato"
     # with no value and no alert.
     market_probability: float | None = None
-    # The odds that decide the risk level, and where they come from: "ePlay24",
-    # "Market Average" or "stimata" (no real price: value is None).
+    # The odds that decided the risk level, and where they come from: the site of the best
+    # typed price, "Market Average" or "stimata" (no real price: value is None).
     bookmaker_odds: float | None
     bookmaker_name: str | None
+    # What bookmakers usually pay: "Market Average" or, without it, "stimata".
+    typical_odds: float
+    typical_source: str
     fair_odds: float
     yellow_max_loss: float  # same for every selection: see config.py
     reason: Reason  # why it was chosen; means nothing for an outcome not in `choices`

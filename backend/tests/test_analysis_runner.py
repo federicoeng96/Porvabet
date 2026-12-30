@@ -22,6 +22,7 @@ from app.ingestion.match_ingestion import (
     get_or_create_team,
     ingest_historical_match,
 )
+from app.models.bookmaker import Bookmaker
 from app.models.enums import MarketCategory, MarketFamily, MatchStatus
 from app.models.market import Market, MarketOutcome, OddsQuote
 from app.models.match import Match
@@ -114,18 +115,22 @@ def test_every_goals_market_is_predicted_and_coherent(db_session):
     assert of("BOTH_TEAMS_TO_SCORE", "YES") < of("TOTAL_GOALS", "OVER", 1.5)
 
 
-def test_eplay24_odds_decide_the_level_but_not_the_probability(db_session):
+def test_the_best_typed_price_decides_the_level_but_not_the_probability(db_session):
     match = _seed_matches(db_session, n_rounds=(MIN_TRAINING_MATCHES // 2) + 6)[-1]
     before = _predictions(db_session, match)
     match.status = MatchStatus.SCHEDULED
     over = before["TOTAL_GOALS", 1.5, None, "OVER"]
-    save_odds(db_session, over.market_outcome_id, 1.36, now=match.kickoff_utc - timedelta(hours=1))
+    earlier = match.kickoff_utc - timedelta(hours=1)
+    prices = {name: share * over.fair_odds for name, share in (("ePlay24", 0.9), ("Sisal", 0.98), ("Betsson", 5))}
+    for bookmaker in db_session.scalars(select(Bookmaker)):  # Betsson's can only be a typo
+        save_odds(db_session, over.market_outcome_id, bookmaker.id, prices[bookmaker.name], now=earlier)
 
     after = _predictions(db_session, match, odds_provider=_FakeLiveOddsProvider())
     assert (over.bookmaker_name, over.value) == ("stimata", None)
     row = after["TOTAL_GOALS", 1.5, None, "OVER"]
-    assert (row.bookmaker_name, row.bookmaker_odds) == ("ePlay24", 1.36)
-    assert row.value == pytest.approx(row.probability * 1.36 - 1)
+    assert (row.bookmaker_name, row.bookmaker_odds) == ("Sisal", prices["Sisal"])
+    assert (row.typical_source, row.typical_odds) == ("stimata", over.typical_odds)
+    assert row.value == pytest.approx(-0.02)
     assert {k: v.probability for k, v in after.items()} == {k: v.probability for k, v in before.items()}
 
 

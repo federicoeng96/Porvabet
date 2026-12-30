@@ -27,7 +27,7 @@ class SimulatedSlipLeg(Base, TimestampMixin):
     slip_id: Mapped[int] = mapped_column(ForeignKey("simulated_slips.id"), index=True)
     market_outcome_id: Mapped[int] = mapped_column(ForeignKey("market_outcomes.id"))
     odds: Mapped[float] = mapped_column(Float)
-    odds_source: Mapped[str] = mapped_column(String(64))  # "ePlay24", "Market Average" or "stimata"
+    odds_source: Mapped[str] = mapped_column(String(64))  # a site, "Market Average" or "stimata"
     probability: Mapped[float] = mapped_column(Float)
     # Was there a market average to check the probability against? None = not known, only for
     # slips saved before this column existed.

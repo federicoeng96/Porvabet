@@ -34,10 +34,10 @@ export default function EdgeText({
   return <Edge grade={grade} text={text} verified={verified} />;
 }
 
-// Nothing until there is an ePlay24 price.
+// On the best price. Nothing until there is one.
 export function SelectionEdge({ selection, typed }: { selection: SelectionOut; typed: TypedOdds }) {
   const price = priceOf(selection, typed);
-  return price.typed ? <EdgeText {...price} /> : null;
+  return price.site ? <EdgeText {...price} /> : null;
 }
 
 // The whole slip: "Vantaggio +6%" above zero, "Nessun vantaggio" otherwise, whatever its

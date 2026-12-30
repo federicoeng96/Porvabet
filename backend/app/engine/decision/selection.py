@@ -21,7 +21,7 @@ from scipy.special import ndtr
 from app.config import settings
 from app.engine.decision.final_probability import REFERENCE_BOOKMAKER
 from app.engine.decision.markets import BETS_IN_FAMILY, MATCH_RESULT, MatchMarket, Outcome
-from app.engine.decision.risk_level import EPLAY24, ESTIMATED, estimated_odds, risk_level
+from app.engine.decision.risk_level import ESTIMATED, estimated_odds, risk_level
 from app.engine.decision.value import MAX_PLAUSIBLE_VALUE, expected_value
 from app.models.enums import MarketCategory, MarketFamily
 
@@ -91,7 +91,7 @@ class Candidate:
     code: str
     probability: float  # final
     odds: float
-    odds_source: str  # EPLAY24, REFERENCE_BOOKMAKER or ESTIMATED
+    odds_source: str  # the site of a typed price, REFERENCE_BOOKMAKER or ESTIMATED
     verified: bool = True  # False: no market reference, so no value
     usual: Usual = Usual(0.5, 0.1)
     typical_odds: float = 1.0  # what a bookmaker with the typical margin would offer
@@ -123,7 +123,8 @@ class Candidate:
         real_value = 0.0
         if self.value is not None:
             real_value = credible_return(self.market.category, self.probability, self.odds)
-        pays_little = self.odds_source == EPLAY24 and self.odds < self.typical_odds
+        typed = self.odds_source not in (REFERENCE_BOOKMAKER, ESTIMATED)
+        pays_little = typed and self.odds < self.typical_odds
         return self.suspicious, -real_value, pays_little, -self.unusual
 
     @property
@@ -146,22 +147,19 @@ class RiskLevelSelection:
 def build_candidates(
     probabilities: Mapping[Outcome, float],
     average_odds: Mapping[Outcome, float],
-    eplay24_odds: Mapping[Outcome, float],
+    typed_odds: Mapping[Outcome, tuple[float, str]],  # with the name of the site
     verified: Mapping[Outcome, bool],
     usual: Mapping[Outcome, Usual],
 ) -> list[Candidate]:
     estimates = _estimates(probabilities)
     candidates = []
     for (market, code), probability in probabilities.items():
-        odds, source = next(
-            (prices[market, code], name)
-            for prices, name in (
-                (eplay24_odds, EPLAY24),
-                (average_odds, REFERENCE_BOOKMAKER),
-                (estimates, ESTIMATED),
-            )
-            if (market, code) in prices
-        )
+        if (market, code) in typed_odds:
+            odds, source = typed_odds[market, code]
+        elif (market, code) in average_odds:
+            odds, source = average_odds[market, code], REFERENCE_BOOKMAKER
+        else:
+            odds, source = estimates[market, code], ESTIMATED
         candidates.append(
             Candidate(
                 market,

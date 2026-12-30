@@ -1,14 +1,16 @@
 import type {
   BatchRefreshResultOut,
+  BookmakerOut,
   DataStatusOut,
-  Eplay24OddsOut,
   MatchDetailOut,
   MatchSummaryOut,
+  OddsOut,
   RefreshResultOut,
   RegisterOut,
   SavedSlipOut,
   SavedSlipsOut,
 } from "./types";
+import type { Quote } from "./odds";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -19,7 +21,15 @@ async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
     const body = await res.json().catch(() => null);
     throw new Error(typeof body?.detail === "string" ? body.detail : `errore ${res.status} su ${path}`);
   }
-  return res.json() as Promise<T>;
+  return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
+function send<T>(method: string, path: string, body: unknown): Promise<T> {
+  return getJson(path, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
 }
 
 export function getDataStatus(): Promise<DataStatusOut> {
@@ -40,40 +50,51 @@ export function analyzeMatch(matchId: number): Promise<RefreshResultOut> {
 }
 
 export function analyzeMatchesBatch(matchIds: number[]): Promise<BatchRefreshResultOut> {
-  return getJson(`/matches/analyze-batch`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ match_ids: matchIds }),
-  });
+  return send("POST", "/matches/analyze-batch", { match_ids: matchIds });
 }
 
-// `odds: null` removes the price.
-export function saveEplay24Odds(marketOutcomeId: number, odds: number | null): Promise<Eplay24OddsOut> {
-  return getJson("/eplay24/odds", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ market_outcome_id: marketOutcomeId, odds }),
+// The list of the settings, with the ones turned off too.
+export function getBookmakers(): Promise<BookmakerOut[]> {
+  return getJson("/bookmakers");
+}
+
+export function addBookmaker(name: string): Promise<BookmakerOut> {
+  return send("POST", "/bookmakers", { name });
+}
+
+export function setBookmakerActive(id: number, active: boolean): Promise<BookmakerOut> {
+  return send("PATCH", `/bookmakers/${id}`, { active });
+}
+
+export function deleteBookmaker(id: number): Promise<void> {
+  return getJson(`/bookmakers/${id}`, { method: "DELETE" });
+}
+
+// `null` removes what was written.
+export function saveOdds(marketOutcomeId: number, bookmakerId: number, quote: Quote): Promise<OddsOut> {
+  return send("POST", "/register/odds", {
+    market_outcome_id: marketOutcomeId,
+    bookmaker_id: bookmakerId,
+    odds: quote === "NO" ? null : quote,
+    offered: quote !== "NO",
   });
 }
 
 export function getRegister(): Promise<RegisterOut> {
-  return getJson("/eplay24/register");
+  return getJson("/register");
 }
 
 export interface SlipLegIn {
   market_outcome_id: number;
-  eplay24_odds: number | null;
+  odds: number | null; // null = not typed in: the typical price is used
+  bookmaker_id: number | null;
   probability: number;
 }
 
 export function saveSlip(stake: number, legs: SlipLegIn[]): Promise<SavedSlipOut> {
-  return getJson("/eplay24/slips", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ stake, legs }),
-  });
+  return send("POST", "/register/slips", { stake, legs });
 }
 
 export function getSavedSlips(): Promise<SavedSlipsOut> {
-  return getJson("/eplay24/slips");
+  return getJson("/register/slips");
 }

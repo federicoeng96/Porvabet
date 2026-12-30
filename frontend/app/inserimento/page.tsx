@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import OddsField from "../components/OddsField";
+import OddsFields from "../components/OddsFields";
 import PriceLine from "../components/PriceLine";
 import TableControls from "../components/TableControls";
 import { SelectionEdge } from "../components/EdgeText";
 import { choiceOf } from "../lib/choices";
 import { outcomeName, withComma } from "../lib/format";
 import { useUpcomingMatches } from "../lib/matches";
-import { oddsEntry, useTypedOdds } from "../lib/odds";
+import { typedPrices, useTypedOdds } from "../lib/odds";
 import { useTableState } from "../lib/stored";
 import type { MatchDetailOut } from "../lib/types";
 
@@ -36,17 +36,18 @@ export default function QuickEntryPage() {
       );
       return main ? [main, ...alternatives].map((selection) => ({ match, band, selection, isMain: selection === main })) : [];
     });
-  const saved = rows.filter(({ selection }) => oddsEntry(selection, typedOdds).savedOdds !== null).length;
+  const priced = rows.filter(({ selection }) => typedPrices(selection, typedOdds).length > 0).length;
 
   return (
     <div className="container">
       <Link className="link-back" href="/">
         ← Torna alla tabella
       </Link>
-      <h1 style={{ fontSize: 20 }}>Inserimento veloce delle quote ePlay24</h1>
+      <h1 style={{ fontSize: 20 }}>Inserimento veloce delle quote</h1>
       <p className="muted">
-        Scrivi la quota e premi Invio: si salva e passi alla successiva. Se una non c&apos;è, premi Invio e vai
-        avanti. Sono le stesse selezioni della tabella, con le alternative.
+        Apri un sito alla volta: scrivi la quota e premi Invio, si salva e passi alla selezione dopo, sempre sullo
+        stesso sito. Con Tab passi al sito accanto. Scrivi <strong>no</strong> se il sito non ha quella selezione;
+        un riquadro vuoto si salta. Sono le stesse selezioni della tabella, con le alternative.
       </p>
       <TableControls matches={matches} state={state} change={change} />
 
@@ -69,7 +70,7 @@ export default function QuickEntryPage() {
               </select>
             </label>
             <span>
-              Inserite {saved} di {rows.length}
+              Con almeno una quota: {priced} di {rows.length}
             </span>
           </div>
           {rows.length === 0 ? (
@@ -81,7 +82,7 @@ export default function QuickEntryPage() {
                   <tr>
                     <th>Partita</th>
                     <th>Selezione</th>
-                    <th>Quota ePlay24</th>
+                    <th>Quote</th>
                     <th>Vantaggio</th>
                   </tr>
                 </thead>
@@ -105,7 +106,7 @@ export default function QuickEntryPage() {
                         <PriceLine selection={selection} typed={typedOdds} />
                       </td>
                       <td>
-                        <OddsField
+                        <OddsFields
                           selection={selection}
                           typed={typedOdds}
                           onChange={changeOdds}

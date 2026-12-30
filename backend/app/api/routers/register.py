@@ -16,17 +16,20 @@ from app.engine.decision.slip_register import ShownLeg, save_slip, saved_slips
 from app.engine.decision.value import EdgeGrade
 from app.models.enums import MarketFamily
 
-router = APIRouter(prefix="/eplay24", tags=["eplay24"])
+router = APIRouter(prefix="/register", tags=["register"])
 
 
 class OddsIn(BaseModel):
     market_outcome_id: int
+    bookmaker_id: int
     # None removes the price. No single football price is above 1000.
     odds: float | None = Field(gt=1, le=1000)
+    offered: bool = True  # False: the site doesn't have this selection
 
 
 class OddsOut(BaseModel):
     odds: float | None
+    offered: bool
     entered_at: datetime
 
 
@@ -39,6 +42,7 @@ class RegisterRowOut(BaseModel):
     market_label: str
     outcome_label: str
     entered_at: datetime
+    bookmaker: str  # the one that paid best
     odds: float
     probability: float
     value: float
@@ -78,7 +82,8 @@ class SlipLegIn(BaseModel):
     """What the page shows: the slip is saved with exactly these numbers, or not at all."""
 
     market_outcome_id: int
-    eplay24_odds: float | None = Field(gt=1, le=1000)
+    odds: float | None = Field(gt=1, le=1000)
+    bookmaker_id: int | None
     probability: float
 
 
@@ -131,14 +136,14 @@ class SlipsOut(BaseModel):
 @router.post("/odds", response_model=OddsOut)
 def enter_odds(payload: OddsIn, db: Session = Depends(get_db)):
     try:
-        entry = save_odds(db, payload.market_outcome_id, payload.odds)
+        entry = save_odds(db, payload.market_outcome_id, payload.bookmaker_id, payload.odds, payload.offered)
     except OddsNotAccepted as exc:
         raise HTTPException(409, str(exc)) from exc
     db.commit()
-    return OddsOut(odds=entry.decimal_odds, entered_at=entry.entered_at)
+    return OddsOut(odds=entry.decimal_odds, offered=entry.offered, entered_at=entry.entered_at)
 
 
-@router.get("/register", response_model=RegisterOut)
+@router.get("", response_model=RegisterOut)
 def get_register(db: Session = Depends(get_db)):
     rows = register(db)
     good = [r for r in rows if not r.check_odds]

@@ -160,7 +160,7 @@ Sette linee su 107 sono poco affidabili e non vengono mai scelte in automatico: 
 regola in `BACKTEST_SPEC.md`, "Linee poco affidabili".
 
 **Nessuna quota di riferimento.** Nessuna fonte integrata pubblica quote per questi
-mercati: la quota è "stimata", o quella di ePlay24 inserita a mano. Con quella di ePlay24
+mercati: la quota è "stimata", o la migliore inserita a mano. Con quella inserita a mano
 si vedono vantaggio e colore con la scritta "non verificato". Solo il registro può dire,
 col tempo, se le probabilità si avverano.
 
@@ -181,9 +181,9 @@ dal vivo non li usa più.
   distinguibile da zero (v. `BACKTEST_SPEC.md`).
 - **Senza quota media di riferimento** (corner, cartellini, falli, tiri; 1X2 e O/U di
   partite non ancora pubblicate): probabilità e quota equa del modello, niente allarme,
-  scritta "non verificato", che resta accanto al colore della quota ePlay24.
-- **Quota usata** (per il livello di rischio e per il value): quella di ePlay24 se
-  inserita, altrimenti la media di mercato, altrimenti una stima, scritta "stimata"
+  scritta "non verificato", che resta accanto al colore della quota inserita.
+- **Quota usata** (per il livello di rischio e per il value): la migliore tra quelle
+  inserite a mano, altrimenti la media di mercato, altrimenti una stima, scritta "stimata"
   (v. "Rischio 1–10"). Le quote di un solo operatore (Betfair, The Odds API, Bet365)
   restano salvate ma non si usano qui; quelle di chiusura mai.
 - **Gli altri mercati dei gol** (doppia chance, over/under da 0,5 a 5,5, goal/no goal,
@@ -214,7 +214,7 @@ dal vivo non li usa più.
   (feature mancanti), non nella forma della distribuzione o in una
   trasformazione scalare post-hoc.
 - **Vantaggio e colori** (`edge_grade` in `value.py`; dal vivo `gradeOf` in
-  `frontend/app/lib/odds.ts`): con la quota ePlay24, `value` è il vantaggio.
+  `frontend/app/lib/odds.ts`): con una quota inserita, `value` è il vantaggio.
   Verde "Vantaggio +5%" sopra zero, giallo "Quasi giusta" fino a −3% compreso
   (`yellow_max_loss` in `config.py`), grigio "Nessun vantaggio" oltre. Sopra +15% "controlla la quota", in tutti i mercati. Senza media di mercato
   si aggiunge "non verificato". Ha sostituito la quota minima (+3% / +8%), quasi impossibile
@@ -229,15 +229,25 @@ dal vivo non li usa più.
   termini relativi apposta (un divario di 5 punti percentuali non è la stessa
   cosa a probabilità 90% o 20%).
 
-## Quote ePlay24 a mano e registro delle giocate simulate
+## Quote inserite a mano e registro delle giocate simulate
 
-`app/engine/decision/bet_register.py`, tabella `eplay24_odds`.
+`app/engine/decision/bet_register.py`, tabelle `bookmakers` e `typed_odds` (dal 30/12/2026;
+prima c'era solo ePlay24, e le sue quote sono rimaste sue: migration `c4e8a1b97d20`).
+
+- **Più bookmaker**: ogni riga di `typed_odds` ha il suo bookmaker. `offered = false` vuol dire
+  che quel sito non ha la selezione, diverso da "quota non ancora inserita".
+- **Quota migliore** (`best_price`): la più alta tra i bookmaker accesi. Una oltre +15% conta solo
+  se non ce ne sono altre: di solito è un errore di battitura. Su questa si calcolano vantaggio,
+  colore e fascia di rischio.
+- La quota tipica (`predictions.typical_odds`) si salva a parte con ogni analisi: media di
+  mercato o stima, qualunque quota sia stata inserita.
 
 - Ogni quota inserita è una riga nuova con data e ora, mai sovrascritta. Conta
   l'ultima inserita prima del calcio d'inizio; dopo, l'inserimento è rifiutato.
 - Con la quota si salva la probabilità finale di quel momento: un'analisi
   successiva non cambia il value registrato.
-- Ogni quota è una giocata simulata da 1 unità; i totali sono divisi per colore, per
+- Ogni selezione con almeno una quota è **una sola** giocata simulata da 1 unità, sul bookmaker
+  che pagava di più, anche se poi viene spento; i totali sono divisi per colore, per
   vedere se le verdi vanno davvero meglio. Oltre il 15% il sito scrive "controlla la
   quota" e la riga resta fuori da ogni totale: nella simulazione con Bet365 è successo
   una volta su oltre 28.000 quote.

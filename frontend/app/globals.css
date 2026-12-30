@@ -189,6 +189,10 @@ tbody tr:hover {
   gap: 16px;
 }
 
+.header-actions {
+  flex-wrap: wrap;
+}
+
 .field-row {
   gap: 8px;
   margin: 4px 0;
@@ -554,15 +558,83 @@ tbody tr:hover {
 }
 
 .proposal-text {
-  flex: 1 1 250px;
-}
-
-.proposal > :nth-child(2) {
-  flex: 0 0 98px;
+  flex: 1 1 100%;
 }
 
 .proposal-edge {
-  flex: 0 0 170px;
+  flex: 1 1 150px;
+}
+
+.odds-fields {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.odds-fields > .odds-source {
+  align-self: center;
+}
+
+.odds-field {
+  display: block;
+  width: 84px;
+}
+
+.odds-field .odds-input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.odds-site {
+  color: var(--muted);
+  display: block;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.odds-field-best .odds-input {
+  border-color: var(--risk-low);
+  font-weight: 700;
+}
+
+.odds-field-best .odds-site,
+.odds-field-best .odds-source {
+  color: var(--risk-low);
+  font-weight: 600;
+}
+
+.site-list {
+  list-style: none;
+  margin: 0 0 16px;
+  max-width: 420px;
+  padding: 0;
+}
+
+.site-list li {
+  align-items: baseline;
+  border-bottom: 1px solid var(--panel-border);
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+}
+
+.site-add {
+  display: flex;
+  gap: 8px;
+  max-width: 420px;
+}
+
+.site-add input {
+  background: var(--panel);
+  border: 1px solid var(--odds-border);
+  border-radius: 4px;
+  color: var(--text);
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
 }
 
 .match-risk {
@@ -630,10 +702,6 @@ tbody tr:hover {
 
   .match-table td .link-back {
     margin-left: 8px;
-  }
-
-  .proposal-text {
-    flex-basis: 100%;
   }
 
   .proposal-edge {

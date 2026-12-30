@@ -3,10 +3,10 @@ import type { ChangeOdds, TypedOdds } from "../lib/odds";
 import type { RiskBandOut, SelectionOut } from "../lib/types";
 import AlertPopover from "./AlertPopover";
 import { SelectionEdge } from "./EdgeText";
-import OddsField from "./OddsField";
+import OddsFields from "./OddsFields";
 import PriceLine from "./PriceLine";
 
-// One of the selections proposed for a match, with its own ePlay24 price.
+// One of the selections proposed for a match, with its own prices.
 export default function Proposal({
   selection,
   isMain,
@@ -20,7 +20,7 @@ export default function Proposal({
 }: {
   selection: SelectionOut;
   isMain: boolean;
-  isBest: boolean; // among the ones with an ePlay24 price
+  isBest: boolean; // among the ones with a price
   count: number; // proposals of the match
   isPicked: boolean; // it is the one in the slip
   onPick: () => void;
@@ -36,7 +36,7 @@ export default function Proposal({
         <PriceLine selection={selection} typed={typed} />
         {isMain && <span className="reason">Perché: {REASONS[selection.reason]}</span>}
       </div>
-      <OddsField selection={selection} typed={typed} onChange={onChange} band={band} />
+      <OddsFields selection={selection} typed={typed} onChange={onChange} band={band} />
       <div className="proposal-edge">
         {isBest && count > 1 && <span className="badge">La migliore delle {count}</span>}
         <SelectionEdge selection={selection} typed={typed} />

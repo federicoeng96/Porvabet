@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { saveSlip } from "../lib/api";
-import { oddsEntry, parseStake, type TypedOdds } from "../lib/odds";
+import { parseStake, priceOf, type TypedOdds } from "../lib/odds";
 import type { SlipItem } from "../lib/slip";
 
 // Saves the slip in the register exactly as it is shown, with make-believe money.
@@ -20,11 +20,15 @@ export default function SaveSlip({
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null); // the last slip saved from this page
   const stake = parseStake(stakeText);
-  const legs = items.map(({ selection }) => ({
-    market_outcome_id: selection.market_outcome_id,
-    eplay24_odds: oddsEntry(selection, typed).odds,
-    probability: selection.probability,
-  }));
+  const legs = items.map(({ selection }) => {
+    const { odds, site } = priceOf(selection, typed);
+    return {
+      market_outcome_id: selection.market_outcome_id,
+      odds: site && odds,
+      bookmaker_id: site && site.id,
+      probability: selection.probability,
+    };
+  });
   const current = JSON.stringify([stake, legs]);
   const alreadySaved = saved === current;
 

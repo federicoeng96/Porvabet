@@ -56,6 +56,8 @@ cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
   rapporto; nessun modello finora.
 - 16. ✅ Schedina in grande e sempre visibile (incasso, probabilità, vantaggio), scambio della
   selezione più debole e pulsante "Crea la schedina migliore" (30/12/2026).
+- 17. Più bookmaker (30/12/2026), sempre con le quote inserite a mano:
+  - ✅ scelta nelle impostazioni, un riquadro ciascuno, vantaggio sulla quota migliore;
 - Fonti escluse dall'utente: FotMob, Understat, OddsPapi. BSD è in prova solo per i giocatori.
 
 **✅ Verificato end-to-end con dati reali** (non solo unit test/mock):

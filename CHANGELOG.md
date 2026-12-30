@@ -1090,3 +1090,13 @@ completi — è un indice.
     senza la media dei bookmaker. Ora il dato si salva con la schedina (migration
     `a9d2e6f41b73`); per quelle già salvate si legge dall'analisi di allora, e dove manca il sito
     scrive "dato non disponibile".
+- **30/12/2026 — più bookmaker.**
+  - Pagina Impostazioni: ePlay24, Sisal e Betsson, da accendere, spegnere o aggiungere. Le quote
+    già salvate restano a ePlay24 (migration `c4e8a1b97d20`: `eplay24_odds` diventa `typed_odds`
+    con il bookmaker).
+  - Un riquadro per bookmaker acceso accanto a ogni proposta, tutti facoltativi; "no" se il sito
+    non ha la selezione. La quota migliore è evidenziata e decide vantaggio, colore e fascia di
+    rischio. Una oltre +15% non passa davanti alle altre.
+  - Invio scorre le selezioni sullo stesso sito, Tab passa al sito accanto.
+  - Registro: una sola giocata per selezione, sul bookmaker che pagava di più.
+  - API: `/eplay24/…` diventa `/register/…`; nuova `/bookmakers`.

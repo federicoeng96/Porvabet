@@ -7,7 +7,7 @@ import AlertPopover from "../../components/AlertPopover";
 import FamilyFilter from "../../components/FamilyFilter";
 import MarketTable from "../../components/MarketTable";
 import NumbersHelp from "../../components/NumbersHelp";
-import OddsField from "../../components/OddsField";
+import OddsFields from "../../components/OddsFields";
 import PriceLine from "../../components/PriceLine";
 import RiskPill from "../../components/RiskPill";
 import { SelectionEdge } from "../../components/EdgeText";
@@ -62,14 +62,7 @@ export default function MatchDetailPage() {
         </div>
         <PriceLine selection={sel} typed={typedOdds} />
         <div className="field-row">
-          Quota ePlay24:{" "}
-          <OddsField
-            key={sel.market_outcome_id}
-            selection={sel}
-            typed={typedOdds}
-            onChange={changeOdds}
-            band={band}
-          />
+          <OddsFields selection={sel} typed={typedOdds} onChange={changeOdds} band={band} />
           <SelectionEdge selection={sel} typed={typedOdds} />
         </div>
         <div className="muted">Perché: {REASONS[sel.reason]}</div>

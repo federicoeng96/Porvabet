@@ -77,8 +77,8 @@ export default function RegisterPage() {
 
       <h2 className="section-title">Giocate singole</h2>
       <p className="muted">
-        Nessun soldo: ogni quota ePlay24 che inserisci conta come una giocata da 1 unità, con l&apos;ultima quota
-        scritta prima dell&apos;inizio. Se i colori funzionano, alla lunga le verdi vanno meglio delle gialle e le
+        Nessun soldo: ogni selezione con una quota conta come una sola giocata da 1 unità, sul bookmaker che pagava
+        di più e con l&apos;ultima quota scritta prima dell&apos;inizio. Se i colori funzionano, alla lunga le verdi vanno meglio delle gialle e le
         gialle meglio delle grigie. Le quote da controllare (oltre +15%) restano fuori da ogni totale. Esito
         e CLV arrivano da soli con i risultati. Le schedine non entrano in questi conti.
       </p>
@@ -147,7 +147,7 @@ export default function RegisterPage() {
                   <tr>
                     <th>Partita</th>
                     <th>Selezione</th>
-                    <th>Quota ePlay24</th>
+                    <th>Quota migliore</th>
                     <th>Inserita</th>
                     <th>Vantaggio</th>
                     <th>Esito</th>
@@ -164,7 +164,10 @@ export default function RegisterPage() {
                       <td>
                         {withComma(r.market_label)} · <strong>{outcomeName(r.outcome_label)}</strong>
                       </td>
-                      <td>{decimal(r.odds)}</td>
+                      <td>
+                        {decimal(r.odds)}
+                        <span className="odds-source">{r.bookmaker}</span>
+                      </td>
                       <td>{formatDateTime(r.entered_at)}</td>
                       <td>
                         <EdgeText {...r} checkOdds={r.check_odds} />

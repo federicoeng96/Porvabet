@@ -22,7 +22,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.backtest.data_loading import load_quotes_by_match
-from app.engine.decision.bet_register import last_odds
+from app.engine.decision.bet_register import best_price, last_odds
+from app.engine.decision.bookmakers import all_bookmakers
 from app.engine.decision.count_markets import UNRELIABLE_MARKETS, CountPredictor, load_played
 from app.engine.decision.final_probability import (
     REFERENCE_BOOKMAKER,
@@ -31,6 +32,7 @@ from app.engine.decision.final_probability import (
     league_goal_probabilities,
 )
 from app.engine.decision.markets import COUNT_MARKETS, MATCH_RESULT, OVER_UNDER_2_5, Outcome
+from app.engine.decision.risk_level import ESTIMATED
 from app.engine.decision.selection import (
     Candidate,
     RiskLevelSelection,
@@ -316,11 +318,14 @@ def _persist_predictions(
     average_odds = _average_odds(db, outcomes)
     typed = last_odds(db, [outcome.id for outcome in outcomes.values()])
     goals = goal_probabilities(model.score_matrix(home_name, away_name), average_odds)
+    probabilities = {o: p.final for o, p in goals.items()} | {o: c.probability for o, c in counts.items()}
+    names = {b.id: b.name for b in all_bookmakers(db)}
+    best = {o: best_price(typed.get(row.id, []), probabilities[o]) for o, row in outcomes.items()}
     candidates = build_candidates(
-        {o: p.final for o, p in goals.items()} | {o: c.probability for o, c in counts.items()},
+        probabilities,
         average_odds,
         # The user's own prices decide the level and the value, never the probability.
-        {o: typed[row.id].decimal_odds for o, row in outcomes.items() if row.id in typed},
+        {o: (price.decimal_odds, names[price.bookmaker_id]) for o, price in best.items() if price},
         # Nothing to compare corners, cards, fouls and shots with.
         {o: p.market is not None for o, p in goals.items()} | dict.fromkeys(counts, False),
         usual_goals | {o: c.usual for o, c in counts.items()},
@@ -362,6 +367,8 @@ def _persist_predictions(
             fair_odds=1.0 / candidate.probability,
             bookmaker_odds=candidate.odds,
             bookmaker_name=candidate.odds_source,
+            typical_odds=average_odds.get(outcome, candidate.typical_odds),
+            typical_source=REFERENCE_BOOKMAKER if outcome in average_odds else ESTIMATED,
             value=candidate.value,
             uncertainty=1.0 - confidence,
             confidence=confidence,

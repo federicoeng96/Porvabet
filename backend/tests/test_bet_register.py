@@ -1,4 +1,4 @@
-"""ePlay24 prices typed in by hand and the register of simulated bets."""
+"""Prices typed in by hand on several sites and the register of simulated bets."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -8,12 +8,20 @@ from sqlalchemy import select
 
 from app.api.deps import get_db
 from app.engine.decision.analysis_runner import run_analysis_for_match
-from app.engine.decision.bet_register import OddsNotAccepted, register, save_odds, summarize
+from app.engine.decision.bet_register import (
+    OddsNotAccepted,
+    best_price,
+    last_odds,
+    register,
+    save_odds,
+    summarize,
+)
+from app.engine.decision.bookmakers import set_active
 from app.engine.decision.final_probability import market_fair_probabilities
 from app.ingestion.match_ingestion import ingest_historical_match, ingest_upcoming_fixture
 from app.main import app
+from app.models.bookmaker import Bookmaker, TypedOdds
 from app.models.enums import MarketCategory
-from app.models.eplay24 import EPlay24Odds
 from app.models.market import Market, MarketOutcome
 from app.models.prediction import AnalysisVersion, Prediction
 from app.providers.base.dto import HistoricalMatchRecord, UpcomingFixtureRecord
@@ -73,6 +81,14 @@ def _prediction(
     )
 
 
+def site(db, name: str = "ePlay24") -> int:
+    return db.scalar(select(Bookmaker.id).where(Bookmaker.name == name))
+
+
+def type_odds(db, outcome_id: int, odds: float | None, name: str = "ePlay24", **kwargs) -> TypedOdds:
+    return save_odds(db, outcome_id, site(db, name), odds, **kwargs)
+
+
 def _play(db, home_goals: int, away_goals: int) -> None:
     """The result arrives later, from the season file, with the closing odds."""
     ingest_historical_match(
@@ -89,26 +105,26 @@ def _play(db, home_goals: int, away_goals: int) -> None:
 
 def test_every_price_is_kept_and_the_last_one_counts(db_session, match):
     home = _prediction(db_session, match, "HOME")
-    save_odds(db_session, home.market_outcome_id, 21.0)  # typo
-    save_odds(db_session, home.market_outcome_id, 2.1)
+    type_odds(db_session, home.market_outcome_id, 21.0)  # typo
+    type_odds(db_session, home.market_outcome_id, 2.1)
 
-    assert [e.decimal_odds for e in db_session.scalars(select(EPlay24Odds).order_by(EPlay24Odds.id))] == [21.0, 2.1]
+    assert [e.decimal_odds for e in db_session.scalars(select(TypedOdds).order_by(TypedOdds.id))] == [21.0, 2.1]
     (row,) = register(db_session)
     assert row.odds == 2.1
     assert row.value == pytest.approx(home.probability * 2.1 - 1)
     assert row.won is None and row.clv is None
 
-    save_odds(db_session, home.market_outcome_id, None)
+    type_odds(db_session, home.market_outcome_id, None)
     assert register(db_session) == []
 
 
 def test_the_register_keeps_green_yellow_and_red_prices_apart(db_session, match, client):
     for code, returned in (("HOME", 1.05), ("DRAW", 0.98), ("AWAY", 0.90), ("OVER", 1.04), ("UNDER", 1.20)):
         p = _prediction(db_session, match, code)
-        save_odds(db_session, p.market_outcome_id, returned / p.probability)
+        type_odds(db_session, p.market_outcome_id, returned / p.probability)
     _play(db_session, 2, 0)
 
-    page = client.get("/eplay24/register").json()
+    page = client.get("/register").json()
     rows = {r["outcome_label"]: r for r in page["rows"]}
     assert {code: r["grade"] for code, r in rows.items() if not r["check_odds"]} == {
         "HOME": "GREEN", "DRAW": "YELLOW", "AWAY": "GREY", "OVER": "GREEN",
@@ -131,7 +147,7 @@ def test_result_and_clv_arrive_with_the_played_match(db_session, match):
     for code in ("HOME", "DRAW"):
         p = _prediction(db_session, match, code)
         odds[code] = round(1.05 / p.probability, 2)
-        save_odds(db_session, p.market_outcome_id, odds[code])
+        type_odds(db_session, p.market_outcome_id, odds[code])
     before = {r.outcome_label: r.value for r in register(db_session)}
 
     _play(db_session, 2, 0)
@@ -164,7 +180,7 @@ def test_result_and_clv_arrive_with_the_played_match(db_session, match):
 def test_every_goals_market_is_settled(db_session, match, category, line, home_team, code, won):
     team_id = {None: None, True: match.home_team_id, False: match.away_team_id}[home_team]
     p = _prediction(db_session, match, code, category, line, team_id)
-    save_odds(db_session, p.market_outcome_id, 1.9)
+    type_odds(db_session, p.market_outcome_id, 1.9)
     _play(db_session, 1, 2)
     (row,) = register(db_session)
     assert row.won is won
@@ -205,9 +221,12 @@ def test_corners_cards_fouls_and_shots_are_settled_from_the_match_statistics(db_
     for e in estimates():  # good prices on the over, bad ones on the under
         returned = 1.05 if e["outcome_label"] == "OVER" else 0.9
         typed[e["market_outcome_id"]] = max(1.01, returned / e["probability"])
-        payload = {"market_outcome_id": e["market_outcome_id"], "odds": typed[e["market_outcome_id"]]}
-        assert client.post("/eplay24/odds", json=payload).status_code == 200
-    assert {e["market_outcome_id"]: e["eplay24_odds"] for e in estimates()} == typed
+        outcome_id = e["market_outcome_id"]
+        payload = {"market_outcome_id": outcome_id, "bookmaker_id": site(db_session), "odds": typed[outcome_id]}
+        assert client.post("/register/odds", json=payload).status_code == 200
+    assert {e["market_outcome_id"]: [p["odds"] for p in e["prices"]] for e in estimates()} == {
+        outcome_id: [odds] for outcome_id, odds in typed.items()
+    }
     assert all(not r.verified and r.won is None for r in register(db_session))
 
     # Fouls are missing from the file.
@@ -228,7 +247,7 @@ def test_corners_cards_fouls_and_shots_are_settled_from_the_match_statistics(db_
         label: None if over is None else not over for label, over in SETTLED.items()
     }
 
-    page = client.get("/eplay24/register").json()
+    page = client.get("/register").json()
     by_family = {f["family"]: f for f in page["families"]}
     assert list(by_family) == ["RESULT", "GOALS", "CORNERS", "CARDS", "FOULS", "SHOTS"]
     counts = {name: (f["everything"]["count"], f["everything"]["settled"]) for name, f in by_family.items()}
@@ -248,13 +267,13 @@ def test_corners_cards_fouls_and_shots_are_settled_from_the_match_statistics(db_
 def test_no_price_after_kickoff(db_session, match):
     home = _prediction(db_session, match, "HOME")
     with pytest.raises(OddsNotAccepted, match="già iniziata"):
-        save_odds(db_session, home.market_outcome_id, 2.0, now=KICKOFF)
+        type_odds(db_session, home.market_outcome_id, 2.0, now=KICKOFF)
 
 
 def test_typed_prices_never_reach_the_model(db_session, match):
     home = _prediction(db_session, match, "HOME")
     before = (home.probability, home.model_probability, home.market_probability)
-    save_odds(db_session, home.market_outcome_id, 50.0)
+    type_odds(db_session, home.market_outcome_id, 50.0)
     run_analysis_for_match(db_session, match.id, odds_provider=_NoOpOddsProvider())
     again = _prediction(db_session, match, "HOME")
     assert again.id != home.id
@@ -263,21 +282,45 @@ def test_typed_prices_never_reach_the_model(db_session, match):
 
 def test_api_round_trip(db_session, match, client):
     home = _prediction(db_session, match, "HOME")
-    url, body = "/eplay24/odds", {"market_outcome_id": home.market_outcome_id, "odds": 2.05}
+    eplay24, sisal, betsson = (site(db_session, name) for name in ("ePlay24", "Sisal", "Betsson"))
+    url, body = "/register/odds", {"market_outcome_id": home.market_outcome_id, "bookmaker_id": eplay24, "odds": 2.05}
     saved = client.post(url, json=body)
     assert saved.status_code == 200 and saved.json()["entered_at"]
+    assert client.post(url, json=body | {"bookmaker_id": sisal, "odds": 2.12}).status_code == 200
+    not_there = client.post(url, json=body | {"bookmaker_id": betsson, "odds": None, "offered": False})
+    assert (not_there.json()["odds"], not_there.json()["offered"]) == (None, False)
 
     markets = client.get(f"/matches/{match.id}").json()["markets"]
     outcomes = [o for m in markets for o in m["outcomes"]]
-    shown = {o["eplay24_odds"] for o in outcomes if o["market_outcome_id"] == home.market_outcome_id}
-    assert shown == {2.05}
+    (shown,) = [o["prices"] for o in outcomes if o["market_outcome_id"] == home.market_outcome_id]
+    assert [(p["bookmaker_id"], p["odds"]) for p in shown] == [(eplay24, 2.05), (sisal, 2.12), (betsson, None)]
 
-    page = client.get("/eplay24/register").json()
-    assert [(r["outcome_label"], r["odds"]) for r in page["rows"]] == [("HOME", 2.05)]
+    # One bet for each selection, on the site that pays best.
+    page = client.get("/register").json()
+    assert [(r["outcome_label"], r["odds"], r["bookmaker"]) for r in page["rows"]] == [("HOME", 2.12, "Sisal")]
     assert page["everything"]["count"] == 1
 
     assert client.post(url, json=body | {"odds": 1.0}).status_code == 422
     assert client.post(url, json=body | {"market_outcome_id": 999_999_999}).status_code == 409
+    assert client.post(url, json=body | {"bookmaker_id": 999_999_999}).status_code == 409
+
+
+def test_the_best_price_is_the_highest_one_that_can_be_believed(db_session, match):
+    home = _prediction(db_session, match, "HOME")
+    fair = home.fair_odds
+    prices = {"ePlay24": 0.95 * fair, "Sisal": 1.01 * fair, "Betsson": 10 * fair}  # the last is a typo
+    for name, odds in prices.items():
+        type_odds(db_session, home.market_outcome_id, odds, name)
+    entries = last_odds(db_session, [home.market_outcome_id])[home.market_outcome_id]
+    assert best_price(entries).decimal_odds == prices["Sisal"]
+    assert best_price([e for e in entries if e.decimal_odds == prices["Betsson"]]).decimal_odds == prices["Betsson"]
+    assert best_price([]) is None
+
+    # A site turned off counts only in the register, which never changes for that.
+    set_active(db_session, db_session.get(Bookmaker, site(db_session, "Sisal")), False)
+    entries = last_odds(db_session, [home.market_outcome_id])[home.market_outcome_id]
+    assert best_price(entries).decimal_odds == prices["ePlay24"]
+    assert [(r.bookmaker, r.odds) for r in register(db_session)] == [("Sisal", prices["Sisal"])]
 
 
 def test_played_matches_leave_the_table(db_session, match, client):

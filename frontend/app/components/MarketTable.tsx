@@ -2,7 +2,7 @@ import { COUNTING_RULES } from "../lib/choices";
 import { outcomeName, withComma } from "../lib/format";
 import type { ChangeOdds, TypedOdds } from "../lib/odds";
 import type { Family, MarketOut } from "../lib/types";
-import OddsField from "./OddsField";
+import OddsFields from "./OddsFields";
 import PriceLine from "./PriceLine";
 import { SelectionEdge } from "./EdgeText";
 
@@ -30,7 +30,7 @@ export default function MarketTable({
       {markets.length === 0 && <p className="muted">Mancano i dati di una delle due squadre.</p>}
       {COUNTING_RULES[family] && (
         <p className="muted">
-          <strong>Come si conta.</strong> {COUNTING_RULES[family]} Controlla il regolamento di ePlay24.
+          <strong>Come si conta.</strong> {COUNTING_RULES[family]} Controlla il regolamento del bookmaker.
         </p>
       )}
       <div className="table-scroll">
@@ -48,7 +48,7 @@ export default function MarketTable({
                   <td key={outcome.market_outcome_id}>
                     <strong>{outcomeName(outcome.outcome_label)}</strong>
                     <PriceLine selection={outcome} typed={typed} />
-                    <OddsField selection={outcome} typed={typed} onChange={onChange} />
+                    <OddsFields selection={outcome} typed={typed} onChange={onChange} />
                     <SelectionEdge selection={outcome} typed={typed} />
                   </td>
                 ))}

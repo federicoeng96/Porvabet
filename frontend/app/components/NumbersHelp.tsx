@@ -13,11 +13,12 @@ export default function NumbersHelp() {
         <strong>Quota giusta</strong>: quella che paga esattamente quanto vale la probabilità.
       </p>
       <p>
-        <strong>Quota tipica</strong>: quanto pagano di solito i bookmaker. Non è la quota di ePlay24. &quot;Media
+        <strong>Quota tipica</strong>: quanto pagano di solito i bookmaker. Non è la quota di un sito preciso. &quot;Media
         bookmaker&quot; viene da quote vere; &quot;stimata&quot; è un nostro calcolo, quando quelle vere mancano.
       </p>
       <p>
-        <strong>Vantaggio</strong>: compare quando scrivi la quota di ePlay24 e dice quanto paga più del giusto.{" "}
+        <strong>Vantaggio</strong>: compare quando scrivi almeno una quota e dice quanto paga più del giusto la
+        migliore.{" "}
         <span className="edge-green">Vantaggio +5%</span>: paga il 5% in più.{" "}
         <span className="edge-yellow">Quasi giusta</span>: paga il giusto o poco meno, fino al 3%.{" "}
         <span className="edge-grey">Nessun vantaggio</span>: paga ancora meno, e il vantaggio è del bookmaker.

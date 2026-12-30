@@ -161,8 +161,8 @@ dell'utente per il test end-to-end reale — v. `RUNNING_LOCALLY.md`.
 
 ## Cosa NON fa (onestamente, oggi)
 
-- Non scarica le quote di ePlay24 (nessun accesso pubblico noto — v. `DATA_SOURCES.md`):
-  vanno inserite a mano.
+- Non legge le quote dai siti dei bookmaker: quelle di ePlay24, Sisal, Betsson e degli altri
+  vanno inserite a mano (v. `DATA_SOURCES.md` per ePlay24).
   Senza la tua quota il sito usa la media di mercato di football-data.co.uk (1X2 e
   over/under 2.5) o, per gli altri mercati, una quota stimata, scritta "stimata".
 - Per corner, cartellini, falli e tiri nessuna fonte pubblica le quote: il sito mostra

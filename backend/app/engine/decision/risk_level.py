@@ -1,7 +1,7 @@
 """The risk level of a selection: the band its bookmaker's odds fall in, nothing else.
 
-The odds used are, in order: ePlay24's when the user typed them in, the average of
-all bookmakers, otherwise an estimate (shown as "stimata"). The bands and the typical
+The odds used are, in order: the best the user typed in, the average of all
+bookmakers, otherwise an estimate (shown as "stimata"). The bands and the typical
 margin are in `app/config.py`.
 """
 
@@ -11,7 +11,6 @@ import numpy as np
 
 from app.config import settings
 
-EPLAY24 = "ePlay24"
 ESTIMATED = "stimata"
 
 

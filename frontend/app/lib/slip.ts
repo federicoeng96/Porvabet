@@ -1,5 +1,5 @@
 import { type FamilyFilter, outcomeOf } from "./choices";
-import { bestOf, isOutOfBand, priceOf, type TypedOdds } from "./odds";
+import { bestOf, CHECK_ODDS_ABOVE, isOutOfBand, priceOf, type TypedOdds } from "./odds";
 import { type ChangeTable, DEFAULT_SLIP_SIZE, type SlipPick, type TableState } from "./stored";
 import type { MatchDetailOut, SelectionOut } from "./types";
 
@@ -26,8 +26,8 @@ export interface Slip {
 // not even after a reload.
 function byEstimatedLoss(a: SlipItem, b: SlipItem): number {
   const rank = ({ selection }: SlipItem) => {
-    const { odds, checkOdds } = priceOf({ ...selection, eplay24_odds: null }, {});
-    return [selection.market_probability !== null ? 0 : 1, checkOdds ? 1 : 0, -selection.probability * odds];
+    const returned = selection.probability * selection.bookmaker_odds;
+    return [selection.market_probability !== null ? 0 : 1, returned > 1 + CHECK_ODDS_ABOVE ? 1 : 0, -returned];
   };
   const [x, y] = [rank(a), rank(b)];
   return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
@@ -120,7 +120,7 @@ export interface BestChoice {
 }
 
 // The slip with the highest advantage: at most `size` matches, one selection each, only with
-// an ePlay24 price inside the risk level. First the green ones, then the yellow ones, never
+// a price inside the risk level. First the green ones, then the yellow ones, never
 // the others. Lines that proved unreliable stay out, as in every automatic choice.
 export function bestItems(
   matches: MatchDetailOut[],
@@ -136,7 +136,7 @@ export function bestItems(
       .filter((market) => market.reliable && (family === "ALL" || market.family === family))
       .flatMap((market) => market.outcomes)
       .map((sel) => ({ sel, price: priceOf(sel, typed) }))
-      .filter(({ price }) => price.typed && !price.checkOdds);
+      .filter(({ price }) => price.site && !price.checkOdds);
     const inBand = priced.filter(({ price }) => !isOutOfBand(price.odds, band));
     greenOutOfBand += priced.filter((p) => p.price.grade === "GREEN" && !inBand.includes(p)).length;
     const selection = bestOf(inBand.map(({ sel }) => sel), typed);
@@ -148,12 +148,12 @@ export function bestItems(
 }
 
 // The selection that lowers the advantage of the slip the most, and what the slip would be
-// worth without it. Null when no ePlay24 price is under the fair one, or it is the only one.
+// worth without it. Null when no price is under the fair one, or it is the only one.
 export function loweringItem(items: SlipItem[], typed: TypedOdds): { item: SlipItem; without: number } | null {
   if (items.length < 2) return null;
   const [lowest] = items
     .map((item) => ({ item, price: priceOf(item.selection, typed) }))
-    .filter(({ price }) => price.typed && price.grade !== "GREEN" && price.value < 0)
+    .filter(({ price }) => price.site && price.grade !== "GREEN" && price.value < 0)
     .sort((a, b) => a.price.value - b.price.value);
   if (!lowest) return null;
   const rest = items.filter((item) => item !== lowest.item);

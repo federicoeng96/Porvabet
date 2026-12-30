@@ -20,8 +20,8 @@ export default function SlipSummary({
 }) {
   const amount = parseStake(stake);
   const legs = slip.items.map((item) => ({ ...priceOf(item.selection, typed), match: item.match }));
-  const missing = legs.filter((leg) => !leg.typed).length;
-  const toCheck = legs.filter((leg) => leg.typed && leg.checkOdds);
+  const missing = legs.filter((leg) => !leg.site).length;
+  const toCheck = legs.filter((leg) => leg.site && leg.checkOdds);
   const lowering = loweringItem(slip.items, typed);
   return (
     <div className="slip-summary">
@@ -74,8 +74,8 @@ export default function SlipSummary({
           {missing > 0 && (
             <div className="muted slip-note">
               {missing === 1
-                ? "Manca 1 quota ePlay24: per ora il conto usa quella tipica."
-                : `Mancano ${missing} quote ePlay24: per ora il conto usa quelle tipiche.`}
+                ? "Manca la quota di 1 selezione: per ora il conto usa quella tipica."
+                : `Mancano le quote di ${missing} selezioni: per ora il conto usa quelle tipiche.`}
             </div>
           )}
         </>

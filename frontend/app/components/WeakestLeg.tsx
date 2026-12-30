@@ -30,7 +30,7 @@ export default function WeakestLeg({
         {match.home_team} – {match.away_team}
       </strong>
       , {selectionName(selection)}
-      {!priceOf(selection, typed).typed && " (con la quota tipica)"}.
+      {!priceOf(selection, typed).site && " (con la quota tipica)"}.
       {better && (
         <>
           <div>

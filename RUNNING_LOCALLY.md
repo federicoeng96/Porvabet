@@ -46,10 +46,10 @@ altre: se di solito un esito capita il 45% delle volte e qui il 70%, viene prima
 vuol dire che convenga: vuol dire che qui è più probabile del solito.
 
 **Perché** è stata scelta è scritto sotto la selezione: "una quota vera paga più della quota
-giusta", "esito insolito, convenienza da verificare", oppure "esito nella norma,
-convenienza da verificare" quando nella fascia non c'era di meglio.
+giusta", "esito insolito, vantaggio da verificare", oppure "esito nella norma,
+vantaggio da verificare" quando nella fascia non c'era di meglio.
 
-La quota usata è quella di ePlay24 se l'hai inserita, altrimenti la media dei bookmaker,
+La quota usata è la migliore tra quelle che hai inserito, altrimenti la media dei bookmaker,
 altrimenti una "stimata" (di doppia chance, goal/no goal, corner, cartellini, falli, tiri e
 delle altre linee nessuno pubblica la media).
 
@@ -62,12 +62,12 @@ Vuoi cambiare le fasce? Sono in un solo punto: `risk_band_starts` in
 
 - **Probabilità**: quante volte su 100 ci aspettiamo che esca.
 - **Quota giusta**: quella che paga esattamente quanto vale la probabilità.
-- **Quota tipica**: quanto pagano di solito i bookmaker, **non** la quota di ePlay24.
-  "(media bookmaker)" viene da quote vere, "(stimata)" è un nostro calcolo. Quando scrivi la
-  quota di ePlay24, al suo posto leggi "ePlay24 1,21".
+- **Quota tipica**: quanto pagano di solito i bookmaker, **non** la quota di un sito preciso.
+  "(media bookmaker)" viene da quote vere, "(stimata)" è un nostro calcolo. Quando scrivi
+  almeno una quota, al suo posto leggi la migliore, per esempio "Sisal 1,21".
 
-Quando scrivi la quota di ePlay24 compare il **vantaggio**, cioè quanto paga più del giusto
-(probabilità × quota ePlay24 − 1):
+Quando scrivi almeno una quota compare il **vantaggio**, cioè quanto paga più del giusto la
+migliore (probabilità × quota − 1):
 
 - 🟢 **Vantaggio +5%**: sopra zero.
 - 🟡 **Quasi giusta**: fino al 3% sotto zero.
@@ -85,18 +85,33 @@ giusta: verde non vuol dire guadagno sicuro.
 Il **?** in alto riassume tutto. La soglia del 3% è `yellow_max_loss` in
 `backend/app/config.py`: poi riavvia, non serve AGGIORNA ANALISI.
 
-### Le quote ePlay24
+### Quali bookmaker
+
+In alto a destra apri **Impostazioni**. All'inizio trovi ePlay24, Sisal e Betsson, tutti
+accesi. Spegni quelli che non usi e aggiungi quelli che vuoi.
+
+- Le quote salvate prima di questa versione sono di ePlay24.
+- Se spegni un bookmaker il suo riquadro sparisce, ma le quote restano salvate: riaccendilo e
+  le ritrovi. Si elimina solo un nome senza quote, per esempio scritto male.
+- Porvabet non legge i siti: le quote le scrivi tu.
+
+### Le quote dei bookmaker
 
 Ogni partita mostra fino a **3 proposte**, una sotto l'altra: la principale (con il "Perché") e
-le alternative. Ognuna ha il suo riquadro.
+le alternative. Ognuna ha un riquadro per ogni bookmaker acceso, tutti facoltativi.
 
-1. Scrivi la quota che vedi su ePlay24 (`2,10` o `2.10`). Colore e schedina cambiano subito.
-2. Premi **Invio**: la quota si salva, con data e ora, e passi al riquadro dopo, poi alla
-   partita dopo. Un riquadro vuoto si salta con Invio. Se la quota è scritta male il cursore
-   resta lì. Si salva anche se esci dal campo con il mouse.
+1. Scrivi la quota che vedi sul sito (`2,10` o `2.10`). Con due o più quote la più alta è in
+   verde, **"la migliore"**, e il vantaggio si calcola su quella. Se il sito non ha quella
+   selezione scrivi **no**: comparirà "non c'è".
+2. Premi **Invio**: la quota si salva, con data e ora, e passi alla selezione dopo **sullo
+   stesso sito**. Così apri un sito alla volta e scorri tutte le partite; in fondo si riparte
+   dall'alto con il sito dopo. Con **Tab** passi invece al sito accanto. Un riquadro vuoto si
+   salta. Se la quota è scritta male il cursore resta lì. Si salva anche se esci dal campo con
+   il mouse.
 3. **"La migliore delle 3"** segna quella con il vantaggio più alto, tra quelle con la quota
-   inserita. Una quota da controllare non conta.
-4. **"Fuori fascia"**: la quota inserita non appartiene al livello di rischio scelto
+   inserita. Una quota da controllare (oltre +15%) non conta: né qui, né come "la migliore" se
+   ce n'è un'altra.
+4. **"Fuori fascia"**: la quota migliore non appartiene al livello di rischio scelto
    (al livello 5, per esempio, 2,10). La selezione resta lì; passa al livello giusto
    solo quando premi AGGIORNA ANALISI.
 5. Ogni quota resta legata alla sua selezione: se cambi rischio o filtro e poi torni indietro,
@@ -106,8 +121,8 @@ le alternative. Ognuna ha il suo riquadro.
    apri un riquadro per vedere ogni linea e inserire la quota. "Poco affidabile" segna le
    linee che in passato hanno sbagliato: il sito non le propone mai da solo.
 
-**Attenzione a come si conta.** Il regolamento di ePlay24 può essere diverso dai dati del
-sito: rosso e doppio giallo, cartellini in panchina, pali e tiri ribattuti, corner non
+**Attenzione a come si conta.** Il regolamento del bookmaker può essere diverso dai dati del
+sito, e cambiare da un bookmaker all'altro: rosso e doppio giallo, cartellini in panchina, pali e tiri ribattuti, corner non
 battuti. La nota "Come si conta" è in cima a ogni riquadro; i dettagli in `DATA_SOURCES.md`.
 
 **Tante quote insieme?** In alto a destra apri **Inserimento veloce quote**: trovi in elenco
@@ -168,8 +183,9 @@ stimata), e il registro lo segnala: il guadagno è solo indicativo.
 selezione persa e la schedina è persa, anche se le altre partite devono ancora finire. Una
 partita rinviata la lascia "in attesa".
 
-Sotto ci sono le **giocate singole**, con conti separati: ogni quota che inserisci finisce
-lì come una giocata da 1 unità. Sono divise in **verdi, gialle e grigie**: se i colori
+Sotto ci sono le **giocate singole**, con conti separati: ogni selezione con almeno una quota
+finisce lì come una sola giocata da 1 unità, sul bookmaker che pagava di più (è scritto sotto la
+quota). Sono divise in **verdi, gialle e grigie**: se i colori
 funzionano, alla lunga le verdi vanno meglio delle gialle e le gialle meglio delle grigie.
 Inserisci quindi anche le quote senza vantaggio: servono per il confronto. Le quote da controllare
 (oltre +15%) restano fuori da ogni totale. Esito e CLV compaiono dopo la partita,

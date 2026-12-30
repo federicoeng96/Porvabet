@@ -62,7 +62,7 @@ class Settings(BaseSettings):
     # over/under 2.5 odds of 2025/26 and 2026/27 (6.7%).
     typical_margin: float = 0.067
 
-    # Colour of an ePlay24 price: green when it gains on average, yellow when it loses up
+    # Colour of a typed price: green when it gains on average, yellow when it loses up
     # to this share of the stake, grey beyond. The page reads it from the API.
     yellow_max_loss: float = 0.03
 

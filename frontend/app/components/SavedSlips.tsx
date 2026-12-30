@@ -12,7 +12,7 @@ function legResult({ won, played }: SlipLegOut): string {
 function SlipCard({ slip }: { slip: SavedSlipOut }) {
   const legs = slip.legs.map((leg) => ({
     ...leg,
-    typed: leg.odds_source === "ePlay24",
+    typed: leg.odds_source !== "Market Average" && leg.odds_source !== "stimata",
     checkOdds: leg.value > CHECK_ODDS_ABOVE,
   }));
   const notTyped = legs.filter((leg) => !leg.typed).length;
@@ -64,8 +64,8 @@ function SlipCard({ slip }: { slip: SavedSlipOut }) {
       </div>
       {notTyped > 0 && (
         <p className="muted">
-          {notTyped === 1 ? "Una quota non era" : `${notTyped} quote non erano`} di ePlay24: il risultato in euro è
-          solo indicativo.
+          {notTyped === 1 ? "Una quota è tipica" : `${notTyped} quote sono tipiche`}, non di un bookmaker: il risultato
+          in euro è solo indicativo.
         </p>
       )}
     </div>

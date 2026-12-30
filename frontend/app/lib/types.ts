@@ -17,10 +17,24 @@ export interface AlertOut {
 
 export type Family = "RESULT" | "GOALS" | "CORNERS" | "CARDS" | "FOULS" | "SHOTS";
 
+// A betting site whose prices the user types in.
+export interface BookmakerOut {
+  id: number;
+  name: string;
+  active: boolean;
+  used: boolean; // it has prices, so it can't be deleted
+}
+
+// What the user last wrote about a selection on one site.
+export interface TypedPriceOut {
+  bookmaker_id: number;
+  odds: number | null; // null = the site doesn't have the selection
+  entered_at: string;
+}
+
 export interface SelectionOut {
   market_outcome_id: number;
-  eplay24_odds: number | null; // last price typed in by the user
-  eplay24_entered_at: string | null;
+  prices: TypedPriceOut[]; // only the active sites
   family: Family;
   market_category: string;
   market_label: string;
@@ -30,10 +44,12 @@ export interface SelectionOut {
   model_probability: number | null;
   // Fair market probability. null = no reference odds: "non verificato", no value, no alert.
   market_probability: number | null;
-  // The odds that decide the risk level. bookmaker_name is "ePlay24", "Market Average"
-  // or "stimata" (no real price, so no value).
+  // The odds that decided the risk level. bookmaker_name is the site of the best price
+  // typed in, "Market Average" or "stimata" (no real price, so no value).
   bookmaker_odds: number;
   bookmaker_name: string;
+  typical_odds: number; // what bookmakers usually pay
+  typical_source: string; // "Market Average" or "stimata"
   fair_odds: number;
   yellow_max_loss: number; // the same for every selection
   reason: "VALUE" | "UNUSUAL" | "ORDINARY"; // why it was chosen, when it was
@@ -99,8 +115,9 @@ export interface BatchRefreshResultOut {
   results: BatchRefreshItemOut[];
 }
 
-export interface Eplay24OddsOut {
+export interface OddsOut {
   odds: number | null;
+  offered: boolean;
   entered_at: string;
 }
 
@@ -113,6 +130,7 @@ export interface RegisterRowOut {
   market_label: string;
   outcome_label: string;
   entered_at: string;
+  bookmaker: string; // the one that paid best
   odds: number;
   probability: number;
   value: number;
@@ -151,7 +169,7 @@ export interface SlipLegOut {
   market_label: string;
   outcome_label: string;
   odds: number;
-  odds_source: string; // as in SelectionOut.bookmaker_name
+  odds_source: string; // the name of a site, or as in SelectionOut.typical_source
   probability: number;
   value: number;
   grade: Grade;
