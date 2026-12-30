@@ -25,7 +25,7 @@ export default function SaveSlip({
     market_outcome_id: selection.market_outcome_id,
     odds: play.prices[i].odds,
     typed: play.prices[i].site !== null,
-    probability: selection.probability,
+    probability: play.prices[i].probability,
   }));
   const current = JSON.stringify([stake, siteId, legs]);
   const alreadySaved = saved === current;

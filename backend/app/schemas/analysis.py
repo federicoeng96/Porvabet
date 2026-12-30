@@ -20,9 +20,24 @@ class TypedPriceOut(BaseModel):
     entered_at: datetime
 
 
+class SiteCheckOut(BaseModel):
+    bookmaker_id: int | None  # the site of the price being judged; None: a typical price
+    probability: float
+    others: int  # how many other sites it comes from
+
+
+class MarketViewOut(BaseModel):
+    """What the market says about a selection (market_check.py)."""
+
+    checks: list[SiteCheckOut] = []  # only with at least two other sites
+    probability: float | None = None  # to compare the model with; one site is enough
+    model_is_far: bool = False
+
+
 class SelectionOut(BaseModel):
     market_outcome_id: int
-    prices: list[TypedPriceOut] = []  # only the active sites (see bet_register.py)
+    prices: list[TypedPriceOut] = []  # only the active sites (see typed_prices.py)
+    market: MarketViewOut
     price_family: str  # as in bookmaker_comparison.py
     family: MarketFamily
     market_category: str

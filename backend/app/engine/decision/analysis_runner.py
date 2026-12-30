@@ -22,7 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.backtest.data_loading import load_quotes_by_match
-from app.engine.decision.bet_register import best_price, last_odds
+from app.engine.decision.bet_register import best_price
 from app.engine.decision.bookmakers import all_bookmakers
 from app.engine.decision.count_markets import UNRELIABLE_MARKETS, CountPredictor, load_played
 from app.engine.decision.final_probability import (
@@ -41,6 +41,7 @@ from app.engine.decision.selection import (
     build_risk_ladders,
     pairings,
 )
+from app.engine.decision.typed_prices import last_odds
 from app.engine.decision.value import classify_alert, discrepancy_pct
 from app.engine.statistical.dixon_coles import DixonColesModel, GoalMatchInput
 from app.engine.statistical.market_ratings import (

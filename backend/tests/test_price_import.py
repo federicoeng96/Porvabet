@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.engine.decision.analysis_runner import run_analysis_for_match
-from app.engine.decision.bet_register import last_odds, register
+from app.engine.decision.bet_register import register
 from app.engine.decision.price_import import (
     COLUMNS,
     TIME_ZONE,
@@ -17,6 +17,7 @@ from app.engine.decision.price_import import (
     read_prices,
     save_prices,
 )
+from app.engine.decision.typed_prices import last_odds
 from app.ingestion.match_ingestion import ingest_upcoming_fixture
 from app.ingestion.team_names import TeamNames
 from app.models.bookmaker import Bookmaker, PriceImport, TypedOdds

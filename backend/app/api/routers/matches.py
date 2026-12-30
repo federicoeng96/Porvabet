@@ -3,15 +3,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
+from app.api.market_view import market_view
 from app.config import settings
 from app.engine.decision import analysis_runner
 from app.engine.decision.analysis_runner import InsufficientDataError, run_analysis_for_match
-from app.engine.decision.bet_register import last_odds, market_of
 from app.engine.decision.bookmaker_comparison import price_family
 from app.engine.decision.count_markets import UNRELIABLE_MARKETS
+from app.engine.decision.market_check import NOTHING, check_outcomes
 from app.engine.decision.markets import MARKETS, MatchMarket
 from app.engine.decision.risk_level import risk_band
 from app.engine.decision.selection import reason_for
+from app.engine.decision.typed_prices import last_odds, market_of
 from app.models.bookmaker import TypedOdds
 from app.models.enums import MarketFamily, MatchStatus
 from app.models.market import Market, MarketOutcome
@@ -47,6 +49,7 @@ def _selections_out(db: Session, rows: list[tuple[Prediction, MarketOutcome, Mar
         for a in db.scalars(select(Alert).where(Alert.prediction_id.in_([prediction.id for prediction, _, _ in rows])))
     }
     typed = last_odds(db, [outcome.id for _, outcome, _ in rows])
+    checks = check_outcomes(db, typed)
     out = []
     for prediction, outcome, market in rows:
         alert = alerts.get(prediction.id)
@@ -54,6 +57,7 @@ def _selections_out(db: Session, rows: list[tuple[Prediction, MarketOutcome, Mar
             SelectionOut(
                 market_outcome_id=outcome.id,
                 prices=_prices_out(typed.get(outcome.id, [])),
+                market=market_view(prediction, checks.get(outcome.id, NOTHING)),
                 price_family=price_family(market),
                 family=MatchMarket(market.category).family,
                 market_category=market.category.value,

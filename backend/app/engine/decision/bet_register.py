@@ -23,7 +23,8 @@ from sqlalchemy.orm import Session, joinedload
 from app.backtest.metrics import weekly_interval
 from app.engine.decision.count_markets import COUNTED_COLUMNS, count_of
 from app.engine.decision.final_probability import REFERENCE_BOOKMAKER, market_fair_probabilities
-from app.engine.decision.markets import MatchMarket
+from app.engine.decision.market_check import NOTHING, check_outcomes
+from app.engine.decision.typed_prices import last_odds, market_of
 from app.engine.decision.value import MAX_PLAUSIBLE_VALUE, EdgeGrade, edge_grade, expected_value
 from app.models.bookmaker import Bookmaker, TypedOdds
 from app.models.enums import MarketCategory, MarketFamily
@@ -83,27 +84,16 @@ def save_odds(
     return entry
 
 
-def last_odds(
-    db: Session, market_outcome_ids: list[int], active_only: bool = True, by_hand_only: bool = False
-) -> dict[int, list[TypedOdds]]:
-    """What is in force for each outcome, one row per site: a price, or the note that the
-    site doesn't have it. The one read last counts, whatever the order they were saved in.
-    Removed prices are left out."""
-    query = (
-        select(TypedOdds)
-        .where(TypedOdds.market_outcome_id.in_(market_outcome_ids))
-        .order_by(TypedOdds.entered_at, TypedOdds.id)
+def same_line(db: Session, market_outcome_id: int) -> dict[int, Prediction]:
+    """What the site shows for every selection of the same market, by outcome."""
+    market_id = select(MarketOutcome.market_id).where(MarketOutcome.id == market_outcome_id).scalar_subquery()
+    rows = db.scalars(
+        select(Prediction)
+        .join(MarketOutcome, MarketOutcome.id == Prediction.market_outcome_id)
+        .join(AnalysisVersion, AnalysisVersion.id == Prediction.analysis_version_id)
+        .where(MarketOutcome.market_id == market_id, AnalysisVersion.is_current)
     )
-    if active_only:
-        query = query.join(Bookmaker, Bookmaker.id == TypedOdds.bookmaker_id).where(Bookmaker.active)
-    if by_hand_only:
-        query = query.where(TypedOdds.import_id.is_(None))
-    last = {(row.market_outcome_id, row.bookmaker_id): row for row in db.scalars(query)}
-    out: dict[int, list[TypedOdds]] = {}
-    for (outcome_id, _), row in sorted(last.items()):
-        if row.decimal_odds is not None or not row.offered:
-            out.setdefault(outcome_id, []).append(row)
-    return out
+    return {prediction.market_outcome_id: prediction for prediction in rows}
 
 
 def best_price(entries: list[TypedOdds], probability: float | None = None) -> TypedOdds | None:
@@ -129,10 +119,10 @@ class RegisterRow:
     entered_at: datetime
     bookmaker: str
     odds: float
-    probability: float
-    value: float
+    probability: float  # ours, when the price was typed in
+    value: float  # computed on the market when there is one (market_check.py)
     grade: EdgeGrade
-    verified: bool  # False = no market average to check the probability against
+    verified: bool  # False = only our model says so
     check_odds: bool  # too good to be true: left out of every total
     won: bool | None  # None = result not known yet
     clv: float | None
@@ -168,10 +158,12 @@ def register(db: Session) -> list[RegisterRow]:
         .order_by(Match.kickoff_utc.desc(), MarketOutcome.id)
     ).all()
     closing = _closing_probabilities(db, {market.id for _, market, _ in found})
+    checks = check_outcomes(db, entries, active_only=False)
     rows = []
     for outcome, market, match in found:
         entry = entries[outcome.id]
-        value = expected_value(entry.final_probability, entry.decimal_odds)
+        on_market = checks.get(outcome.id, NOTHING).probability(entry.bookmaker_id, entry.market_probability)
+        value = expected_value(entry.final_probability if on_market is None else on_market, entry.decimal_odds)
         fair_closing = closing.get(outcome.id) if is_played(match) else None
         rows.append(
             RegisterRow(
@@ -187,19 +179,14 @@ def register(db: Session) -> list[RegisterRow]:
                 odds=entry.decimal_odds,
                 probability=entry.final_probability,
                 value=value,
-                grade=edge_grade(value),
-                verified=entry.market_probability is not None,
+                grade=edge_grade(value, on_market is not None),
+                verified=on_market is not None,
                 check_odds=value > MAX_PLAUSIBLE_VALUE,
                 won=has_won(db, market, outcome.code, match),
                 clv=expected_value(fair_closing, entry.decimal_odds) if fair_closing is not None else None,
             )
         )
     return rows
-
-
-def market_of(row: Market, match: Match) -> MatchMarket:
-    team = {None: None, match.home_team_id: "HOME", match.away_team_id: "AWAY"}[row.team_id]
-    return MatchMarket(row.category, row.line, team)
 
 
 def is_played(match: Match) -> bool:

@@ -56,8 +56,8 @@ function OddsField({
   async function save() {
     if (invalid || quote === saved) return;
     try {
-      const { entered_at } = await saveOdds(selection.market_outcome_id, site.id, quote);
-      onChange(selection, site.id, { saved: quote, savedAt: entered_at });
+      const { entered_at, line } = await saveOdds(selection.market_outcome_id, site.id, quote);
+      onChange(selection, site.id, { saved: quote, savedAt: entered_at }, line);
     } catch (e) {
       setError((e as Error).message);
     }

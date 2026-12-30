@@ -1,4 +1,4 @@
-import { outcomeName, REASONS, withComma } from "../lib/format";
+import { outcomeName, reasonText, withComma } from "../lib/format";
 import { type ChangeOdds, priceOf, type TypedOdds } from "../lib/odds";
 import type { RiskBandOut, SelectionOut } from "../lib/types";
 import AlertPopover from "./AlertPopover";
@@ -35,8 +35,8 @@ export default function Proposal({
       <div className="proposal-text">
         {withComma(selection.market_label)} · <strong>{outcomeName(selection.outcome_label)}</strong>{" "}
         <AlertPopover selection={selection} />
-        <PriceLine selection={selection} price={price} />
-        {isMain && <span className="reason">Perché: {REASONS[selection.reason]}</span>}
+        <PriceLine selection={selection} price={price} typed={typed} />
+        {isMain && <span className="reason">Perché: {reasonText(selection.reason, price.grade === "GREEN")}</span>}
         <WhereToStart selection={selection} typed={typed} />
       </div>
       <OddsFields selection={selection} typed={typed} onChange={onChange} band={band} />

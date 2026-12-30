@@ -300,24 +300,25 @@ Come leggerla:
   nel secondo periodo (21 giocate).
 - Bet365 è un sostituto: le quote vere di ePlay24 possono essere migliori o peggiori.
 
-**I tre colori del sito sulle quote Bet365.** Verde = quota sopra il prezzo equo finale,
-giallo = fino al 3% sotto, grigio = oltre.
+**I tre colori del sito sulle quote Bet365.** Dal 30/12/2026 contano solo il mercato: verde =
+quota sopra il suo prezzo equo, giallo = fino al 3% sotto, grigio = oltre. Prima si usava la
+miscela, con 255 verdi invece di 67 (v. la tabella sopra).
 
 | 2019/20–2024/25 | Quote | Su 100 | ROI (IC95%) | CLV (IC95%) |
 |---|---|---|---|---|
-| Verdi | 255 | 1 | +12,3% (−11,3, +36,7) | −0,0% (−1,7, +1,7) |
-| Gialle | 4.100 | 18 | −1,5% (−4,7, +1,8) | −2,6% (−2,8, −2,4) |
-| Grigie | 18.346 | 81 | −7,1% (−8,4, −5,7) | −6,6% (−6,8, −6,5) |
+| Verdi | 67 | 0,3 | +36,6% (−6,5, +82,2) | +2,7% (+0,4, +5,1) |
+| Gialle | 3.838 | 17 | −2,8% (−5,7, +0,2) | −2,4% (−2,6, −2,2) |
+| Grigie | 18.796 | 83 | −6,6% (−7,9, −5,3) | −6,6% (−6,7, −6,4) |
 
 | 2025/26–2026/27 (già viste: non è una prova nuova) | Quote | Su 100 | ROI (IC95%) | CLV (IC95%) |
 |---|---|---|---|---|
-| Verdi | 76 | 1 | +23,3% (−7,5, +55,5) | −2,8% (−4,8, −1,0) |
-| Gialle | 952 | 18 | −5,8% (−12,5, +1,0) | −2,7% (−3,1, −2,3) |
-| Grigie | 4.412 | 81 | −5,0% (−7,9, −2,1) | −6,5% (−6,7, −6,3) |
+| Verdi | 21 | 0,4 | −3,1% (−62,0, +61,2) | −2,3% (−6,1, +1,3) |
+| Gialle | 895 | 16 | −1,2% (−8,2, +5,9) | −2,9% (−3,4, −2,5) |
+| Grigie | 4.524 | 83 | −5,5% (−8,3, −2,7) | −6,4% (−6,6, −6,2) |
 
 I colori mettono in ordine il **costo** (CLV): le grigie costano più del doppio delle gialle,
-e nel primo periodo le verdi sono alla pari. Non dimostrano un guadagno, e nelle ultime due
-stagioni il ROI delle gialle non è migliore di quello delle grigie. Per corner, cartellini,
+e nel primo periodo le verdi sono sopra zero. Non dimostrano un guadagno: sono pochissime e nelle
+ultime due stagioni il loro CLV non è sopra zero. Per corner, cartellini,
 falli e tiri non esistono quote passate: lì i colori non sono mai stati controllati.
 
 ## Risultati del modello solo gol — 12 stagioni, fino al 27/12/2026

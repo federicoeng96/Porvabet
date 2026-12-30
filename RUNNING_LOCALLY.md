@@ -67,20 +67,31 @@ Vuoi cambiare le fasce? Sono in un solo punto: `risk_band_starts` in
   almeno una quota, al suo posto leggi la migliore, per esempio "Sisal 1,21".
 
 Quando scrivi almeno una quota compare il **vantaggio**, cioè quanto paga più del giusto la
-migliore (probabilità × quota − 1):
+migliore (probabilità × quota − 1). La probabilità è quella **del mercato**, non del nostro
+modello:
 
-- 🟢 **Vantaggio +5%**: sopra zero.
+1. se almeno **altri 2 bookmaker** hanno tutti gli esiti della stessa linea (per esempio under
+   **e** over 11,5), conta la media delle loro quote, senza il margine. Sotto leggi "Per altri 2
+   bookmaker: probabilità 66,1% · quota giusta 1,51";
+2. altrimenti conta la media dei bookmaker, che esiste solo per 1X2 e over/under 2,5;
+3. altrimenti resta solo il modello, e il verde non compare mai.
+
+- 🟢 **Vantaggio +5%**: sopra zero, confermato dal mercato.
 - 🟡 **Quasi giusta**: fino al 3% sotto zero.
 - ⚪ **Nessun vantaggio**: oltre.
+- ⚪ **Solo secondo il modello, da confrontare con altri siti**: il vantaggio lo vede solo il
+  modello. Non è una conferma. Inserisci la stessa linea, con tutti gli esiti, da altri 2 siti.
 - **Controlla la quota**: sopra +15%. Di solito è un errore di battitura o una quota vecchia.
 
-**"Non verificato"** (corner, cartellini, falli, tiri, doppia chance e i
-mercati dei gol diversi dall'over/under 2,5): nessuno pubblica quote medie con cui controllare la nostra probabilità.
-Il colore c'è lo stesso, ma può essere il modello a sbagliare.
+**"Non verificato"**, accanto a giallo e grigio: anche qui c'è solo il modello.
+
+**"Il modello è lontano dal mercato: 75,0% contro 65,7%"**: le due probabilità distano più di 5
+punti. Di solito sbaglia il modello, e "Crea la schedina migliore" non usa quella selezione. Per
+questo avviso basta un solo altro bookmaker con tutti gli esiti.
 
 Che cosa aspettarsi: nelle quote Bet365 del passato su 1X2 e over/under 2,5 le verdi erano
-circa 1 su 100, le gialle 18, le grigie 81. Il vantaggio vale solo se la nostra probabilità è
-giusta: verde non vuol dire guadagno sicuro.
+circa 3 su **mille**, le gialle 17 su 100, le grigie 83. Una giornata senza verdi è normale. Il
+vantaggio vale solo se la probabilità del mercato è giusta: verde non vuol dire guadagno sicuro.
 
 Il **?** in alto riassume tutto. La soglia del 3% è `yellow_max_loss` in
 `backend/app/config.py`: poi riavvia, non serve AGGIORNA ANALISI.
@@ -101,7 +112,8 @@ Ogni partita mostra fino a **3 proposte**, una sotto l'altra: la principale (con
 le alternative. Ognuna ha un riquadro per ogni bookmaker acceso, tutti facoltativi.
 
 1. Scrivi la quota che vedi sul sito (`2,10` o `2.10`). Con due o più quote la più alta è in
-   verde, **"la migliore"**, e il vantaggio si calcola su quella. Se il sito non ha quella
+   verde, **"la migliore"**, e il vantaggio si calcola su quella. Quel verde dice solo chi paga di
+   più, non che la quota conviene. Se il sito non ha quella
    selezione scrivi **no**: comparirà "non c'è".
 2. Premi **Invio**: la quota si salva, con data e ora, e passi alla selezione dopo **sullo
    stesso sito**. Così apri un sito alla volta e scorri tutte le partite; in fondo si riparte
@@ -234,7 +246,8 @@ con le sue quote e basta, e usa il migliore: "Sisal: incassi 12,88 € · ePlay2
 - **Giochi 10 € → incassi X € se esce**: importo × quota totale. L'importo si cambia lì.
 - **Probabilità Y% (circa 1 volta su N)**: quella di tutta la schedina.
 - **Vantaggio +Z%** se il conto su tutta la schedina (probabilità × quota totale − 1) è sopra
-  zero, altrimenti **Nessun vantaggio**. "Non verificato" compare se lo è almeno una selezione.
+  zero, altrimenti **Nessun vantaggio**. È verde solo se il mercato conferma tutte le selezioni;
+  altrimenti leggi "solo secondo il modello, da confrontare con altri siti", in grigio.
 - **Senza [selezione] sarebbe +9%**: la selezione gialla o grigia che abbassa di più il
   vantaggio, con il pulsante per toglierla.
 - "Controlla la quota" (sopra +15%) vale solo per le singole quote: il totale può superarlo,
@@ -249,6 +262,8 @@ con le sue quote e basta, e usa il migliore: "Sisal: incassi 12,88 € · ePlay2
   Prova tutti i bookmaker accesi e sceglie quello che riempie più partite; a parità, quello con
   il vantaggio più alto. Ti scrive "Da giocare su Sisal". Guarda tutti i mercati della partita, non solo le 3 proposte, e segue il filtro
   della tabella. Lascia fuori le linee poco affidabili e le quote da controllare.
+- Usa solo quote confrontate con il mercato, e mai dove il modello ne è lontano. Per corner,
+  cartellini e gli altri mercati senza media servono quindi le quote di almeno 3 bookmaker.
 - Prende prima le verdi, poi le gialle, mai le grigie. Dice quante sono gialle e, se il totale
   non è sopra zero, scrive "Schedina senza vantaggio".
 - Se non bastano, propone meno partite e lo dice. Dice anche se ha lasciato fuori delle verdi
@@ -297,13 +312,15 @@ Sotto ancora le **giocate singole**, con conti separati: ogni selezione con alme
 scritta da te (non importata) finisce lì come una sola giocata da 1 unità, sul bookmaker che pagava di più (è scritto sotto la
 quota). Sono divise in **verdi, gialle e grigie**: se i colori
 funzionano, alla lunga le verdi vanno meglio delle gialle e le gialle meglio delle grigie.
+"Solo secondo il modello" è una riga a parte. Il colore segue le quote degli altri bookmaker fino
+all'inizio della partita, quindi può cambiare; "Previsto" è sempre la nostra probabilità.
 Inserisci quindi anche le quote senza vantaggio: servono per il confronto. Le quote da controllare
 (oltre +15%) restano fuori da ogni totale. Esito e CLV compaiono dopo la partita,
 quando `Porvabet.cmd` scarica i risultati.
 
 **Dove funziona il modello**: una riga per famiglia. Guarda prima "Previsto" e "Uscito",
 su tutte le quote inserite: se restano lontani dopo un centinaio di casi, lì il modello
-sbaglia. Poi il ROI delle verdi.
+sbaglia. Poi il ROI di quelle con vantaggio, visto dal mercato o solo dal modello.
 
 ### Dati sui giocatori (BSD, in prova)
 

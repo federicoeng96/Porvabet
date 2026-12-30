@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.engine.decision.bet_register import OddsNotAccepted, has_won, is_played, open_prediction
+from app.engine.decision.market_check import NOTHING, check_outcomes
 from app.engine.decision.markets import MatchMarket
 from app.engine.decision.risk_level import ESTIMATED
 from app.engine.decision.value import EdgeGrade, edge_grade, expected_value
@@ -31,7 +32,7 @@ class ShownLeg:
     market_outcome_id: int
     odds: float
     typed: bool  # False = not the site's own price, but the typical one shown in its place
-    probability: float
+    probability: float  # the market's when there is one (market_check.py), or our own
 
 
 @dataclass(frozen=True)
@@ -46,7 +47,7 @@ class SlipLegRow:
     odds: float
     odds_source: str
     probability: float
-    verified: bool | None  # False = there was no market average to check it against, None = not known
+    verified: bool | None  # False = the probability was only our model's, None = not known
     played: bool
     won: bool | None  # None = result not known
 
@@ -56,7 +57,7 @@ class SlipLegRow:
 
     @property
     def grade(self) -> EdgeGrade:
-        return edge_grade(self.value)
+        return edge_grade(self.value, self.verified is True)
 
 
 @dataclass(frozen=True)
@@ -103,11 +104,15 @@ def save_slip(
     bookmaker = db.get(Bookmaker, bookmaker_id) if bookmaker_id is not None and has_prices else None
     if has_prices and bookmaker is None:
         raise OddsNotAccepted("Il bookmaker della schedina non c'è più: ricarica la pagina.")
+    checks = check_outcomes(db, [leg.market_outcome_id for leg in legs])
     rows, matches = [], set()
     for leg in legs:
         prediction, match = open_prediction(db, leg.market_outcome_id, now)
-        if not math.isclose(prediction.probability, leg.probability, rel_tol=1e-9):
-            raise OddsNotAccepted("L'analisi è cambiata da quando hai aperto la pagina: ricaricala e riprova.")
+        check = checks.get(leg.market_outcome_id, NOTHING)
+        on_market = check.probability(bookmaker.id if leg.typed else None, prediction.market_probability)
+        probability = prediction.probability if on_market is None else on_market
+        if not math.isclose(probability, leg.probability, rel_tol=1e-9):
+            raise OddsNotAccepted("Analisi o quote sono cambiate da quando hai aperto la pagina: ricaricala e riprova.")
         if match.id in matches:
             raise OddsNotAccepted("Una schedina può avere una sola selezione per partita.")
         matches.add(match.id)
@@ -117,8 +122,8 @@ def save_slip(
                 market_outcome_id=leg.market_outcome_id,
                 odds=leg.odds,
                 odds_source=bookmaker.name if leg.typed else prediction.typical_source if usual else ESTIMATED,
-                probability=prediction.probability,
-                verified=prediction.market_probability is not None,
+                probability=probability,
+                verified=on_market is not None,
             )
         )
     slip = SimulatedSlip(

@@ -5,13 +5,16 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
+from app.api.market_view import market_view
 from app.engine.decision.bet_register import (
     OddsNotAccepted,
     RegisterRow,
     register,
+    same_line,
     save_odds,
     summarize,
 )
+from app.engine.decision.market_check import NOTHING, check_outcomes
 from app.engine.decision.price_errors import SignalGrade
 from app.engine.decision.signal_register import (
     SignalRow,
@@ -22,6 +25,7 @@ from app.engine.decision.signal_register import (
 from app.engine.decision.slip_register import ShownLeg, save_slip, saved_slips
 from app.engine.decision.value import EdgeGrade
 from app.models.enums import MarketFamily
+from app.schemas.analysis import MarketViewOut
 
 router = APIRouter(prefix="/register", tags=["register"])
 
@@ -38,6 +42,8 @@ class OddsOut(BaseModel):
     odds: float | None
     offered: bool
     entered_at: datetime
+    # The market of every selection of the same line, which this price may have changed.
+    line: dict[int, MarketViewOut]
 
 
 class RegisterRowOut(BaseModel):
@@ -75,7 +81,7 @@ class RegisterSummaryOut(BaseModel):
 class FamilySummaryOut(BaseModel):
     family: MarketFamily
     everything: RegisterSummaryOut  # do the probabilities come true?
-    green: RegisterSummaryOut  # do the good prices pay?
+    with_advantage: RegisterSummaryOut  # do the good prices pay? Seen by the market or by the model only
 
 
 class RegisterOut(BaseModel):
@@ -181,7 +187,14 @@ def enter_odds(payload: OddsIn, db: Session = Depends(get_db)):
     except OddsNotAccepted as exc:
         raise HTTPException(409, str(exc)) from exc
     db.commit()
-    return OddsOut(odds=entry.decimal_odds, offered=entry.offered, entered_at=entry.entered_at)
+    line = same_line(db, payload.market_outcome_id)
+    checks = check_outcomes(db, line)
+    return OddsOut(
+        odds=entry.decimal_odds,
+        offered=entry.offered,
+        entered_at=entry.entered_at,
+        line={outcome_id: market_view(p, checks.get(outcome_id, NOTHING)) for outcome_id, p in line.items()},
+    )
 
 
 @router.get("", response_model=RegisterOut)
@@ -196,7 +209,9 @@ def get_register(db: Session = Depends(get_db)):
             FamilySummaryOut(
                 family=family,
                 everything=_summary([r for r in good if r.family == family]),
-                green=_summary([r for r in good if r.family == family and r.grade == EdgeGrade.GREEN]),
+                with_advantage=_summary(
+                    [r for r in good if r.family == family and r.grade in (EdgeGrade.GREEN, EdgeGrade.MODEL)]
+                ),
             )
             for family in MarketFamily
         ],

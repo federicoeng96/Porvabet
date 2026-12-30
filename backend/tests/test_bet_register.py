@@ -11,13 +11,13 @@ from app.engine.decision.analysis_runner import run_analysis_for_match
 from app.engine.decision.bet_register import (
     OddsNotAccepted,
     best_price,
-    last_odds,
     register,
     save_odds,
     summarize,
 )
 from app.engine.decision.bookmakers import set_active
 from app.engine.decision.final_probability import market_fair_probabilities
+from app.engine.decision.typed_prices import last_odds
 from app.ingestion.match_ingestion import ingest_historical_match, ingest_upcoming_fixture
 from app.main import app
 from app.models.bookmaker import Bookmaker, TypedOdds
@@ -81,6 +81,11 @@ def _prediction(
     )
 
 
+def judged(prediction: Prediction) -> float:
+    """What a price is judged with when no other site has the line."""
+    return prediction.probability if prediction.market_probability is None else prediction.market_probability
+
+
 def site(db, name: str = "ePlay24") -> int:
     return db.scalar(select(Bookmaker.id).where(Bookmaker.name == name))
 
@@ -111,7 +116,7 @@ def test_every_price_is_kept_and_the_last_one_counts(db_session, match):
     assert [e.decimal_odds for e in db_session.scalars(select(TypedOdds).order_by(TypedOdds.id))] == [21.0, 2.1]
     (row,) = register(db_session)
     assert row.odds == 2.1
-    assert row.value == pytest.approx(home.probability * 2.1 - 1)
+    assert row.value == pytest.approx(home.market_probability * 2.1 - 1)
     assert row.won is None and row.clv is None
 
     type_odds(db_session, home.market_outcome_id, None)
@@ -121,25 +126,25 @@ def test_every_price_is_kept_and_the_last_one_counts(db_session, match):
 def test_the_register_keeps_green_yellow_and_red_prices_apart(db_session, match, client):
     for code, returned in (("HOME", 1.05), ("DRAW", 0.98), ("AWAY", 0.90), ("OVER", 1.04), ("UNDER", 1.20)):
         p = _prediction(db_session, match, code)
-        type_odds(db_session, p.market_outcome_id, returned / p.probability)
+        type_odds(db_session, p.market_outcome_id, returned / judged(p))
     _play(db_session, 2, 0)
 
     page = client.get("/register").json()
     rows = {r["outcome_label"]: r for r in page["rows"]}
     assert {code: r["grade"] for code, r in rows.items() if not r["check_odds"]} == {
-        "HOME": "GREEN", "DRAW": "YELLOW", "AWAY": "GREY", "OVER": "GREEN",
+        "HOME": "GREEN", "DRAW": "YELLOW", "AWAY": "GREY", "OVER": "MODEL",
     }  # fmt: skip
     # This fixture has no over/under odds: not verified, but checked for typos like the others.
     assert {code for code, r in rows.items() if not r["verified"]} == {"OVER", "UNDER"}
     assert rows["UNDER"]["check_odds"] and rows["UNDER"]["value"] == pytest.approx(0.20)
 
     counts = {grade: (s["count"], s["settled"]) for grade, s in page["grades"].items()}
-    assert counts == {"GREEN": (2, 2), "YELLOW": (1, 1), "GREY": (1, 1)}
+    assert counts == {"GREEN": (1, 1), "YELLOW": (1, 1), "GREY": (1, 1), "MODEL": (1, 1)}
     assert page["everything"]["count"] == 4  # the price to check is in no total
     green = page["grades"]["GREEN"]
-    assert green["profit"] == pytest.approx(rows["HOME"]["odds"] - 2)  # home won, over 2.5 lost
-    assert green["observed"] == 0.5
-    assert page["grades"]["GREY"]["profit"] == -1
+    assert green["profit"] == pytest.approx(rows["HOME"]["odds"] - 1)  # home won, over 2.5 lost
+    assert page["grades"]["MODEL"]["profit"] == page["grades"]["GREY"]["profit"] == -1
+    assert page["everything"]["observed"] == 0.25
 
 
 def test_result_and_clv_arrive_with_the_played_match(db_session, match):
@@ -260,8 +265,9 @@ def test_corners_cards_fouls_and_shots_are_settled_from_the_match_statistics(db_
     rows = [r for r in page["rows"] if r["family"] == "SHOTS"]
     assert shots["everything"]["profit"] == pytest.approx(sum(r["odds"] * r["won"] - 1 for r in rows))
     green = [r for r in rows if r["value"] > 0]
-    assert shots["green"]["count"] == len(green) >= 6
-    assert shots["green"]["observed"] == pytest.approx(sum(r["won"] for r in green) / len(green))
+    assert {r["grade"] for r in green} == {"MODEL"}  # nobody publishes these prices
+    assert shots["with_advantage"]["count"] == len(green) >= 6
+    assert shots["with_advantage"]["observed"] == pytest.approx(sum(r["won"] for r in green) / len(green))
 
 
 def test_no_price_after_kickoff(db_session, match):

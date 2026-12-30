@@ -8,6 +8,7 @@ import {
   type TypedOdds,
   typedPrices,
   typicalPrice,
+  viewOf,
 } from "./odds";
 import { type ChangeTable, DEFAULT_SLIP_SIZE, type SlipPick, type TableState } from "./stored";
 import type { BookmakerOut, MatchDetailOut, SelectionOut } from "./types";
@@ -113,9 +114,9 @@ export interface SlipTotals {
 }
 
 // One selection per match, so the outcomes are independent and everything multiplies.
-function totalsOf(items: SlipItem[], prices: Price[]): SlipTotals {
+function totalsOf(prices: Price[]): SlipTotals {
   const odds = prices.reduce((product, price) => product * price.odds, 1);
-  const probability = items.reduce((product, { selection }) => product * selection.probability, 1);
+  const probability = prices.reduce((product, price) => product * price.probability, 1);
   return { odds, probability, value: probability * odds - 1 };
 }
 
@@ -142,7 +143,7 @@ export function slipBySite(items: SlipItem[], typed: TypedOdds): SiteSlip[] {
         prices,
         notThere: items.filter((item) => !isThere(item)),
         missing: items.filter((item, i) => prices[i] === null && isThere(item)),
-        totals: own.length === items.length ? totalsOf(items, own) : null,
+        totals: own.length === items.length ? totalsOf(own) : null,
         toCheck: own.some((price) => price.checkOdds),
       };
     })
@@ -172,17 +173,19 @@ export function playOf(items: SlipItem[], typed: TypedOdds): Play {
     .sort((a, b) => a.missing.length - b.missing.length);
   const chosen = complete ? best : started;
   const prices = items.map(({ selection }, i) => chosen?.prices[i] ?? typicalPrice(selection, typed, chosen?.site));
-  return { site: chosen?.site ?? null, complete, prices, totals: totalsOf(items, prices) };
+  return { site: chosen?.site ?? null, complete, prices, totals: totalsOf(prices) };
 }
 
 export interface BestChoice {
   items: SlipItem[];
   greenOutOfBand: number; // selections with an advantage left out because of the risk level
+  greenFar: number; // or because the model is far from the market
 }
 
 // The slip with the highest advantage: at most `size` matches, one selection each, all with a
 // price of the same site inside the risk level. First the green ones, then the yellow ones,
-// never the others. Lines that proved unreliable stay out, as in every automatic choice.
+// never the others. Only prices judged on the market, and only where the model is not far
+// from it. Lines that proved unreliable stay out, as in every automatic choice.
 // Among the sites, the one that fills more matches, then the one with the highest advantage.
 export function bestItems(
   matches: MatchDetailOut[],
@@ -203,7 +206,8 @@ export function bestItems(
       const good = candidates
         .flatMap(({ match, selection, band }) => {
           const price = sitePrice(selection, site, typed);
-          const usable = price && !price.checkOdds && price.grade !== "GREY" && !isOutOfBand(price.odds, band);
+          const good = price?.verified && !price.checkOdds && price.grade !== "GREY";
+          const usable = good && !viewOf(selection, typed).model_is_far && !isOutOfBand(price.odds, band);
           return usable ? [{ match, selection, value: price.value }] : [];
         })
         .sort((a, b) => b.value - a.value);
@@ -213,11 +217,17 @@ export function bestItems(
     })
     .sort((a, b) => b.items.length - a.items.length || b.returned - a.returned);
 
-  const greenOutOfBand = candidates.filter(({ selection, band }) => {
+  const near = candidates.filter(({ selection }) => !viewOf(selection, typed).model_is_far);
+  const greenOutOfBand = near.filter(({ selection, band }) => {
     const green = typedPrices(selection, typed).filter((price) => price.grade === "GREEN" && !price.checkOdds);
     return green.length > 0 && green.every((price) => isOutOfBand(price.odds, band));
   }).length;
-  return { items: best?.items ?? [], greenOutOfBand };
+  const greenFar = candidates.filter(
+    ({ selection }) =>
+      viewOf(selection, typed).model_is_far &&
+      typedPrices(selection, typed).some((price) => price.grade === "GREEN" && !price.checkOdds)
+  ).length;
+  return { items: best?.items ?? [], greenOutOfBand, greenFar };
 }
 
 // The selection that lowers the advantage of the slip the most, and what the slip would be
@@ -234,7 +244,7 @@ export function loweringItem(items: SlipItem[], typed: TypedOdds): { item: SlipI
   return { item: lowest.item, without: playOf(rest, typed).totals.value };
 }
 
-// One selection without a market average is enough for the slip to be not verified.
+// One selection judged by our model alone is enough for the slip to be not verified.
 // Null = not known, only for some slips saved in the past.
 export function allVerified(legs: { verified: boolean | null }[]): boolean | null {
   if (legs.some((leg) => leg.verified === false)) return false;

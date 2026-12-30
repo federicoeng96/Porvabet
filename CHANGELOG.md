@@ -1148,3 +1148,12 @@ completi — è un indice.
   - Il CLV usa le ultime quote degli altri bookmaker prima dell'inizio, lette dopo la
     segnalazione: senza un'altra importazione resta "–".
   - Totali per tipo, tutte, solo le confermate; quelle che non c'erano più sono contate a parte.
+- **30/12/2026 — verde solo se il mercato lo conferma.**
+  - Il vantaggio si calcola sugli altri bookmaker (almeno 2 con tutta la linea), poi sulla media di
+    mercato; mai verde se lo vede solo il modello: "Solo secondo il modello, da confrontare con altri
+    siti" (`app/engine/decision/market_check.py`).
+  - "Il modello è lontano dal mercato" oltre 5 punti: la selezione non entra in "Crea la schedina
+    migliore", che ora usa solo quote confrontate con il mercato.
+  - Stessa regola per totale della schedina, schedine salvate e registro, con la riga "Solo secondo il
+    modello". Nel registro il ROI per famiglia è di tutte quelle con vantaggio.
+  - La casella "Cosa vogliono dire i numeri" non è più tagliata sugli schermi bassi.

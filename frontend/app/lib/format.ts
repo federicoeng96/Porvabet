@@ -79,13 +79,20 @@ export function bandText(band: RiskBandOut): string {
   return band.max_odds === null ? `${from} in su` : `${from} a ${decimal(band.max_odds)}`;
 }
 
-export const REASONS: Record<SelectionOut["reason"], string> = {
+const REASONS: Record<SelectionOut["reason"], string> = {
   VALUE: "una quota vera paga più della quota giusta",
   UNUSUAL: "esito insolito, vantaggio da verificare",
   ORDINARY: "esito nella norma, vantaggio da verificare",
 };
 
 export const EMPTY_BAND = "nessuna selezione in questa fascia";
+
+// Why a selection was chosen, unless the market disagrees with the price it was chosen for.
+export function reasonText(reason: SelectionOut["reason"], confirmed: boolean): string {
+  return reason === "VALUE" && !confirmed
+    ? "per il nostro calcolo la quota paga più del giusto, ma il mercato non lo conferma"
+    : REASONS[reason];
+}
 
 const OUTCOME_NAMES: Record<string, string> = {
   HOME: "1 (casa)",

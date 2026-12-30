@@ -21,7 +21,7 @@ from statistics import mean
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
-from app.engine.decision.bet_register import last_odds, market_of
+from app.engine.decision.typed_prices import last_odds, market_of
 from app.engine.decision.value import expected_value
 from app.engine.statistical.market_ratings import remove_margin
 from app.models.bookmaker import TypedOdds
@@ -54,23 +54,32 @@ class FairPrice:
 
 
 SitePrices = Mapping[str, float]  # odds by outcome code
+FairLine = dict[str, FairPrice]  # by outcome code
 
 
-def fair_prices(sites: list[SitePrices], codes: tuple[str, ...], total: float) -> dict[str, FairPrice] | None:
-    """None with fewer than two complete lines: one bookmaker alone is not an average, and
-    the margin can only be taken off a line with all its outcomes."""
-    complete = [[odds[code] for code in codes] for odds in sites if all(code in odds for code in codes)]
-    if len(complete) < MIN_BOOKMAKERS - 1:
+def without_margin(odds: SitePrices, codes: tuple[str, ...], total: float) -> FairLine | None:
+    """The probabilities of one site. None if an outcome is missing: the margin can only be
+    taken off a line with all of them."""
+    if any(code not in odds for code in codes):
         return None
-    proportional, power = [], []
-    for odds in complete:
-        implied = [1 / o for o in odds]
-        proportional.append([p * total / sum(implied) for p in implied])
-        power.append(remove_margin(odds, total))
+    implied = [1 / odds[code] for code in codes]
+    power = remove_margin([odds[code] for code in codes], total)
     return {
-        code: FairPrice(mean(p[i] for p in proportional), float(mean(p[i] for p in power)))
-        for i, code in enumerate(codes)
+        code: FairPrice(p * total / sum(implied), float(q)) for code, p, q in zip(codes, implied, power, strict=True)
     }
+
+
+def average(lines: list[FairLine]) -> FairLine:
+    return {
+        code: FairPrice(mean(line[code].proportional for line in lines), mean(line[code].power for line in lines))
+        for code in lines[0]
+    }
+
+
+def fair_prices(sites: list[SitePrices], codes: tuple[str, ...], total: float) -> FairLine | None:
+    """None with fewer than two complete lines: one bookmaker alone is not an average."""
+    complete = [line for odds in sites if (line := without_margin(odds, codes, total))]
+    return average(complete) if len(complete) >= MIN_BOOKMAKERS - 1 else None
 
 
 def probabilities_total(category: MarketCategory) -> float:

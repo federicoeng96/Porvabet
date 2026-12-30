@@ -22,7 +22,7 @@ export default function HomePage() {
   const { state, change, ready } = useTableState();
   const { family, groupRisk, perMatchRisk } = state;
   const [refreshing, setRefreshing] = useState(false);
-  const [typedOdds, changeOdds] = useTypedOdds();
+  const [typedOdds, changeOdds] = useTypedOdds(matches);
 
   function effectiveRisk(matchId: number): number {
     return perMatchRisk[matchId] ?? groupRisk;

@@ -12,7 +12,7 @@ import { decimal, formatDateTime, outcomeName, percent, withComma } from "../lib
 import type { FamilySummaryOut, RegisterOut, SavedSlipsOut, SignalRegisterOut } from "../lib/types";
 
 function FamilyRow({ name, summary }: { name: string; summary: FamilySummaryOut }) {
-  const { everything, green } = summary;
+  const { everything, with_advantage } = summary;
   return (
     <tr>
       <td>{name}</td>
@@ -20,8 +20,8 @@ function FamilyRow({ name, summary }: { name: string; summary: FamilySummaryOut 
       <td>{everything.settled}</td>
       <td>{everything.predicted !== null ? percent(everything.predicted) : "–"}</td>
       <td>{everything.observed !== null ? percent(everything.observed) : "–"}</td>
-      <td>{green.settled}</td>
-      <td>{withInterval(green.roi, green.roi_interval)}</td>
+      <td>{with_advantage.settled}</td>
+      <td>{withInterval(with_advantage.roi, with_advantage.roi_interval)}</td>
       <td>{withInterval(everything.clv, everything.clv_interval)}</td>
     </tr>
   );
@@ -60,7 +60,8 @@ export default function RegisterPage() {
       <p className="muted">
         Nessun soldo: ogni selezione con una quota conta come una sola giocata da 1 unità, sul bookmaker che pagava
         di più e con l&apos;ultima quota scritta prima dell&apos;inizio. Se i colori funzionano, alla lunga le verdi vanno meglio delle gialle e le
-        gialle meglio delle grigie. Le quote da controllare (oltre +15%) restano fuori da ogni totale. Esito
+        gialle meglio delle grigie. Il colore viene dal confronto con gli altri bookmaker; dove manca, un vantaggio
+        visto solo dal nostro modello è contato a parte. &quot;Previsto&quot; è invece la nostra probabilità. Le quote da controllare (oltre +15%) restano fuori da ogni totale. Esito
         e CLV arrivano da soli con i risultati. Le schedine non entrano in questi conti, e neanche le quote importate:
         contano solo quelle scritte da te.
       </p>
@@ -84,6 +85,7 @@ export default function RegisterPage() {
                 <SummaryRow label="Verdi: vantaggio" className="edge-green" summary={data.grades.GREEN} />
                 <SummaryRow label="Gialle: quasi giuste" className="edge-yellow" summary={data.grades.YELLOW} />
                 <SummaryRow label="Grigie: nessun vantaggio" className="edge-grey" summary={data.grades.GREY} />
+                <SummaryRow label="Solo secondo il modello" className="edge-grey" summary={data.grades.MODEL} />
                 <SummaryRow label="Tutte" summary={data.everything} />
               </tbody>
             </table>
@@ -102,8 +104,8 @@ export default function RegisterPage() {
                   <th>Concluse</th>
                   <th>Previsto</th>
                   <th>Uscito</th>
-                  <th>Verdi concluse</th>
-                  <th>ROI delle verdi</th>
+                  <th>Con vantaggio, concluse</th>
+                  <th>ROI di quelle con vantaggio</th>
                   <th>CLV</th>
                 </tr>
               </thead>

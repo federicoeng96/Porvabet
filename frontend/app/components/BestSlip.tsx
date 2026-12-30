@@ -10,7 +10,7 @@ function signature(items: SlipItem[], typed: TypedOdds): string {
   return JSON.stringify([site?.id, items.map(({ selection }, i) => [selection.market_outcome_id, prices[i].odds])]);
 }
 
-function messagesFor({ items, greenOutOfBand }: BestChoice, typed: TypedOdds, wanted: number): string[] {
+function messagesFor({ items, greenOutOfBand, greenFar }: BestChoice, typed: TypedOdds, wanted: number): string[] {
   const found = items.length;
   const leftOut =
     greenOutOfBand === 0
@@ -18,10 +18,15 @@ function messagesFor({ items, greenOutOfBand }: BestChoice, typed: TypedOdds, wa
       : greenOutOfBand === 1
         ? "Una selezione verde è fuori dalla fascia di rischio: non l'ho usata."
         : `${greenOutOfBand} selezioni verdi sono fuori dalla fascia di rischio: non le ho usate.`;
+  const far =
+    greenFar === 0
+      ? ""
+      : `${greenFar === 1 ? "Una selezione verde non è entrata" : `${greenFar} selezioni verdi non sono entrate`}: lì il modello è lontano dal mercato.`;
   if (found === 0) {
     return [
-      "Nessuna partita adatta, la schedina resta com'era. Serve una quota verde o gialla, dentro la fascia di rischio scelta.",
+      "Nessuna partita adatta, la schedina resta com'era. Serve una quota verde o gialla, controllata su almeno altri 2 bookmaker e dentro la fascia di rischio scelta.",
       leftOut,
+      far,
     ].filter(Boolean);
   }
   const { site, prices, totals } = playOf(items, typed);
@@ -36,6 +41,7 @@ function messagesFor({ items, greenOutOfBand }: BestChoice, typed: TypedOdds, wa
       ? "Tutte le selezioni hanno un vantaggio."
       : `${yellow} ${yellow === 1 ? "selezione" : "selezioni"} su ${found} ${yellow === 1 ? "è gialla" : "sono gialle"}.`,
     found < wanted || yellow > 0 ? leftOut : "",
+    found < wanted || yellow > 0 ? far : "",
   ].filter(Boolean);
 }
 

@@ -18,7 +18,7 @@ from statistics import mean
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
-from app.engine.decision.bet_register import OddsNotAccepted, has_won, last_odds, market_of
+from app.engine.decision.bet_register import OddsNotAccepted, has_won
 from app.engine.decision.price_errors import (
     FoundSignal,
     SignalGrade,
@@ -26,6 +26,7 @@ from app.engine.decision.price_errors import (
     fair_prices,
     probabilities_total,
 )
+from app.engine.decision.typed_prices import last_odds, market_of
 from app.engine.decision.value import expected_value
 from app.models.bookmaker import Bookmaker, PriceSignal, TypedOdds
 from app.models.market import Market, MarketOutcome

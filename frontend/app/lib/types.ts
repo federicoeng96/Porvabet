@@ -159,8 +159,18 @@ export interface TypedPriceOut {
   entered_at: string;
 }
 
+// What the market says about a selection (market_check.py).
+export interface MarketViewOut {
+  // The probability to judge a price with, from at least two other sites. The one without a
+  // bookmaker is for a typical price.
+  checks: { bookmaker_id: number | null; probability: number; others: number }[];
+  probability: number | null; // to compare the model with: one site is enough
+  model_is_far: boolean; // more than 5 points
+}
+
 export interface SelectionOut {
   market_outcome_id: number;
+  market: MarketViewOut;
   prices: TypedPriceOut[]; // only the active sites
   price_family: PriceFamily; // never "ALL"
   family: Family;
@@ -254,6 +264,7 @@ export interface OddsOut {
   odds: number | null;
   offered: boolean;
   entered_at: string;
+  line: Record<number, MarketViewOut>; // the selections of the same market, which it may have changed
 }
 
 export interface RegisterRowOut {
@@ -291,7 +302,7 @@ export interface RegisterSummaryOut {
 export interface FamilySummaryOut {
   family: Family;
   everything: RegisterSummaryOut;
-  green: RegisterSummaryOut;
+  with_advantage: RegisterSummaryOut; // seen by the market or by the model only
 }
 
 // A slip saved as a simulated bet: it never changes, only its result is read again.

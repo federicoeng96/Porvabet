@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import select, text
 
 from app.config import settings
 from app.engine.decision.analysis_runner import run_analysis_for_match
@@ -13,7 +13,7 @@ from app.engine.decision.slip_register import saved_slips
 from app.ingestion.match_ingestion import ingest_historical_match, ingest_upcoming_fixture
 from app.models.enums import MarketCategory
 from app.models.prediction import Prediction
-from app.models.slip import SimulatedSlip
+from app.models.slip import SimulatedSlip, SimulatedSlipLeg
 from app.providers.base.dto import HistoricalMatchRecord, UpcomingFixtureRecord
 from tests.test_analysis_runner import _seed_matches
 from tests.test_bet_register import (  # noqa: F401
@@ -22,6 +22,7 @@ from tests.test_bet_register import (  # noqa: F401
     SEASON,
     _prediction,
     client,
+    judged,
     site,
     type_odds,
 )
@@ -66,7 +67,7 @@ def _leg(prediction: Prediction, odds: float | None) -> dict:
         "market_outcome_id": prediction.market_outcome_id,
         "odds": prediction.typical_odds if odds is None else odds,
         "typed": odds is not None,
-        "probability": prediction.probability,
+        "probability": judged(prediction),
     }
 
 
@@ -83,7 +84,7 @@ def test_a_winning_slip_pays_the_product_of_its_odds(db_session, matches, client
     assert saved.status_code == 200
     slip = saved.json()
     assert slip["odds"] == pytest.approx(2.1 * 1.8)
-    assert slip["probability"] == pytest.approx(home.probability * over.probability)
+    assert slip["probability"] == pytest.approx(home.market_probability * over.probability)
     assert (slip["won"], slip["profit"]) == (None, None)
 
     _play(db_session, "first", 2, 0)
@@ -143,7 +144,7 @@ def test_slips_and_single_bets_are_kept_apart(db_session, matches, client):  # n
 def test_the_advantage_of_the_slip_and_of_each_selection(db_session, matches, client):  # noqa: F811
     good = _prediction(db_session, matches["first"], "HOME")
     bad = _prediction(db_session, matches["second"], "OVER", MarketCategory.TOTAL_GOALS, 3.5)
-    slip = _save(client, [_leg(good, 1.05 / good.probability), _leg(bad, 0.9 / bad.probability)]).json()
+    slip = _save(client, [_leg(good, 1.05 / good.market_probability), _leg(bad, 0.9 / bad.probability)]).json()
     assert [(leg["value"], leg["grade"], leg["verified"]) for leg in slip["legs"]] == [
         (pytest.approx(0.05), "GREEN", True),
         (pytest.approx(-0.1), "GREY", False),
@@ -181,6 +182,10 @@ def test_the_slips_already_saved_get_what_the_analysis_of_that_moment_said(
     over_3_5 = _prediction(db_session, matches["second"], "OVER", MarketCategory.TOTAL_GOALS, 3.5)
     _save(client, [_leg(prediction, 2.1) for prediction in legs])
     _save(client, [_leg(over_3_5, 2.1)])
+    # At that time the final probability was saved, and not the market's.
+    shown = {p.market_outcome_id: p.probability for p in (*legs, over_3_5)}
+    for leg in db_session.scalars(select(SimulatedSlipLeg)):
+        leg.probability = shown[leg.market_outcome_id]
     # Later analyses don't count, and without the one of that moment nothing is made up.
     legs[2].probability += 0.01
     over_3_5.probability += 0.01

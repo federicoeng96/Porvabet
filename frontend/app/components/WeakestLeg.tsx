@@ -25,7 +25,7 @@ export default function WeakestLeg({
   const [better] = proposalsOf(weakest.item)
     .flatMap((other) => {
       const price = play.site ? sitePrice(other, play.site, typed) : priceOf(other, typed);
-      const isBetter = price?.site && !price.checkOdds && price.value > weakest.price.value;
+      const isBetter = price?.site && price.verified && !price.checkOdds && price.value > weakest.price.value;
       return isBetter && other.market_outcome_id !== selection.market_outcome_id ? [{ other, price }] : [];
     })
     .sort((a, b) => b.price.value - a.price.value);

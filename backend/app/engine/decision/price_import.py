@@ -16,9 +16,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, aliased
 
 from app.engine.decision.analysis_runner import outcome_rows
-from app.engine.decision.bet_register import market_of
 from app.engine.decision.bookmakers import all_bookmakers
 from app.engine.decision.markets import MatchMarket, Outcome
+from app.engine.decision.typed_prices import market_of
 from app.ingestion.match_ingestion import canonicalize_team_name, ingest_upcoming_fixture
 from app.ingestion.team_names import TeamNames
 from app.models.bookmaker import Bookmaker, PriceImport, TypedOdds

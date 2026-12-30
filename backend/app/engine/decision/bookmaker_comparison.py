@@ -18,9 +18,9 @@ from statistics import median
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.engine.decision.bet_register import last_odds
 from app.engine.decision.bookmakers import all_bookmakers
 from app.engine.decision.markets import MatchMarket
+from app.engine.decision.typed_prices import last_odds
 from app.engine.decision.value import MAX_PLAUSIBLE_VALUE, expected_value
 from app.models.bookmaker import TypedOdds
 from app.models.enums import MarketFamily

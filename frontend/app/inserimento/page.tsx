@@ -22,7 +22,7 @@ function dayOf(match: MatchDetailOut): string {
 export default function QuickEntryPage() {
   const { matches, loading, error } = useUpcomingMatches();
   const { state, change, ready } = useTableState();
-  const [typedOdds, changeOdds] = useTypedOdds();
+  const [typedOdds, changeOdds] = useTypedOdds(matches);
   const [pickedDay, setPickedDay] = useState<string | null>(null);
 
   const days = [...new Set(matches.map(dayOf))];
@@ -105,7 +105,7 @@ export default function QuickEntryPage() {
                       <td>
                         {!isMain && <span className="muted">oppure </span>}
                         {withComma(selection.market_label)} · <strong>{outcomeName(selection.outcome_label)}</strong>
-                        <PriceLine selection={selection} price={priceOf(selection, typedOdds)} />
+                        <PriceLine selection={selection} price={priceOf(selection, typedOdds)} typed={typedOdds} />
                         <WhereToStart selection={selection} typed={typedOdds} />
                       </td>
                       <td>

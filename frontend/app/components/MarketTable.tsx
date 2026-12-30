@@ -47,7 +47,7 @@ export default function MarketTable({
                 {market.outcomes.map((outcome) => (
                   <td key={outcome.market_outcome_id}>
                     <strong>{outcomeName(outcome.outcome_label)}</strong>
-                    <PriceLine selection={outcome} price={priceOf(outcome, typed)} />
+                    <PriceLine selection={outcome} price={priceOf(outcome, typed)} typed={typed} />
                     <OddsFields selection={outcome} typed={typed} onChange={onChange} />
                     <PriceEdge price={priceOf(outcome, typed)} />
                   </td>

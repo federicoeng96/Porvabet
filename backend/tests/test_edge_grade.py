@@ -18,12 +18,18 @@ from app.engine.decision.value import EdgeGrade, edge_grade, expected_value
     ],
 )
 def test_green_gains_yellow_loses_up_to_three_per_cent_red_more(probability, odds, grade):
-    assert edge_grade(expected_value(probability, odds)) == grade
+    assert edge_grade(expected_value(probability, odds), confirmed=True) == grade
 
 
 def test_the_limit_comes_from_the_settings(monkeypatch):
     monkeypatch.setenv("YELLOW_MAX_LOSS", "0.05")
     assert Settings().yellow_max_loss == 0.05
-    assert edge_grade(-0.04) == EdgeGrade.GREY
+    assert edge_grade(-0.04, True) == EdgeGrade.GREY
     monkeypatch.setattr(settings, "yellow_max_loss", 0.05)
-    assert edge_grade(-0.04) == EdgeGrade.YELLOW
+    assert edge_grade(-0.04, True) == EdgeGrade.YELLOW
+
+
+def test_an_advantage_only_the_model_sees_is_never_green():
+    assert edge_grade(0.05, confirmed=False) == EdgeGrade.MODEL
+    assert edge_grade(0.0, confirmed=False) == EdgeGrade.YELLOW
+    assert edge_grade(-0.05, confirmed=False) == EdgeGrade.GREY

@@ -15,7 +15,7 @@ import WhereToStart from "../../components/WhereToStart";
 import { PriceEdge } from "../../components/EdgeText";
 import { analyzeMatch, getMatchDetail } from "../../lib/api";
 import { choiceOf, FAMILIES, type FamilyFilter as Filter } from "../../lib/choices";
-import { bandText, EMPTY_BAND, outcomeName, percent, REASONS, withComma } from "../../lib/format";
+import { bandText, EMPTY_BAND, outcomeName, percent, reasonText, withComma } from "../../lib/format";
 import { priceOf, useTypedOdds } from "../../lib/odds";
 import type { MatchDetailOut, SelectionOut } from "../../lib/types";
 
@@ -27,7 +27,7 @@ export default function MatchDetailPage() {
   const [riskLevel, setRiskLevel] = useState(5);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [typedOdds, changeOdds] = useTypedOdds();
+  const [typedOdds, changeOdds] = useTypedOdds(match);
 
   async function load() {
     setLoading(true);
@@ -62,13 +62,13 @@ export default function MatchDetailPage() {
         <div style={{ fontSize: 16, fontWeight: 700, margin: "4px 0" }}>
           {withComma(sel.market_label)} — {outcomeName(sel.outcome_label)}
         </div>
-        <PriceLine selection={sel} price={priceOf(sel, typedOdds)} />
+        <PriceLine selection={sel} price={priceOf(sel, typedOdds)} typed={typedOdds} />
         <WhereToStart selection={sel} typed={typedOdds} />
         <div className="field-row">
           <OddsFields selection={sel} typed={typedOdds} onChange={changeOdds} band={band} />
           <PriceEdge price={priceOf(sel, typedOdds)} />
         </div>
-        <div className="muted">Perché: {REASONS[sel.reason]}</div>
+        <div className="muted">Perché: {reasonText(sel.reason, priceOf(sel, typedOdds).grade === "GREEN")}</div>
         {sel.model_probability !== null && sel.market_probability !== null && (
           <div className="muted">
             Probabilità per il modello {percent(sel.model_probability)}, per il mercato{" "}

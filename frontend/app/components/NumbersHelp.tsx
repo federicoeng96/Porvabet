@@ -24,6 +24,16 @@ export default function NumbersHelp() {
         <span className="edge-grey">Nessun vantaggio</span>: paga ancora meno, e il vantaggio è del bookmaker.
       </p>
       <p>
+        Il &quot;giusto&quot; qui è quello del mercato, non del nostro modello: la media di almeno altri 2 bookmaker con
+        tutti gli esiti, senza il loro margine, oppure la media dei bookmaker.{" "}
+        <span className="edge-grey">Solo secondo il modello, da confrontare con altri siti</span>: il vantaggio lo vede
+        solo il modello. Non è una conferma: cerca la stessa quota su altri siti.
+      </p>
+      <p>
+        <strong>Il modello è lontano dal mercato</strong>: le due probabilità distano più di 5 punti. Di solito
+        sbaglia il modello, e la selezione non entra in &quot;Crea la schedina migliore&quot;.
+      </p>
+      <p>
         <strong>Parti da…</strong>: il bookmaker che di solito paga di più quel tipo di mercato, secondo le quote che
         hai scritto finora. È un consiglio su dove guardare prima, non una quota vera.
       </p>
@@ -36,7 +46,7 @@ export default function NumbersHelp() {
         lo abbassa, ma il totale può restare sopra zero.
       </p>
       <p className="muted">
-        Il vantaggio vale solo se la nostra probabilità è giusta, e una singola giocata può sempre andare male.
+        Il vantaggio vale solo se la probabilità è giusta, e una singola giocata può sempre andare male.
         &quot;Non verificato&quot;: mancano quote di altri bookmaker con cui controllarla.
       </p>
     </Popover>

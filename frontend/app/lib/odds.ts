@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { getBookmakers, getComparison } from "./api";
-import type { BookmakerOut, ComparisonOut, PriceFamily, RiskBandOut, SelectionOut } from "./types";
+import type { BookmakerOut, ComparisonOut, MarketViewOut, PriceFamily, RiskBandOut, SelectionOut } from "./types";
 
 // Above this the price is usually a typo or out of date (same limit as
 // MAX_PLAUSIBLE_VALUE in value.py).
@@ -19,15 +19,24 @@ export interface OddsEntry {
 export interface TypedOdds {
   sites: BookmakerOut[]; // the active ones, in the order of the settings
   entries: Record<string, OddsEntry>; // changed on this page, by selection and site
+  views: Record<number, MarketViewOut>; // the market of the selections changed on this page
   comparison: ComparisonOut | null; // what the sites usually pay; null until it arrives
 }
 
-export type ChangeOdds = (sel: SelectionOut, siteId: number, change: Partial<OddsEntry>) => void;
+// `line`: a price just saved can change what the market says about its whole line.
+export type ChangeOdds = (
+  sel: SelectionOut,
+  siteId: number,
+  change: Partial<OddsEntry>,
+  line?: Record<number, MarketViewOut>
+) => void;
 
 const keyOf = (sel: SelectionOut, siteId: number) => `${sel.market_outcome_id}:${siteId}`;
 
-export function useTypedOdds(): [TypedOdds, ChangeOdds] {
-  const [typed, setTyped] = useState<TypedOdds>({ sites: [], entries: {}, comparison: null });
+// `loaded`: what the page got from the backend. When it is loaded again it already has the
+// market of every selection.
+export function useTypedOdds(loaded: unknown): [TypedOdds, ChangeOdds] {
+  const [typed, setTyped] = useState<TypedOdds>({ sites: [], entries: {}, views: {}, comparison: null });
 
   useEffect(() => {
     const ignore = () => undefined; // an unreachable backend is already reported by the page itself
@@ -38,10 +47,13 @@ export function useTypedOdds(): [TypedOdds, ChangeOdds] {
     getComparison().then((comparison) => setTyped((prev) => ({ ...prev, comparison })), ignore);
   }, []);
 
-  const change = useCallback<ChangeOdds>((sel, siteId, part) => {
+  useEffect(() => setTyped((prev) => ({ ...prev, views: {} })), [loaded]);
+
+  const change = useCallback<ChangeOdds>((sel, siteId, part, line) => {
     setTyped((prev) => ({
       ...prev,
       entries: { ...prev.entries, [keyOf(sel, siteId)]: { ...oddsEntry(sel, siteId, prev), ...part } },
+      views: { ...prev.views, ...line },
     }));
   }, []);
   return [typed, change];
@@ -55,15 +67,20 @@ export function oddsEntry(sel: SelectionOut, siteId: number, typed: TypedOdds): 
   return { quote: saved, saved, savedAt: price?.entered_at ?? null };
 }
 
-// How good a price is: an advantage, nearly fair, or no advantage (`edge_grade` in value.py).
-export type Grade = "GREEN" | "YELLOW" | "GREY";
+export function viewOf(sel: SelectionOut, typed: TypedOdds): MarketViewOut {
+  return typed.views[sel.market_outcome_id] ?? sel.market;
+}
+
+// How good a price is: an advantage, nearly fair, no advantage, or an advantage that only
+// our model sees (`edge_grade` in value.py).
+export type Grade = "GREEN" | "YELLOW" | "GREY" | "MODEL";
 
 const clean = (value: number) => Number(value.toFixed(9)); // removes only the noise of binary fractions
 
 export const hasAdvantage = (value: number) => clean(value) > 0;
 
-export function gradeOf(value: number, yellowMaxLoss: number): Grade {
-  if (hasAdvantage(value)) return "GREEN";
+export function gradeOf(value: number, verified: boolean, yellowMaxLoss: number): Grade {
+  if (hasAdvantage(value)) return verified ? "GREEN" : "MODEL";
   return clean(value) >= -yellowMaxLoss ? "YELLOW" : "GREY";
 }
 
@@ -71,21 +88,37 @@ export interface Price {
   odds: number;
   source: string; // the name of the site, "Market Average" or "stimata"
   site: BookmakerOut | null; // null = nobody typed it in: it is the typical price
+  probability: number; // the market's when there is one, or our own
+  others: number; // how many other sites it comes from; 0 = the market average or our model
   value: number; // the advantage: probability x odds - 1
   grade: Grade;
-  verified: boolean; // false = no market average to check the probability against
+  verified: boolean; // false = the probability is only our model's
   checkOdds: boolean;
 }
 
-function priceAt(sel: SelectionOut, odds: number, source: string, site: BookmakerOut | null): Price {
-  const value = sel.probability * odds - 1;
+// Judged on the other sites, then on the market average, then on our model alone: the same
+// order as `OutcomeCheck.probability` in market_check.py.
+function priceAt(
+  sel: SelectionOut,
+  odds: number,
+  source: string,
+  site: BookmakerOut | null,
+  typed: TypedOdds
+): Price {
+  const check = viewOf(sel, typed).checks.find(({ bookmaker_id }) => bookmaker_id === (site?.id ?? null));
+  const onMarket = check?.probability ?? sel.market_probability;
+  const probability = onMarket ?? sel.probability;
+  const verified = onMarket !== null;
+  const value = probability * odds - 1;
   return {
     odds,
     source,
     site,
+    probability,
+    others: check?.others ?? 0,
     value,
-    grade: gradeOf(value, sel.yellow_max_loss),
-    verified: sel.market_probability !== null,
+    grade: gradeOf(value, verified, sel.yellow_max_loss),
+    verified,
     checkOdds: value > CHECK_ODDS_ABOVE,
   };
 }
@@ -93,7 +126,7 @@ function priceAt(sel: SelectionOut, odds: number, source: string, site: Bookmake
 // The price typed in for one site, if there is one.
 export function sitePrice(sel: SelectionOut, site: BookmakerOut, typed: TypedOdds): Price | null {
   const { quote } = oddsEntry(sel, site.id, typed);
-  return typeof quote === "number" ? priceAt(sel, quote, site.name, site) : null;
+  return typeof quote === "number" ? priceAt(sel, quote, site.name, site, typed) : null;
 }
 
 export function typedPrices(sel: SelectionOut, typed: TypedOdds): Price[] {
@@ -112,7 +145,9 @@ export function usualOdds(sel: SelectionOut, siteId: number, family: PriceFamily
 // known.
 export function typicalPrice(sel: SelectionOut, typed: TypedOdds, site?: BookmakerOut): Price {
   const usual = site ? usualOdds(sel, site.id, sel.price_family, typed) : null;
-  return usual === null ? priceAt(sel, sel.typical_odds, sel.typical_source, null) : priceAt(sel, usual, "stimata", null);
+  return usual === null
+    ? priceAt(sel, sel.typical_odds, sel.typical_source, null, typed)
+    : priceAt(sel, usual, "stimata", null, typed);
 }
 
 export interface StartingSite {
@@ -147,13 +182,14 @@ export function priceOf(sel: SelectionOut, typed: TypedOdds): Price {
   return best ?? typicalPrice(sel, typed);
 }
 
-// Among the selections with a price, the one with the highest advantage. A price to check
-// doesn't count: it is probably a typing mistake.
+// Among the selections with a price, the one with the highest advantage. One that only our
+// model sees comes after those judged on the market. A price to check doesn't count: it is
+// probably a typing mistake.
 export function bestOf(selections: SelectionOut[], typed: TypedOdds): SelectionOut | null {
   const priced = selections
     .map((sel) => ({ sel, price: priceOf(sel, typed) }))
     .filter(({ price }) => price.site && !price.checkOdds)
-    .sort((a, b) => b.price.value - a.price.value);
+    .sort((a, b) => Number(b.price.verified) - Number(a.price.verified) || b.price.value - a.price.value);
   return priced[0]?.sel ?? null;
 }
 

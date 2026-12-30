@@ -59,13 +59,15 @@ class EdgeGrade(enum.StrEnum):
     GREEN = "GREEN"  # an advantage
     YELLOW = "YELLOW"  # nearly fair
     GREY = "GREY"  # no advantage
+    MODEL = "MODEL"  # an advantage only our model sees: shown in grey, never as good news
 
 
-def edge_grade(value: float) -> EdgeGrade:
-    """The colour of a price, from its advantage (`expected_value`)."""
+def edge_grade(value: float, confirmed: bool) -> EdgeGrade:
+    """The colour of a price, from its advantage (`expected_value`). `confirmed`: computed on
+    the market (market_check.py) and not on the model alone."""
     value = round(value, 9)  # removes only the noise of binary fractions
     if value > 0:
-        return EdgeGrade.GREEN
+        return EdgeGrade.GREEN if confirmed else EdgeGrade.MODEL
     return EdgeGrade.YELLOW if value >= -settings.yellow_max_loss else EdgeGrade.GREY
 
 

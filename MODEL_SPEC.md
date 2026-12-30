@@ -214,10 +214,11 @@ dal vivo non li usa più.
   (feature mancanti), non nella forma della distribuzione o in una
   trasformazione scalare post-hoc.
 - **Vantaggio e colori** (`edge_grade` in `value.py`; dal vivo `gradeOf` in
-  `frontend/app/lib/odds.ts`): con una quota inserita, `value` è il vantaggio.
-  Verde "Vantaggio +5%" sopra zero, giallo "Quasi giusta" fino a −3% compreso
-  (`yellow_max_loss` in `config.py`), grigio "Nessun vantaggio" oltre. Sopra +15% "controlla la quota", in tutti i mercati. Senza media di mercato
-  si aggiunge "non verificato". Ha sostituito la quota minima (+3% / +8%), quasi impossibile
+  `frontend/app/lib/odds.ts`): con una quota inserita, `value` è il vantaggio, calcolato sul
+  mercato (v. "Vantaggio confermato dal mercato"). Verde "Vantaggio +5%" sopra zero, giallo "Quasi giusta" fino a −3% compreso
+  (`yellow_max_loss` in `config.py`), grigio "Nessun vantaggio" oltre. Sopra +15% "controlla la quota", in tutti i mercati. Se c'è
+  solo il modello, sopra zero è grigio ("Solo secondo il modello", grado `MODEL`) e al giallo e al
+  grigio si aggiunge "non verificato". Ha sostituito la quota minima (+3% / +8%), quasi impossibile
   da raggiungere. Frequenze storiche dei colori in `BACKTEST_SPEC.md`.
 - `value = probabilità finale * quota - 1` (EV per unità puntata), solo con una quota
   vera: una quota stimata nasce dalla probabilità stessa e non direbbe niente — scelta
@@ -283,6 +284,30 @@ selezione e bookmaker, escluse quelle oltre +15%). Non cambia probabilità, fasc
   le selezioni sono le stesse, altrimenti può favorire un sito. Con poco più di 10 quote le
   differenze piccole possono essere un caso.
 
+## Vantaggio confermato dal mercato
+
+`app/engine/decision/market_check.py`, dal 30/12/2026. Prima il vantaggio usava la probabilità
+finale: Coventry – Brentford, under 11,5 corner a 1,37, era verde perché il modello dava 75%, mentre
+la linea di Sisal (1,42 / 2,60) dava 65–67%.
+
+- **Probabilità con cui si giudica una quota** (`OutcomeCheck.probability`), nell'ordine:
+  1. gli **altri** bookmaker con tutti gli esiti della linea, se almeno due: margine tolto con i due
+     metodi di "Errori di quota" e si tiene la probabilità **più bassa**. Quindi verde vuol dire che i
+     due metodi sono d'accordo, come "Interessante" e "Possibile errore" in quella pagina;
+  2. la media di mercato di football-data.co.uk (`market_probability`);
+  3. la probabilità finale, che senza media è quella del modello: mai verde.
+- La quota di un bookmaker non entra mai nel proprio confronto.
+- **Modello lontano dal mercato** (`is_far`): più di 5 punti tra `model_probability` e il mercato,
+  cioè la media dei due metodi su tutte le linee complete se sono almeno due, altrimenti la media di
+  football-data.co.uk, altrimenti l'unica linea completa. Un solo bookmaker non basta a confermare
+  una quota, ma basta a dire che il modello è lontano.
+- `POST /register/odds` restituisce il mercato di tutta la linea: il sito si aggiorna senza ricaricare.
+- **Registro**: il colore si ricalcola con le quote in vigore prima dell'inizio, anche dei
+  bookmaker spenti dopo. "Previsto" resta la probabilità finale, perché serve a controllare il modello.
+- **Schedine salvate**: conservano la probabilità usata e `verified` (falso = solo il modello). Le
+  schedine salvate prima hanno ancora la probabilità finale di allora.
+- La scelta automatica e le probabilità mostrate non sono cambiate.
+
 ## Errori di quota: il prezzo equo degli altri bookmaker
 
 `app/engine/decision/price_errors.py`, su tutte le quote in vigore delle partite non iniziate. Per
@@ -338,13 +363,14 @@ si moltiplica.
   partite, rischio di una partita) valgono gli esiti scelti, uno per partita, qualunque cosa
   cambi in tabella.
 - **Quota totale** e **probabilità** della schedina: prodotto delle quote e delle probabilità
-  finali. Incasso = importo × quota totale.
-- **Vantaggio della schedina** = probabilità × quota totale − 1, con le probabilità finali, come
-  le singole selezioni. Sopra zero "Vantaggio +Z%", altrimenti "Nessun vantaggio", qualunque
-  colore abbiano le selezioni; nessun limite del +15%, che vale per le singole quote. "Non verificato" se lo è almeno una selezione.
+  con cui si giudica ogni quota (v. "Vantaggio confermato dal mercato"). Incasso = importo × quota totale.
+- **Vantaggio della schedina** = probabilità × quota totale − 1, con le stesse probabilità delle
+  singole selezioni. Sopra zero "Vantaggio +Z%", altrimenti "Nessun vantaggio", qualunque
+  colore abbiano le selezioni; nessun limite del +15%, che vale per le singole quote. Se per
+  almeno una selezione c'è solo il modello, il numero resta ma è grigio, con "solo secondo il modello".
 - **Che cosa lo abbassa** (`loweringItem`): la selezione gialla o grigia con il vantaggio più
   basso, e il vantaggio della schedina senza di lei.
-- **Schedine salvate**: ogni selezione conserva se allora c'era la media di mercato
+- **Schedine salvate**: ogni selezione conserva se allora c'era un confronto con il mercato
   (`simulated_slip_legs.verified`). Per quelle salvate prima del 30/12/2026 la migration
   `a9d2e6f41b73` la legge dall'analisi usata in quel momento; se non la trova resta vuota e il
   sito scrive "dato non disponibile". Si salva anche il bookmaker (`simulated_slips.bookmaker`,
@@ -352,7 +378,8 @@ si moltiplica.
   quote erano tutte tipiche.
 - **Crea la schedina migliore** (`bestItems`), ripetuta per ogni bookmaker acceso: per ogni
   partita la selezione con il vantaggio più alto tra quelle con la sua quota dentro la fascia di
-  rischio, in tutti i mercati del filtro; escluse grigie, quote da controllare e linee poco affidabili. Poi le partite in
+  rischio, in tutti i mercati del filtro; escluse grigie, quote da controllare, linee poco affidabili,
+  quote giudicate solo dal modello e selezioni dove il modello è lontano dal mercato. Poi le partite in
   ordine di vantaggio, quindi prima le verdi, fino al numero scelto. Vince il bookmaker con più
   partite, poi quello con il vantaggio totale più alto.
 - **La più debole**: la selezione con il vantaggio più basso. Lo scambio propone la migliore tra
