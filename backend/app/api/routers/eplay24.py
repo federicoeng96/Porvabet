@@ -102,7 +102,7 @@ class SlipLegOut(BaseModel):
     probability: float
     value: float
     grade: EdgeGrade
-    verified: bool
+    verified: bool | None  # None = not known
     played: bool
     won: bool | None
 

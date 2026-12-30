@@ -155,7 +155,7 @@ export interface SlipLegOut {
   probability: number;
   value: number;
   grade: Grade;
-  verified: boolean;
+  verified: boolean | null; // null = not known
   played: boolean;
   won: boolean | null; // null = result not known
 }

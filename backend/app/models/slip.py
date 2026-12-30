@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, Float, ForeignKey, String
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
@@ -29,3 +29,6 @@ class SimulatedSlipLeg(Base, TimestampMixin):
     odds: Mapped[float] = mapped_column(Float)
     odds_source: Mapped[str] = mapped_column(String(64))  # "ePlay24", "Market Average" or "stimata"
     probability: Mapped[float] = mapped_column(Float)
+    # Was there a market average to check the probability against? None = not known, only for
+    # slips saved before this column existed.
+    verified: Mapped[bool | None] = mapped_column(Boolean, nullable=True)

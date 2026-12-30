@@ -1,8 +1,11 @@
 """Slips saved as simulated bets: frozen when saved, settled from the results."""
 
+import importlib.util
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
+from sqlalchemy import text
 
 from app.config import settings
 from app.engine.decision.analysis_runner import run_analysis_for_match
@@ -136,6 +139,59 @@ def test_the_advantage_of_the_slip_and_of_each_selection(db_session, matches, cl
         (pytest.approx(-0.1), "GREY", False),
     ]
     assert slip["value"] == pytest.approx(1.05 * 0.9 - 1)
+
+
+@pytest.fixture()
+def no_average(db_session, matches):
+    """A match without any reference odds."""
+    match = ingest_upcoming_fixture(
+        db_session, UpcomingFixtureRecord("EPL", SEASON, KICKOFF, "Synth B", "Synth A", "synth:third")
+    )
+    db_session.flush()
+    run_analysis_for_match(db_session, match.id, odds_provider=_NoOpOddsProvider())
+    db_session.flush()
+    return match
+
+
+def test_a_result_without_a_market_average_is_not_verified(
+    db_session, matches, no_average, client  # noqa: F811
+):
+    with_average = _prediction(db_session, matches["first"], "HOME")
+    result = _prediction(db_session, no_average, "HOME")
+    over = _prediction(db_session, matches["second"], "OVER")  # these matches have 1X2 odds only
+    _save(client, [_leg(with_average, 2.1), _leg(result, 2.1), _leg(over, 1.8)])
+    (slip,) = client.get("/eplay24/slips").json()["slips"]
+    assert [leg["verified"] for leg in slip["legs"]] == [True, False, False]
+
+
+def test_the_slips_already_saved_get_what_the_analysis_of_that_moment_said(
+    db_session, matches, no_average, client  # noqa: F811
+):
+    legs = [_prediction(db_session, m, "HOME") for m in (matches["first"], no_average, matches["second"])]
+    over_3_5 = _prediction(db_session, matches["second"], "OVER", MarketCategory.TOTAL_GOALS, 3.5)
+    _save(client, [_leg(prediction, 2.1) for prediction in legs])
+    _save(client, [_leg(over_3_5, 2.1)])
+    # Later analyses don't count, and without the one of that moment nothing is made up.
+    legs[2].probability += 0.01
+    over_3_5.probability += 0.01
+    db_session.flush()
+    for match in (matches["first"], no_average):
+        run_analysis_for_match(db_session, match.id, odds_provider=_NoOpOddsProvider())
+    db_session.flush()
+    for match, value in ((matches["first"], None), (no_average, 0.5)):
+        _prediction(db_session, match, "HOME").market_probability = value
+    db_session.flush()
+
+    path = Path(__file__).parents[1] / "alembic/versions/a9d2e6f41b73_slip_leg_verified.py"
+    spec = importlib.util.spec_from_file_location("slip_leg_verified", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    db_session.execute(text("UPDATE simulated_slip_legs SET verified = NULL"))
+    db_session.execute(text(migration.RECOVER))
+    db_session.expire_all()
+    only_over_3_5, slip = client.get("/eplay24/slips").json()["slips"]
+    assert [leg["verified"] for leg in slip["legs"]] == [True, False, None]
+    assert [leg["verified"] for leg in only_over_3_5["legs"]] == [False]  # there is never an average
 
 
 def test_without_an_eplay24_price_the_one_of_the_analysis_is_saved_with_its_source(

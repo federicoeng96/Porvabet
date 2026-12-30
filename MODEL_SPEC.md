@@ -267,10 +267,15 @@ si moltiplica.
 - **Quota totale** e **probabilità** della schedina: prodotto delle quote e delle probabilità
   finali. Incasso = importo × quota totale.
 - **Vantaggio della schedina** = probabilità × quota totale − 1, con le probabilità finali, come
-  le singole selezioni. Si mostra solo se tutte le selezioni sono verdi con la quota ePlay24;
-  una gialla o grigia basta per "Nessun vantaggio" (`slipVerdict`), anche se il prodotto resta
-  sopra zero: regola di prudenza, coerente con "schedina senza vantaggio" chiesto dall'utente.
-  "Non verificato" se manca la media di mercato per almeno una.
+  le singole selezioni. Sopra zero "Vantaggio +Z%", altrimenti "Nessun vantaggio", qualunque
+  colore abbiano le selezioni; nessun limite del +15%, che vale per le singole quote. Dove manca
+  la quota ePlay24 entra quella tipica. "Non verificato" se lo è almeno una selezione.
+- **Che cosa lo abbassa** (`loweringItem`): la selezione gialla o grigia con il vantaggio più
+  basso, e il vantaggio della schedina senza di lei.
+- **Schedine salvate**: ogni selezione conserva se allora c'era la media di mercato
+  (`simulated_slip_legs.verified`). Per quelle salvate prima del 30/12/2026 la migration
+  `a9d2e6f41b73` la legge dall'analisi usata in quel momento; se non la trova resta vuota e il
+  sito scrive "dato non disponibile".
 - **Crea la schedina migliore** (`bestItems`): per ogni partita la selezione con il vantaggio
   più alto tra quelle con quota ePlay24 dentro la fascia di rischio, in tutti i mercati del
   filtro; escluse grigie, quote da controllare e linee poco affidabili. Poi le partite in

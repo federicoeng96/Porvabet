@@ -1082,3 +1082,11 @@ completi — è un indice.
   - Pulsante "Crea la schedina migliore": solo quote ePlay24 in fascia, una per partita, prima le
     verdi, poi le gialle, mai le grigie. Dice quando non bastano o quando non c'è vantaggio.
   - Il registro mostra ancora i risultati reali, perdite comprese.
+- **30/12/2026 — vantaggio della schedina sul totale, "non verificato" nelle schedine salvate.**
+  - Il riquadro mostra sempre il risultato del conto totale, anche con selezioni gialle o grigie;
+    la stessa regola decide "Schedina senza vantaggio".
+  - "Senza [selezione] sarebbe +9%", con il pulsante per togliere quella che lo abbassa di più.
+  - Corretto: nelle schedine salvate 1X2 e over/under 2,5 risultavano sempre verificati, anche
+    senza la media dei bookmaker. Ora il dato si salva con la schedina (migration
+    `a9d2e6f41b73`); per quelle già salvate si legge dall'analisi di allora, e dove manca il sito
+    scrive "dato non disponibile".

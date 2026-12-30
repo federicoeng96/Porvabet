@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.engine.decision.bet_register import OddsNotAccepted, has_won, is_played, open_prediction
-from app.engine.decision.markets import MATCH_RESULT, OVER_UNDER_2_5, MatchMarket
+from app.engine.decision.markets import MatchMarket
 from app.engine.decision.risk_level import EPLAY24
 from app.engine.decision.value import EdgeGrade, edge_grade, expected_value
 from app.models.enums import MarketFamily
@@ -43,7 +43,7 @@ class SlipLegRow:
     odds: float
     odds_source: str
     probability: float
-    verified: bool  # False = nobody publishes a market average for it
+    verified: bool | None  # False = there was no market average to check it against, None = not known
     played: bool
     won: bool | None  # None = result not known
 
@@ -108,6 +108,7 @@ def save_slip(db: Session, stake: float, legs: list[ShownLeg], now: datetime | N
                 odds=leg.eplay24_odds if typed else prediction.bookmaker_odds,
                 odds_source=EPLAY24 if typed else prediction.bookmaker_name,
                 probability=prediction.probability,
+                verified=prediction.market_probability is not None,
             )
         )
     slip = SimulatedSlip(saved_at=now, stake=round(stake, 2), legs=rows)
@@ -146,7 +147,7 @@ def _row(db: Session, slip: SimulatedSlip) -> SlipRow:
                 odds=leg.odds,
                 odds_source=leg.odds_source,
                 probability=leg.probability,
-                verified=kind in (MATCH_RESULT, OVER_UNDER_2_5),
+                verified=leg.verified,
                 played=is_played(match),
                 won=has_won(db, market, outcome.code, match),
             )
