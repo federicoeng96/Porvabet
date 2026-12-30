@@ -302,6 +302,39 @@ tbody tr:hover {
   padding: 12px 14px;
 }
 
+.slip-where {
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.site-comparison h3 {
+  font-size: 13px;
+  margin: 12px 0 4px;
+}
+
+.site-comparison ul {
+  font-size: 13px;
+  line-height: 1.45;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.site-comparison li {
+  border-left: 3px solid var(--panel-border);
+  margin-bottom: 6px;
+  padding: 2px 0 2px 10px;
+}
+
+.site-comparison .site-best {
+  border-left-color: var(--risk-low);
+}
+
+.site-comparison .badge {
+  margin-left: 6px;
+}
+
 .slip-win {
   font-size: 18px;
 }

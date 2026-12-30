@@ -1,8 +1,8 @@
 import { outcomeName, REASONS, withComma } from "../lib/format";
-import type { ChangeOdds, TypedOdds } from "../lib/odds";
+import { type ChangeOdds, priceOf, type TypedOdds } from "../lib/odds";
 import type { RiskBandOut, SelectionOut } from "../lib/types";
 import AlertPopover from "./AlertPopover";
-import { SelectionEdge } from "./EdgeText";
+import { PriceEdge } from "./EdgeText";
 import OddsFields from "./OddsFields";
 import PriceLine from "./PriceLine";
 
@@ -28,18 +28,19 @@ export default function Proposal({
   onChange: ChangeOdds;
   band: RiskBandOut;
 }) {
+  const price = priceOf(selection, typed);
   return (
     <div className={isBest ? "proposal proposal-best" : "proposal"}>
       <div className="proposal-text">
         {withComma(selection.market_label)} · <strong>{outcomeName(selection.outcome_label)}</strong>{" "}
         <AlertPopover selection={selection} />
-        <PriceLine selection={selection} typed={typed} />
+        <PriceLine selection={selection} price={price} />
         {isMain && <span className="reason">Perché: {REASONS[selection.reason]}</span>}
       </div>
       <OddsFields selection={selection} typed={typed} onChange={onChange} band={band} />
       <div className="proposal-edge">
         {isBest && count > 1 && <span className="badge">La migliore delle {count}</span>}
-        <SelectionEdge selection={selection} typed={typed} />
+        <PriceEdge price={price} />
       </div>
       <button type="button" className="pick-btn" aria-pressed={isPicked} onClick={onPick}>
         {isPicked ? "✓ In schedina" : "In schedina"}

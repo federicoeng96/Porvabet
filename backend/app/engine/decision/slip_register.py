@@ -2,7 +2,8 @@
 
 A slip is frozen when it is saved. Prices and probabilities are copied from what the
 page showed, so a new analysis or a new price never touches it; only the
-results of its matches are read each time.
+results of its matches are read each time. A slip is played on one site, so all the prices
+typed in are of that one; where it has none yet, the typical price is used and marked.
 """
 
 import math
@@ -27,8 +28,7 @@ class ShownLeg:
     """A selection as the user sees it when pressing the button."""
 
     market_outcome_id: int
-    odds: float | None  # None = not typed: the typical one is used
-    bookmaker_id: int | None
+    odds: float | None  # the price of the slip's site. None = not typed: the typical one is used
     probability: float
 
 
@@ -62,6 +62,7 @@ class SlipRow:
     id: int
     saved_at: datetime
     stake: float
+    bookmaker: str | None  # None = all its prices are the typical ones
     legs: list[SlipLegRow]
 
     @property
@@ -92,8 +93,14 @@ class SlipRow:
         return round(self.stake * self.odds - self.stake, 2) if self.won else -self.stake
 
 
-def save_slip(db: Session, stake: float, legs: list[ShownLeg], now: datetime | None = None) -> SlipRow:
+def save_slip(
+    db: Session, stake: float, bookmaker_id: int | None, legs: list[ShownLeg], now: datetime | None = None
+) -> SlipRow:
     now = now or datetime.now(UTC)
+    has_prices = any(leg.odds is not None for leg in legs)
+    bookmaker = db.get(Bookmaker, bookmaker_id) if bookmaker_id is not None and has_prices else None
+    if has_prices and bookmaker is None:
+        raise OddsNotAccepted("Il bookmaker della schedina non c'è più: ricarica la pagina.")
     rows, matches = [], set()
     for leg in legs:
         prediction, match = open_prediction(db, leg.market_outcome_id, now)
@@ -102,8 +109,7 @@ def save_slip(db: Session, stake: float, legs: list[ShownLeg], now: datetime | N
         if match.id in matches:
             raise OddsNotAccepted("Una schedina può avere una sola selezione per partita.")
         matches.add(match.id)
-        bookmaker = db.get(Bookmaker, leg.bookmaker_id) if leg.bookmaker_id is not None else None
-        typed = leg.odds is not None and bookmaker is not None
+        typed = leg.odds is not None
         rows.append(
             SimulatedSlipLeg(
                 market_outcome_id=leg.market_outcome_id,
@@ -113,7 +119,9 @@ def save_slip(db: Session, stake: float, legs: list[ShownLeg], now: datetime | N
                 verified=prediction.market_probability is not None,
             )
         )
-    slip = SimulatedSlip(saved_at=now, stake=round(stake, 2), legs=rows)
+    slip = SimulatedSlip(
+        saved_at=now, stake=round(stake, 2), bookmaker=bookmaker.name if bookmaker else None, legs=rows
+    )
     db.add(slip)
     db.flush()
     return _row(db, slip)
@@ -154,4 +162,4 @@ def _row(db: Session, slip: SimulatedSlip) -> SlipRow:
                 won=has_won(db, market, outcome.code, match),
             )
         )
-    return SlipRow(id=slip.id, saved_at=slip.saved_at, stake=slip.stake, legs=legs)
+    return SlipRow(id=slip.id, saved_at=slip.saved_at, stake=slip.stake, bookmaker=slip.bookmaker, legs=legs)

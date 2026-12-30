@@ -1,6 +1,5 @@
 import { plusPercent } from "../lib/format";
-import { type Grade, hasAdvantage, priceOf, type TypedOdds } from "../lib/odds";
-import type { SelectionOut } from "../lib/types";
+import { type Grade, hasAdvantage, type Price } from "../lib/odds";
 
 const CLASS: Record<Grade, string> = { GREEN: "edge-green", YELLOW: "edge-yellow", GREY: "edge-grey" };
 
@@ -34,9 +33,8 @@ export default function EdgeText({
   return <Edge grade={grade} text={text} verified={verified} />;
 }
 
-// On the best price. Nothing until there is one.
-export function SelectionEdge({ selection, typed }: { selection: SelectionOut; typed: TypedOdds }) {
-  const price = priceOf(selection, typed);
+// Nothing until there is a price typed in.
+export function PriceEdge({ price }: { price: Price }) {
   return price.site ? <EdgeText {...price} /> : null;
 }
 

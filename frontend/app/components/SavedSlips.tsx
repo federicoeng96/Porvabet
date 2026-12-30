@@ -21,7 +21,7 @@ function SlipCard({ slip }: { slip: SavedSlipOut }) {
     <div className="detail-card saved-slip">
       <div className="betslip-row">
         <strong>
-          Schedina {slip.id} · {result}
+          Schedina {slip.id} · {slip.bookmaker ?? "nessun bookmaker"} · {result}
         </strong>
         <span className="muted">salvata {formatDateTime(slip.saved_at)}</span>
       </div>
@@ -64,8 +64,8 @@ function SlipCard({ slip }: { slip: SavedSlipOut }) {
       </div>
       {notTyped > 0 && (
         <p className="muted">
-          {notTyped === 1 ? "Una quota è tipica" : `${notTyped} quote sono tipiche`}, non di un bookmaker: il risultato
-          in euro è solo indicativo.
+          {notTyped === 1 ? "Una quota è tipica" : `${notTyped} quote sono tipiche`}, non {slip.bookmaker ? `di ${slip.bookmaker}` : "di un bookmaker"}:
+          il risultato in euro è solo indicativo.
         </p>
       )}
     </div>

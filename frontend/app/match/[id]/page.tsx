@@ -10,11 +10,11 @@ import NumbersHelp from "../../components/NumbersHelp";
 import OddsFields from "../../components/OddsFields";
 import PriceLine from "../../components/PriceLine";
 import RiskPill from "../../components/RiskPill";
-import { SelectionEdge } from "../../components/EdgeText";
+import { PriceEdge } from "../../components/EdgeText";
 import { analyzeMatch, getMatchDetail } from "../../lib/api";
 import { choiceOf, FAMILIES, type FamilyFilter as Filter } from "../../lib/choices";
 import { bandText, EMPTY_BAND, outcomeName, percent, REASONS, withComma } from "../../lib/format";
-import { useTypedOdds } from "../../lib/odds";
+import { priceOf, useTypedOdds } from "../../lib/odds";
 import type { MatchDetailOut, SelectionOut } from "../../lib/types";
 
 export default function MatchDetailPage() {
@@ -60,10 +60,10 @@ export default function MatchDetailPage() {
         <div style={{ fontSize: 16, fontWeight: 700, margin: "4px 0" }}>
           {withComma(sel.market_label)} — {outcomeName(sel.outcome_label)}
         </div>
-        <PriceLine selection={sel} typed={typedOdds} />
+        <PriceLine selection={sel} price={priceOf(sel, typedOdds)} />
         <div className="field-row">
           <OddsFields selection={sel} typed={typedOdds} onChange={changeOdds} band={band} />
-          <SelectionEdge selection={sel} typed={typedOdds} />
+          <PriceEdge price={priceOf(sel, typedOdds)} />
         </div>
         <div className="muted">Perché: {REASONS[sel.reason]}</div>
         {sel.model_probability !== null && sel.market_probability !== null && (

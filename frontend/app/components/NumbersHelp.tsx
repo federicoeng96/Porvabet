@@ -27,7 +27,8 @@ export default function NumbersHelp() {
         <strong>La migliore delle 3</strong>: quella con il vantaggio più alto, tra le proposte con la quota scritta.
       </p>
       <p>
-        <strong>Vantaggio della schedina</strong>: lo stesso conto su tutta la schedina. Una selezione gialla o grigia
+        <strong>Vantaggio della schedina</strong>: lo stesso conto su tutta la schedina, giocata su un solo
+        bookmaker: quello che paga di più tra chi ha tutte le quote. Una selezione gialla o grigia
         lo abbassa, ma il totale può restare sopra zero.
       </p>
       <p className="muted">

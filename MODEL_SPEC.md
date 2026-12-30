@@ -268,6 +268,13 @@ prima c'era solo ePlay24, e le sue quote sono rimaste sue: migration `c4e8a1b97d
 `frontend/app/lib/slip.ts`. Una selezione per partita: gli esiti sono indipendenti e tutto
 si moltiplica.
 
+- **Un solo sito** (`slipBySite`, `playOf`): quota totale, incasso e vantaggio si calcolano per
+  ogni bookmaker acceso, solo con le sue quote. Chi non le ha tutte non entra nel confronto. Il
+  migliore è quello con la quota totale più alta; uno con una quota oltre +15% viene dopo gli
+  altri. Riquadro, colori delle selezioni e salvataggio usano quel sito.
+- **Conto provvisorio**: se nessun sito è completo, quello con più quote inserite (tra chi non
+  manca di una selezione), con la quota tipica al posto delle altre. Non è un confronto.
+
 - **Scelta automatica**: la selezione principale di 3 partite, quelle con la perdita stimata più bassa. Prima le
   partite con una media di mercato; in fondo le quote da controllare. Una quota scritta
   dopo il caricamento non cambia le partite.
@@ -278,20 +285,22 @@ si moltiplica.
   finali. Incasso = importo × quota totale.
 - **Vantaggio della schedina** = probabilità × quota totale − 1, con le probabilità finali, come
   le singole selezioni. Sopra zero "Vantaggio +Z%", altrimenti "Nessun vantaggio", qualunque
-  colore abbiano le selezioni; nessun limite del +15%, che vale per le singole quote. Dove manca
-  la quota ePlay24 entra quella tipica. "Non verificato" se lo è almeno una selezione.
+  colore abbiano le selezioni; nessun limite del +15%, che vale per le singole quote. "Non verificato" se lo è almeno una selezione.
 - **Che cosa lo abbassa** (`loweringItem`): la selezione gialla o grigia con il vantaggio più
   basso, e il vantaggio della schedina senza di lei.
 - **Schedine salvate**: ogni selezione conserva se allora c'era la media di mercato
   (`simulated_slip_legs.verified`). Per quelle salvate prima del 30/12/2026 la migration
   `a9d2e6f41b73` la legge dall'analisi usata in quel momento; se non la trova resta vuota e il
-  sito scrive "dato non disponibile".
-- **Crea la schedina migliore** (`bestItems`): per ogni partita la selezione con il vantaggio
-  più alto tra quelle con quota ePlay24 dentro la fascia di rischio, in tutti i mercati del
-  filtro; escluse grigie, quote da controllare e linee poco affidabili. Poi le partite in
-  ordine di vantaggio, quindi prima le verdi, fino al numero scelto.
+  sito scrive "dato non disponibile". Si salva anche il bookmaker (`simulated_slips.bookmaker`,
+  migration `d7b3f0c62e95`): ePlay24 per quelle di prima con almeno una sua quota, vuoto se le
+  quote erano tutte tipiche.
+- **Crea la schedina migliore** (`bestItems`), ripetuta per ogni bookmaker acceso: per ogni
+  partita la selezione con il vantaggio più alto tra quelle con la sua quota dentro la fascia di
+  rischio, in tutti i mercati del filtro; escluse grigie, quote da controllare e linee poco affidabili. Poi le partite in
+  ordine di vantaggio, quindi prima le verdi, fino al numero scelto. Vince il bookmaker con più
+  partite, poi quello con il vantaggio totale più alto.
 - **La più debole**: la selezione con il vantaggio più basso. Lo scambio propone la migliore tra
-  le altre proposte della tabella per quella partita, se è migliore.
+  le altre proposte della tabella per quella partita, se è migliore sullo stesso sito.
 
 ## Alert: soglie (calibrate sul backtest reale, non più provvisorie)
 

@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.orm import object_session
 
 from app.config import settings
 from app.engine.decision.analysis_runner import run_analysis_for_match
@@ -17,7 +16,15 @@ from app.models.prediction import Prediction
 from app.models.slip import SimulatedSlip
 from app.providers.base.dto import HistoricalMatchRecord, UpcomingFixtureRecord
 from tests.test_analysis_runner import _seed_matches
-from tests.test_bet_register import AVERAGE, KICKOFF, SEASON, _prediction, client, site, type_odds  # noqa: F401
+from tests.test_bet_register import (  # noqa: F401
+    AVERAGE,
+    KICKOFF,
+    SEASON,
+    _prediction,
+    client,
+    site,
+    type_odds,
+)
 from tests.test_matches_api import _NoOpOddsProvider
 
 PAIRS = {"first": ("Synth A", "Synth B"), "second": ("Synth C", "Synth D")}
@@ -58,13 +65,14 @@ def _leg(prediction: Prediction, odds: float | None) -> dict:
     return {
         "market_outcome_id": prediction.market_outcome_id,
         "odds": odds,
-        "bookmaker_id": None if odds is None else site(object_session(prediction)),
         "probability": prediction.probability,
     }
 
 
-def _save(client, legs, stake=10.0):  # noqa: F811
-    return client.post("/register/slips", json={"stake": stake, "legs": legs})
+def _save(client, legs, stake=10.0, bookmaker="ePlay24"):  # noqa: F811
+    sites = {s["name"]: s["id"] for s in client.get("/bookmakers").json()} | {None: None}
+    body = {"stake": stake, "bookmaker_id": sites[bookmaker], "legs": legs}
+    return client.post("/register/slips", json=body)
 
 
 def test_a_winning_slip_pays_the_product_of_its_odds(db_session, matches, client):  # noqa: F811
@@ -205,6 +213,19 @@ def test_without_a_typed_price_the_typical_one_is_saved_with_its_source(
         (2.0, "Market Average"),
         (estimated.typical_odds, "stimata"),
     ]
+
+
+def test_the_site_of_the_slip_is_saved_with_it(db_session, matches, client):  # noqa: F811
+    home = _prediction(db_session, matches["first"], "HOME")
+    over = _prediction(db_session, matches["second"], "OVER")
+    slip = _save(client, [_leg(home, 2.1), _leg(over, None)], bookmaker="Sisal").json()
+    assert (slip["bookmaker"], [leg["odds_source"] for leg in slip["legs"]]) == ("Sisal", ["Sisal", "stimata"])
+    # With typical prices only it was not played anywhere.
+    assert _save(client, [_leg(home, None)], bookmaker="Sisal").json()["bookmaker"] is None
+    # Prices of nobody.
+    assert _save(client, [_leg(home, 2.1)], bookmaker=None).status_code == 409
+    client.patch(f"/bookmakers/{site(db_session, 'Sisal')}", json={"active": False})
+    assert client.get("/register/slips").json()["slips"][1]["bookmaker"] == "Sisal"
 
 
 def test_what_cannot_be_saved(db_session, matches, client):  # noqa: F811

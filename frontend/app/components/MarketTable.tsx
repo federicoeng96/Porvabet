@@ -1,10 +1,10 @@
 import { COUNTING_RULES } from "../lib/choices";
 import { outcomeName, withComma } from "../lib/format";
-import type { ChangeOdds, TypedOdds } from "../lib/odds";
+import { type ChangeOdds, priceOf, type TypedOdds } from "../lib/odds";
 import type { Family, MarketOut } from "../lib/types";
 import OddsFields from "./OddsFields";
 import PriceLine from "./PriceLine";
-import { SelectionEdge } from "./EdgeText";
+import { PriceEdge } from "./EdgeText";
 
 // Every market of one family: one row per market, one cell per outcome.
 export default function MarketTable({
@@ -47,9 +47,9 @@ export default function MarketTable({
                 {market.outcomes.map((outcome) => (
                   <td key={outcome.market_outcome_id}>
                     <strong>{outcomeName(outcome.outcome_label)}</strong>
-                    <PriceLine selection={outcome} typed={typed} />
+                    <PriceLine selection={outcome} price={priceOf(outcome, typed)} />
                     <OddsFields selection={outcome} typed={typed} onChange={onChange} />
-                    <SelectionEdge selection={outcome} typed={typed} />
+                    <PriceEdge price={priceOf(outcome, typed)} />
                   </td>
                 ))}
               </tr>

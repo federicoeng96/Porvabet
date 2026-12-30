@@ -182,6 +182,7 @@ export interface SavedSlipOut {
   id: number;
   saved_at: string;
   stake: number;
+  bookmaker: string | null; // null = all its prices were the typical ones
   odds: number;
   probability: number;
   value: number;

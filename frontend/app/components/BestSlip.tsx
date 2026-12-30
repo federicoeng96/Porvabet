@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { hasAdvantage, priceOf, type TypedOdds } from "../lib/odds";
-import { type BestChoice, type Slip, type SlipItem, slipTotals } from "../lib/slip";
+import { hasAdvantage, type TypedOdds } from "../lib/odds";
+import { type BestChoice, playOf, type Slip, type SlipItem } from "../lib/slip";
 
 // Identifies a slip and its prices: the message below is about that slip only.
 function signature(items: SlipItem[], typed: TypedOdds): string {
-  return JSON.stringify(items.map(({ selection }) => [selection.market_outcome_id, priceOf(selection, typed).odds]));
+  const { site, prices } = playOf(items, typed);
+  return JSON.stringify([site?.id, items.map(({ selection }, i) => [selection.market_outcome_id, prices[i].odds])]);
 }
 
 function messagesFor({ items, greenOutOfBand }: BestChoice, typed: TypedOdds, wanted: number): string[] {
@@ -23,12 +24,14 @@ function messagesFor({ items, greenOutOfBand }: BestChoice, typed: TypedOdds, wa
       leftOut,
     ].filter(Boolean);
   }
-  const yellow = items.filter(({ selection }) => priceOf(selection, typed).grade === "YELLOW").length;
+  const { site, prices, totals } = playOf(items, typed);
+  const yellow = prices.filter((price) => price.grade === "YELLOW").length;
   return [
     found < wanted
       ? `Ho trovato solo ${found} ${found === 1 ? "partita adatta" : "partite adatte"} su ${wanted}: ti propongo una schedina più corta.`
       : "",
-    hasAdvantage(slipTotals(items, typed).value) ? "" : "Schedina senza vantaggio.",
+    `Da giocare su ${site?.name}.`,
+    hasAdvantage(totals.value) ? "" : "Schedina senza vantaggio.",
     yellow === 0
       ? "Tutte le selezioni hanno un vantaggio."
       : `${yellow} ${yellow === 1 ? "selezione" : "selezioni"} su ${found} ${yellow === 1 ? "è gialla" : "sono gialle"}.`,
@@ -36,7 +39,7 @@ function messagesFor({ items, greenOutOfBand }: BestChoice, typed: TypedOdds, wa
   ].filter(Boolean);
 }
 
-// The button that fills the slip with the best prices, and says what it found.
+// The button that fills the slip with the best prices of one site, and says what it found.
 export default function BestSlip({
   slip,
   typed,

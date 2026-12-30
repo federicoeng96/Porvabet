@@ -87,12 +87,11 @@ export function getRegister(): Promise<RegisterOut> {
 export interface SlipLegIn {
   market_outcome_id: number;
   odds: number | null; // null = not typed in: the typical price is used
-  bookmaker_id: number | null;
   probability: number;
 }
 
-export function saveSlip(stake: number, legs: SlipLegIn[]): Promise<SavedSlipOut> {
-  return send("POST", "/register/slips", { stake, legs });
+export function saveSlip(stake: number, bookmakerId: number | null, legs: SlipLegIn[]): Promise<SavedSlipOut> {
+  return send("POST", "/register/slips", { stake, bookmaker_id: bookmakerId, legs });
 }
 
 export function getSavedSlips(): Promise<SavedSlipsOut> {

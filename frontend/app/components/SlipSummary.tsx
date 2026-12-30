@@ -1,30 +1,52 @@
 import { euros, howOften, percent, plusPercent, selectionName } from "../lib/format";
-import { hasAdvantage, parseStake, priceOf, type TypedOdds } from "../lib/odds";
-import { allVerified, loweringItem, type Slip, type SlipTotals } from "../lib/slip";
+import { hasAdvantage, parseStake, type TypedOdds } from "../lib/odds";
+import { allVerified, loweringItem, type Play, type Slip, slipBySite } from "../lib/slip";
 import { SlipEdge } from "./EdgeText";
+
+// Which prices the count is made with.
+function whereText(slip: Slip, play: Play, typed: TypedOdds): string {
+  const sites = slipBySite(slip.items, typed);
+  if (play.complete) {
+    if (sites.length === 1) return `Su ${play.site?.name}`;
+    const complete = sites.filter(({ totals }) => totals !== null).length;
+    return complete > 1
+      ? `Su ${play.site?.name}, il migliore dei ${complete} con tutte le quote`
+      : `Su ${play.site?.name}, l'unico con tutte le quote`;
+  }
+  if (play.site) {
+    const missing = play.prices.filter((price) => !price.site).length;
+    return `Conto provvisorio su ${play.site.name}: ${
+      missing === 1 ? "manca 1 quota, uso quella tipica" : `mancano ${missing} quote, uso quelle tipiche`
+    }`;
+  }
+  return sites.length > 0 && sites.every(({ notThere }) => notThere.length > 0)
+    ? "Nessun bookmaker ha tutte le selezioni: conto con le quote tipiche"
+    : "Conto provvisorio con le quote tipiche: scrivi quelle di un bookmaker";
+}
 
 // The big box: what comes in if the slip wins, how likely it is, and its advantage. Always
 // on screen, beside the table or at the bottom of a narrow window.
 export default function SlipSummary({
   slip,
   typed,
-  totals,
+  play,
   stake,
   onStake,
 }: {
   slip: Slip;
   typed: TypedOdds;
-  totals: SlipTotals;
+  play: Play;
   stake: string;
   onStake: (text: string) => void;
 }) {
   const amount = parseStake(stake);
-  const legs = slip.items.map((item) => ({ ...priceOf(item.selection, typed), match: item.match }));
-  const missing = legs.filter((leg) => !leg.site).length;
+  const { totals } = play;
+  const legs = slip.items.map(({ match }, i) => ({ ...play.prices[i], match }));
   const toCheck = legs.filter((leg) => leg.site && leg.checkOdds);
   const lowering = loweringItem(slip.items, typed);
   return (
     <div className="slip-summary">
+      {legs.length > 0 && <div className="slip-where">{whereText(slip, play, typed)}</div>}
       <div className="slip-win">
         <label htmlFor="slip-stake">Giochi</label>{" "}
         <input
@@ -71,13 +93,6 @@ export default function SlipSummary({
               Il conto usa una quota da controllare: {match.home_team} – {match.away_team}.
             </div>
           ))}
-          {missing > 0 && (
-            <div className="muted slip-note">
-              {missing === 1
-                ? "Manca la quota di 1 selezione: per ora il conto usa quella tipica."
-                : `Mancano le quote di ${missing} selezioni: per ora il conto usa quelle tipiche.`}
-            </div>
-          )}
         </>
       )}
       <a className="link-back slip-jump" href="#schedina">

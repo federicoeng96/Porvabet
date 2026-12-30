@@ -3,33 +3,30 @@
 import Link from "next/link";
 import { useState } from "react";
 import { saveSlip } from "../lib/api";
-import { parseStake, priceOf, type TypedOdds } from "../lib/odds";
-import type { SlipItem } from "../lib/slip";
+import { parseStake } from "../lib/odds";
+import type { Play, SlipItem } from "../lib/slip";
 
 // Saves the slip in the register exactly as it is shown, with make-believe money.
 export default function SaveSlip({
   items,
-  typed,
+  play,
   stakeText,
 }: {
   items: SlipItem[];
-  typed: TypedOdds;
+  play: Play;
   stakeText: string;
 }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null); // the last slip saved from this page
   const stake = parseStake(stakeText);
-  const legs = items.map(({ selection }) => {
-    const { odds, site } = priceOf(selection, typed);
-    return {
-      market_outcome_id: selection.market_outcome_id,
-      odds: site && odds,
-      bookmaker_id: site && site.id,
-      probability: selection.probability,
-    };
-  });
-  const current = JSON.stringify([stake, legs]);
+  const siteId = play.site?.id ?? null;
+  const legs = items.map(({ selection }, i) => ({
+    market_outcome_id: selection.market_outcome_id,
+    odds: play.prices[i].site ? play.prices[i].odds : null,
+    probability: selection.probability,
+  }));
+  const current = JSON.stringify([stake, siteId, legs]);
   const alreadySaved = saved === current;
 
   async function save() {
@@ -37,7 +34,7 @@ export default function SaveSlip({
     setSaving(true);
     setError(null);
     try {
-      await saveSlip(stake, legs);
+      await saveSlip(stake, siteId, legs);
       setSaved(current);
     } catch (e) {
       setError((e as Error).message);
@@ -49,7 +46,7 @@ export default function SaveSlip({
   return (
     <div className="slip-save">
       <button className="refresh-btn" onClick={save} disabled={saving || stake === null || alreadySaved}>
-        {saving ? "Salvataggio…" : alreadySaved ? "Salvata ✓" : "Salva come giocata simulata"}
+        {saving ? "Salvataggio…" : alreadySaved ? "Salvata ✓" : play.site ? `Salva come giocata simulata su ${play.site.name}` : "Salva come giocata simulata"}
       </button>
       {alreadySaved && (
         <p className="muted">

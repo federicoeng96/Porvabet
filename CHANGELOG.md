@@ -1100,3 +1100,10 @@ completi — è un indice.
   - Invio scorre le selezioni sullo stesso sito, Tab passa al sito accanto.
   - Registro: una sola giocata per selezione, sul bookmaker che pagava di più.
   - API: `/eplay24/…` diventa `/register/…`; nuova `/bookmakers`.
+- **30/12/2026 — la schedina si gioca su un solo bookmaker.**
+  - Incasso e vantaggio calcolati su ogni bookmaker acceso, solo con le sue quote, e "Il
+    migliore". Chi non ha una quota o una selezione lo scrive e resta fuori dal confronto.
+  - Riquadro grande, "Scambia" e "Crea la schedina migliore" ragionano su un solo sito.
+  - Senza un sito completo il conto è "provvisorio", con le quote tipiche dove mancano.
+  - Il registro salva e mostra il bookmaker (migration `d7b3f0c62e95`); le schedine di prima con
+    quote ePlay24 restano a ePlay24.

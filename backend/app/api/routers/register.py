@@ -82,13 +82,13 @@ class SlipLegIn(BaseModel):
     """What the page shows: the slip is saved with exactly these numbers, or not at all."""
 
     market_outcome_id: int
-    odds: float | None = Field(gt=1, le=1000)
-    bookmaker_id: int | None
+    odds: float | None = Field(gt=1, le=1000)  # None: not typed in
     probability: float
 
 
 class SlipIn(BaseModel):
     stake: float = Field(ge=0.01, le=100_000)  # make-believe money
+    bookmaker_id: int | None  # the one site the slip is played on
     legs: list[SlipLegIn] = Field(min_length=1, max_length=50)
 
 
@@ -118,6 +118,7 @@ class SlipOut(BaseModel):
     id: int
     saved_at: datetime
     stake: float
+    bookmaker: str | None  # None = all its prices are the typical ones
     odds: float
     probability: float
     value: float
@@ -165,7 +166,7 @@ def get_register(db: Session = Depends(get_db)):
 @router.post("/slips", response_model=SlipOut)
 def enter_slip(payload: SlipIn, db: Session = Depends(get_db)):
     try:
-        slip = save_slip(db, payload.stake, [ShownLeg(**vars(leg)) for leg in payload.legs])
+        slip = save_slip(db, payload.stake, payload.bookmaker_id, [ShownLeg(**vars(leg)) for leg in payload.legs])
     except OddsNotAccepted as exc:
         raise HTTPException(409, str(exc)) from exc
     db.commit()

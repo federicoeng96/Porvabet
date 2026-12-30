@@ -5,11 +5,11 @@ import { useState } from "react";
 import OddsFields from "../components/OddsFields";
 import PriceLine from "../components/PriceLine";
 import TableControls from "../components/TableControls";
-import { SelectionEdge } from "../components/EdgeText";
+import { PriceEdge } from "../components/EdgeText";
 import { choiceOf } from "../lib/choices";
 import { outcomeName, withComma } from "../lib/format";
 import { useUpcomingMatches } from "../lib/matches";
-import { typedPrices, useTypedOdds } from "../lib/odds";
+import { priceOf, typedPrices, useTypedOdds } from "../lib/odds";
 import { useTableState } from "../lib/stored";
 import type { MatchDetailOut } from "../lib/types";
 
@@ -103,7 +103,7 @@ export default function QuickEntryPage() {
                       <td>
                         {!isMain && <span className="muted">oppure </span>}
                         {withComma(selection.market_label)} · <strong>{outcomeName(selection.outcome_label)}</strong>
-                        <PriceLine selection={selection} typed={typedOdds} />
+                        <PriceLine selection={selection} price={priceOf(selection, typedOdds)} />
                       </td>
                       <td>
                         <OddsFields
@@ -114,7 +114,7 @@ export default function QuickEntryPage() {
                         />
                       </td>
                       <td>
-                        <SelectionEdge selection={selection} typed={typedOdds} />
+                        <PriceEdge price={priceOf(selection, typedOdds)} />
                       </td>
                     </tr>
                   ))}

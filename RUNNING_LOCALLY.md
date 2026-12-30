@@ -134,7 +134,17 @@ ultimi due sono gli stessi della tabella.
 A destra della tabella, una selezione per partita. Se la finestra è stretta l'elenco va sotto
 la tabella e il riquadro grande resta fisso in basso.
 
-**Il riquadro grande**, sempre visibile:
+**Una schedina si gioca su un solo sito.** Porvabet la calcola quindi su ogni bookmaker acceso,
+con le sue quote e basta, e usa il migliore: "Sisal: incassi 12,88 € · ePlay24: incassi 10,92 €".
+
+- L'elenco è in **"La stessa schedina su ogni bookmaker"**, con incasso e vantaggio di ognuno.
+- Se a un sito manca qualcosa leggi "manca la quota di…" oppure "non ha la selezione di…" (dove
+  hai scritto **no**). Quel sito resta fuori dal confronto: niente stime.
+- Un sito con una quota da controllare non è mai "il migliore", se ce n'è un altro.
+- Per questo la schedina può usare una quota che non è la migliore di quella partita: conta il
+  totale sullo stesso sito.
+
+**Il riquadro grande**, sempre visibile. In cima c'è il sito usato:
 
 - **Giochi 10 € → incassi X € se esce**: importo × quota totale. L'importo si cambia lì.
 - **Probabilità Y% (circa 1 volta su N)**: quella di tutta la schedina.
@@ -144,12 +154,14 @@ la tabella e il riquadro grande resta fisso in basso.
   vantaggio, con il pulsante per toglierla.
 - "Controlla la quota" (sopra +15%) vale solo per le singole quote: il totale può superarlo,
   perché i vantaggi si moltiplicano. Se il conto usa una quota da controllare il sito lo scrive.
-- Finché manca qualche quota ePlay24 il conto usa quella tipica, e il sito lo scrive.
+- Finché nessun sito ha tutte le quote leggi **"Conto provvisorio"**: al posto di quelle che
+  mancano c'è la quota tipica. Serve solo a farsi un'idea.
 
 **Crea la schedina migliore**: scegli il **numero di partite** e premi il pulsante.
 
-- Usa solo selezioni con la quota ePlay24 inserita e dentro la fascia di rischio, una per
-  partita. Guarda tutti i mercati della partita, non solo le 3 proposte, e segue il filtro
+- Usa solo le quote di **un** bookmaker, dentro la fascia di rischio, una selezione per partita.
+  Prova tutti i bookmaker accesi e sceglie quello che riempie più partite; a parità, quello con
+  il vantaggio più alto. Ti scrive "Da giocare su Sisal". Guarda tutti i mercati della partita, non solo le 3 proposte, e segue il filtro
   della tabella. Lascia fuori le linee poco affidabili e le quote da controllare.
 - Prende prima le verdi, poi le gialle, mai le grigie. Dice quante sono gialle e, se il totale
   non è sopra zero, scrive "Schedina senza vantaggio".
@@ -163,7 +175,7 @@ la tabella e il riquadro grande resta fisso in basso.
 - **In schedina**, accanto a ogni proposta, sceglie quale usare per quella partita: prende il
   posto dell'altra. Puoi anche usare **togli** o **Aggiungi una partita**.
 - **La più debole** è la selezione con il vantaggio più basso. Se un'altra proposta della
-  stessa partita è migliore, **Scambia** le inverte.
+  stessa partita è migliore sullo stesso sito, **Scambia** le inverte.
 - Dalla prima modifica la schedina è **tua e non cambia da sola**, nemmeno se cambi rischio o
   filtro o premi AGGIORNA ANALISI. "Torna alla scelta automatica" ricomincia da capo.
 
@@ -173,13 +185,14 @@ partita esce dalla schedina quando inizia, e il sito lo scrive.
 
 **Salva come giocata simulata**: nessun soldo, l'importo è finto. La schedina
 finisce nel registro e non cambia più, qualunque cosa succeda a quote e analisi. Non si può
-nemmeno cancellare. Dove manca la quota ePlay24 vale quella mostrata (media bookmaker o
-stimata), e il registro lo segnala: il guadagno è solo indicativo.
+nemmeno cancellare. Si salva anche il **bookmaker**. Se salvi un conto provvisorio, dove manca la
+quota vale quella tipica (media bookmaker o stimata), e il registro lo segnala: il guadagno è
+solo indicativo.
 
 ### Il registro
 
 **Registro giocate simulate** (in alto a destra): nessun soldo. In cima ci sono le
-**schedine** salvate, con selezioni, quota totale, esito e guadagno o perdita. Basta una
+**schedine** salvate, con bookmaker, selezioni, quota totale, esito e guadagno o perdita. Basta una
 selezione persa e la schedina è persa, anche se le altre partite devono ancora finire. Una
 partita rinviata la lascia "in attesa".
 
