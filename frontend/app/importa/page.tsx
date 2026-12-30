@@ -26,6 +26,14 @@ function Summary({ saved }: { saved: ImportSavedOut }) {
           {saved.not_analyzed.length > 0 &&
             ` Senza probabilità nostre, per i pochi dati passati: ${saved.not_analyzed.join(", ")}.`}
         </li>
+        <li>
+          Errori di quota: {countOf(saved.signals.ERROR, "possibile errore", "possibili errori")},{" "}
+          {countOf(saved.signals.INTERESTING, "interessante", "interessanti")}, {saved.signals.OUT_OF_GROUP} fuori dal
+          gruppo.{" "}
+          <Link className="link-back" href="/errori">
+            Vai a Errori di quota
+          </Link>
+        </li>
       </ul>
     </div>
   );

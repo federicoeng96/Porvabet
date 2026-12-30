@@ -265,7 +265,7 @@ prima c'era solo ePlay24, e le sue quote sono rimaste sue: migration `c4e8a1b97d
 
 ## Quanto paga di solito ogni bookmaker
 
-`app/engine/decision/bookmaker_comparison.py`, dalle sole quote inserite a mano (l'ultima per
+`app/engine/decision/bookmaker_comparison.py`, dalle sole quote scritte o importate dall'utente (l'ultima per
 selezione e bookmaker, escluse quelle oltre +15%). Non cambia probabilità, fasce o scelte.
 
 - Per ogni quota: `potenza = ln(quota) / ln(quota giusta)`. Vale 1 se paga il giusto, meno se paga
@@ -282,6 +282,28 @@ selezione e bookmaker, escluse quelle oltre +15%). Non cambia probabilità, fasc
 - **Limite**: la quota giusta è la nostra. Un errore del modello sposta tutti allo stesso modo se
   le selezioni sono le stesse, altrimenti può favorire un sito. Con poco più di 10 quote le
   differenze piccole possono essere un caso.
+
+## Errori di quota: il prezzo equo degli altri bookmaker
+
+`app/engine/decision/price_errors.py`, su tutte le quote in vigore delle partite non iniziate. Per
+la quota `q` di un bookmaker:
+
+- si prendono gli **altri** bookmaker accesi con tutti gli esiti della stessa linea, almeno due; di
+  ognuno si toglie il margine e si fa la media delle probabilità `p`;
+- **proporzionale**: `p = (1/quota) / somma(1/quote)`, la stessa parte da ogni esito;
+- **potenza**: `p = (1/quota)^k`, con `k` tale che la somma torni (`remove_margin`, la stessa delle
+  forze delle squadre). Toglie di più dagli esiti improbabili, dove i bookmaker mettono più margine;
+- nella doppia chance vincono due esiti su tre: le probabilità sommano a 2, non a 1;
+- vantaggio = `p × q − 1`, il più basso e il più alto dei due.
+
+I due metodi si allontanano quando il margine è alto e l'esito improbabile. Nel file del
+30/12/2026, su un singolo bookmaker, le due probabilità distano al massimo il 9% negli over/under
+2,5, ma fino al 25% nell'1X2 e al 38% nella doppia chance. Per questo una quota conta solo se i due
+metodi sono d'accordo.
+
+"Fuori dal gruppo" confronta invece i prezzi così come sono, margine compreso, con la media semplice
+degli altri (almeno due). Le soglie (+5%, zero, 8%) le ha scelte l'utente e non sono state tarate su
+dati: se funzionano lo dirà il registro delle segnalazioni.
 
 ## Schedina
 

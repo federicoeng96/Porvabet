@@ -48,6 +48,7 @@ export interface ImportPreviewOut {
 export interface ImportSavedOut extends ImportPreviewOut {
   analyzed: number; // matches
   not_analyzed: string[]; // too few past matches: prices but no probabilities
+  signals: Record<SignalGrade, number>; // on the matches of the text
 }
 
 export interface PastImportOut {
@@ -62,6 +63,40 @@ export interface PastImportOut {
 export interface ImportFormatOut {
   columns: string[];
   markets: string[];
+}
+
+// ERROR = more than 5% with both methods, INTERESTING = more than zero with both,
+// OUT_OF_GROUP = only at least 8% above the average of the others.
+export type SignalGrade = "ERROR" | "INTERESTING" | "OUT_OF_GROUP";
+
+// A price out of line with the other bookmakers.
+export interface PriceSignalOut {
+  match_id: number;
+  home_team: string;
+  away_team: string;
+  kickoff_utc: string;
+  market_outcome_id: number;
+  market_label: string;
+  outcome_label: string;
+  bookmaker_id: number;
+  bookmaker: string;
+  odds: number;
+  read_at: string;
+  grade: SignalGrade;
+  out_of_group: boolean; // it can be true for the other two as well
+  above_average: number;
+  fair_odds: [number, number] | null; // lowest and highest of the two methods; null = can't be computed
+  advantage: [number, number] | null;
+  // complete = false: it doesn't have every outcome, so it is not in the fair price
+  others: { bookmaker: string; odds: number; read_at: string; complete: boolean }[];
+  our_probability: number | null; // null = the model doesn't price it
+}
+
+export interface PriceSignalsOut {
+  signals: PriceSignalOut[]; // the best ones first
+  prices: number; // compared
+  skipped: number; // on lines with too few bookmakers
+  min_bookmakers: number;
 }
 
 // The kinds of bet the sites are compared on. ALL = every price together.

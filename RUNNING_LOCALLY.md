@@ -164,6 +164,36 @@ data;ora;campionato;casa;ospite;mercato;linea;esito;bookmaker;quota;letta_il
   sotto **Altre quote importate**: vedi chi paga di più, non se conviene.
 - Nel registro le quote importate non contano come giocate: sono centinaia, e non le hai scelte.
 
+### Errori di quota
+
+In alto a destra apri **Errori di quota**: le quote delle prossime partite che pagano troppo
+rispetto agli altri bookmaker. Servono almeno **3 bookmaker** sulla stessa linea.
+
+Il **prezzo equo** è la media degli altri bookmaker, senza il loro margine e senza la quota che si
+sta giudicando. Il margine si può togliere in due modi e nessuno sa quale sia quello giusto, perciò
+il vantaggio è un intervallo, per esempio "da -0,1% a +4,5%".
+
+- **Possibile errore**: sopra +5% con entrambi i metodi.
+- **Interessante**: sopra zero con entrambi.
+- **Fuori dal gruppo**: almeno l'8% sopra la media degli altri. Da sola non vuol dire che
+  conviene: guarda l'intervallo.
+
+Accanto trovi se il nostro modello è d'accordo e quanto è vecchia la quota: oltre 60 minuti è **da
+ricontrollare**. I pulsanti:
+
+- **In schedina**: la aggiunge alla schedina. È spento dove manca una nostra probabilità.
+- **Confermata**: l'hai rivista adesso sul sito, allo stesso prezzo. L'ora di lettura si aggiorna.
+- **Non c'è più**: la quota è cambiata o sparita. Porvabet non la usa più, da nessuna parte.
+- **Copia elenco**: copia tutto come testo.
+
+Due casi da sapere:
+
+- Con soli 3 bookmaker una quota sbagliata sposta anche il prezzo equo degli altri due. Se vedi
+  segnalati insieme un esito e il suo contrario, il primo da ricontrollare è quello più lontano
+  dagli altri.
+- "Vantaggio non calcolabile": per togliere il margine servono tutti gli esiti della linea, in
+  almeno due degli altri bookmaker.
+
 ### Da quale bookmaker partire
 
 Prima che tu cerchi una quota, accanto alla proposta leggi per esempio:

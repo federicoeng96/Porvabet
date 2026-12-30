@@ -62,14 +62,15 @@ def implied_goals_from_quotes(
     return implied_goals(odds)
 
 
-def remove_margin(odds: Sequence[float]) -> np.ndarray:
+def remove_margin(odds: Sequence[float], total: float = 1.0) -> np.ndarray:
     """Fair probabilities from decimal odds. Power method: unlike dividing by the
-    total, it takes more margin off longshots, where bookmakers put more of it."""
+    total, it takes more margin off longshots, where bookmakers put more of it. `total` is
+    what the probabilities add up to: 2 for double chance, where two outcomes in three win."""
     implied = 1.0 / np.asarray(odds, dtype=float)
     try:
-        power = brentq(lambda k: float((implied**k).sum()) - 1.0, 0.5, 3.0)
+        power = brentq(lambda k: float((implied**k).sum()) - total, 0.5, 3.0)
     except ValueError:  # not a coherent set of prices for one market
-        return implied / implied.sum()
+        return implied * total / implied.sum()
     return implied**power
 
 

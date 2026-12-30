@@ -64,7 +64,8 @@ cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
 - 18. Quote importate da un testo (30/12/2026): mai lette dai siti da Porvabet.
   - ✅ pagina "Importa quote": anteprima, storico con l'ora di lettura, partite create dal file;
   - ✅ usate in tabella, schedina e "Crea la schedina migliore"; "Altre quote importate" nella
-    pagina della partita per i mercati senza una nostra probabilità.
+    pagina della partita per i mercati senza una nostra probabilità;
+  - ✅ pagina "Errori di quota": prezzo equo dagli altri bookmaker, con due metodi.
 - Fonti escluse dall'utente: FotMob, Understat, OddsPapi. BSD è in prova solo per i giocatori.
 
 **✅ Verificato end-to-end con dati reali** (non solo unit test/mock):

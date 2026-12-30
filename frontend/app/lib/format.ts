@@ -38,6 +38,20 @@ export function percent(value: number): string {
   return `${decimal(value * 100, 1).replace("-0,0", "0,0")}%`;
 }
 
+// "+4,5%", "-0,1%".
+export function signedPercent(value: number): string {
+  const text = percent(value);
+  return value > 0 && text !== "0,0%" ? `+${text}` : text;
+}
+
+// "5 minuti fa", "2 ore fa". Minutes up to two hours, where they still matter.
+export function ago(minutes: number): string {
+  if (minutes < 1) return "adesso";
+  if (minutes < 120) return `${countOf(minutes, "minuto", "minuti")} fa`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 48 ? `${hours} ore fa` : `${Math.floor(hours / 24)} giorni fa`;
+}
+
 // "+5%", "+5,4%". Only for a value above zero.
 export function plusPercent(value: number): string {
   const text = decimal(value * 100, 1).replace(",0", "");

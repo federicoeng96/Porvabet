@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
 from app.api.routers.matches import analyze_batch
+from app.engine.decision.price_errors import SignalGrade, check_prices
 from app.engine.decision.price_import import (
     COLUMNS,
     MARKET_NAMES,
@@ -68,6 +69,7 @@ class PreviewOut(BaseModel):
 class SavedOut(PreviewOut):
     analyzed: int  # matches
     not_analyzed: list[str]  # too few past matches: they have prices but no probabilities
+    signals: dict[SignalGrade, int]  # prices out of line, on the matches of the text
 
 
 class PastImportOut(BaseModel):
@@ -116,10 +118,12 @@ def import_prices(payload: TextIn, db: Session = Depends(get_db)):
     now = datetime.now(UTC)
     names = {m.match.id: f"{m.home_team} – {m.away_team}" for m in read.matches if m.kickoff_utc > now}
     batch = analyze_batch(db, list(names), refresh_odds=False)
+    found = Counter(signal.grade for signal in check_prices(db, match_ids=list(names)).signals)
     return SavedOut(
         **shown.model_dump(),
         analyzed=batch.succeeded,
         not_analyzed=[names[r.match_id] for r in batch.results if r.status != "ok"],
+        signals={grade: found[grade] for grade in SignalGrade},
     )
 
 

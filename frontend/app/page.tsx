@@ -68,6 +68,9 @@ export default function HomePage() {
           <Link className="link-back" href="/importa">
             Importa quote
           </Link>
+          <Link className="link-back" href="/errori">
+            Errori di quota
+          </Link>
           <Link className="link-back" href="/registro">
             Registro giocate simulate
           </Link>

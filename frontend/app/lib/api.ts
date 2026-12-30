@@ -10,6 +10,7 @@ import type {
   MatchSummaryOut,
   OddsOut,
   PastImportOut,
+  PriceSignalsOut,
   RefreshResultOut,
   RegisterOut,
   SavedSlipOut,
@@ -105,6 +106,19 @@ export function saveImport(text: string): Promise<ImportSavedOut> {
 // The last ones, latest first.
 export function getImports(): Promise<PastImportOut[]> {
   return getJson("/price-import");
+}
+
+export function getPriceSignals(): Promise<PriceSignalsOut> {
+  return getJson("/price-errors");
+}
+
+// What was found going back to the site: the price is still there, or it is gone.
+export function checkPrice(outcomeId: number, bookmakerId: number, stillThere: boolean): Promise<{ read_at: string }> {
+  return send("POST", "/price-errors/check", {
+    market_outcome_id: outcomeId,
+    bookmaker_id: bookmakerId,
+    still_there: stillThere,
+  });
 }
 
 export function getRegister(): Promise<RegisterOut> {

@@ -1131,3 +1131,14 @@ completi — è un indice.
   - Pagina della partita: "Altre quote importate" per i mercati che il modello non calcola.
   - Corretto il livello di rischio accanto alle selezioni della schedina: ora è quello della quota
     del bookmaker su cui si gioca, non della quota più alta tra tutti.
+- **30/12/2026 — errori di quota.**
+  - Pagina "Errori di quota" (`app/engine/decision/price_errors.py`): ogni quota contro la media
+    degli altri bookmaker senza margine, tolto in due modi (proporzionale e potenza). Il vantaggio
+    è un intervallo; servono almeno 3 bookmaker sulla stessa linea.
+  - "Possibile errore" sopra +5% e "Interessante" sopra zero con entrambi i metodi, "Fuori dal
+    gruppo" almeno 8% sopra la media degli altri. Il nostro modello non decide nulla: si legge
+    accanto se è d'accordo.
+  - "Confermata" e "Non c'è più" sono nuove letture nello storico; "In schedina" e "Copia elenco".
+  - Il riepilogo di "Importa quote" dice quante ne ha trovate.
+  - Sul file del 30/12 (759 quote): 6 fuori dal gruppo, nessun possibile errore, nessuna
+    interessante.
