@@ -13,7 +13,7 @@ Rules written before seeing any result:
   on every outcome whose Bet365 odds are above the fair price, against one unit on
   every outcome. Two fair prices: the market's alone, and the final probability. The
   prices above the final one are green on the site; the last two lines are the yellow
-  and the red ones.
+  and the grey ones.
 - CLV: Bet365 odds x closing probability (average closing odds, margin removed) - 1.
   Closing averages start in 2019/20, so the simulation does too.
 - 95% intervals resample whole weeks of a league.
@@ -100,7 +100,7 @@ def simulate(rows: list[dict], weight: float) -> None:
         "above market fair price": lambda r: r["bet365"] * r["fair"] > 1,
         "above final fair price": lambda r: r["bet365"] * blend(r, weight) > 1,
         "yellow": lambda r: _is_between(r["bet365"] * blend(r, weight) - 1, -settings.yellow_max_loss, 0),
-        "red": lambda r: r["bet365"] * blend(r, weight) - 1 < -settings.yellow_max_loss,
+        "grey": lambda r: r["bet365"] * blend(r, weight) - 1 < -settings.yellow_max_loss,
     }
     for markets in (tuple(MARKETS), *((m,) for m in MARKETS)):
         print("  " + " + ".join(markets))

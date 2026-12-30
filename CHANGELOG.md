@@ -1073,3 +1073,12 @@ completi — è un indice.
     legge.
   - Rapporto finale con completezza per stagione e differenze da football-data.co.uk.
   - Nessun modello. Provato solo con risposte finte, non ancora sull'API vera.
+- **30/12/2026 — incasso, probabilità e vantaggio al posto dei costi.**
+  - Scritte: "Vantaggio +5%" (verde), "Quasi giusta" (giallo), "Nessun vantaggio" (grigio, prima
+    rosso), "Controlla la quota" sopra +15%. "La meno cara" diventa "La migliore delle 3". Soglie
+    e calcoli non cambiano; nel codice `cost_grade` diventa `edge_grade` e `RED` diventa `GREY`.
+  - Schedina: riquadro grande sempre visibile con importo, incasso, probabilità e vantaggio;
+    selezione più debole con pulsante per scambiarla.
+  - Pulsante "Crea la schedina migliore": solo quote ePlay24 in fascia, una per partita, prima le
+    verdi, poi le gialle, mai le grigie. Dice quando non bastano o quando non c'è vantaggio.
+  - Il registro mostra ancora i risultati reali, perdite comprese.

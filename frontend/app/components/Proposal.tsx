@@ -2,7 +2,7 @@ import { outcomeName, REASONS, withComma } from "../lib/format";
 import type { ChangeOdds, TypedOdds } from "../lib/odds";
 import type { RiskBandOut, SelectionOut } from "../lib/types";
 import AlertPopover from "./AlertPopover";
-import { SelectionCost } from "./CostText";
+import { SelectionEdge } from "./EdgeText";
 import OddsField from "./OddsField";
 import PriceLine from "./PriceLine";
 
@@ -10,7 +10,8 @@ import PriceLine from "./PriceLine";
 export default function Proposal({
   selection,
   isMain,
-  isCheapest,
+  isBest,
+  count,
   isPicked,
   onPick,
   typed,
@@ -19,7 +20,8 @@ export default function Proposal({
 }: {
   selection: SelectionOut;
   isMain: boolean;
-  isCheapest: boolean;
+  isBest: boolean; // among the ones with an ePlay24 price
+  count: number; // proposals of the match
   isPicked: boolean; // it is the one in the slip
   onPick: () => void;
   typed: TypedOdds;
@@ -27,7 +29,7 @@ export default function Proposal({
   band: RiskBandOut;
 }) {
   return (
-    <div className={isCheapest ? "proposal proposal-cheapest" : "proposal"}>
+    <div className={isBest ? "proposal proposal-best" : "proposal"}>
       <div className="proposal-text">
         {withComma(selection.market_label)} · <strong>{outcomeName(selection.outcome_label)}</strong>{" "}
         <AlertPopover selection={selection} />
@@ -35,9 +37,9 @@ export default function Proposal({
         {isMain && <span className="reason">Perché: {REASONS[selection.reason]}</span>}
       </div>
       <OddsField selection={selection} typed={typed} onChange={onChange} band={band} />
-      <div className="proposal-cost">
-        {isCheapest && <span className="badge">La meno cara</span>}
-        <SelectionCost selection={selection} typed={typed} />
+      <div className="proposal-edge">
+        {isBest && count > 1 && <span className="badge">La migliore delle {count}</span>}
+        <SelectionEdge selection={selection} typed={typed} />
       </div>
       <button type="button" className="pick-btn" aria-pressed={isPicked} onClick={onPick}>
         {isPicked ? "✓ In schedina" : "In schedina"}

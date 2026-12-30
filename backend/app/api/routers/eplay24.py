@@ -13,7 +13,7 @@ from app.engine.decision.bet_register import (
     summarize,
 )
 from app.engine.decision.slip_register import ShownLeg, save_slip, saved_slips
-from app.engine.decision.value import CostGrade
+from app.engine.decision.value import EdgeGrade
 from app.models.enums import MarketFamily
 
 router = APIRouter(prefix="/eplay24", tags=["eplay24"])
@@ -42,7 +42,7 @@ class RegisterRowOut(BaseModel):
     odds: float
     probability: float
     value: float
-    grade: CostGrade
+    grade: EdgeGrade
     verified: bool
     check_odds: bool
     won: bool | None
@@ -69,7 +69,7 @@ class FamilySummaryOut(BaseModel):
 
 class RegisterOut(BaseModel):
     rows: list[RegisterRowOut]
-    grades: dict[CostGrade, RegisterSummaryOut]
+    grades: dict[EdgeGrade, RegisterSummaryOut]
     everything: RegisterSummaryOut  # all but the prices to check, like every other total
     families: list[FamilySummaryOut]
 
@@ -101,7 +101,7 @@ class SlipLegOut(BaseModel):
     odds_source: str
     probability: float
     value: float
-    grade: CostGrade
+    grade: EdgeGrade
     verified: bool
     played: bool
     won: bool | None
@@ -116,7 +116,6 @@ class SlipOut(BaseModel):
     odds: float
     probability: float
     value: float
-    grade: CostGrade
     legs: list[SlipLegOut]
     won: bool | None  # None = waiting for results
     profit: float | None
@@ -145,13 +144,13 @@ def get_register(db: Session = Depends(get_db)):
     good = [r for r in rows if not r.check_odds]
     return RegisterOut(
         rows=[RegisterRowOut(**vars(r)) for r in rows],
-        grades={grade: _summary([r for r in good if r.grade == grade]) for grade in CostGrade},
+        grades={grade: _summary([r for r in good if r.grade == grade]) for grade in EdgeGrade},
         everything=_summary(good),
         families=[
             FamilySummaryOut(
                 family=family,
                 everything=_summary([r for r in good if r.family == family]),
-                green=_summary([r for r in good if r.family == family and r.grade == CostGrade.GREEN]),
+                green=_summary([r for r in good if r.family == family and r.grade == EdgeGrade.GREEN]),
             )
             for family in MarketFamily
         ],

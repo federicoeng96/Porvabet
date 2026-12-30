@@ -100,7 +100,7 @@ body {
 
 .layout {
   display: grid;
-  grid-template-columns: 1fr 320px;
+  grid-template-columns: 1fr 340px;
   gap: 20px;
   align-items: start;
 }
@@ -218,27 +218,27 @@ tbody tr:hover {
   white-space: nowrap;
 }
 
-.cost {
+.edge {
   display: block;
   font-size: 13px;
 }
 
-.cost-green,
-.cost-yellow,
-.cost-red {
+.edge-green,
+.edge-yellow,
+.edge-grey {
   font-weight: 700;
 }
 
-.cost-green {
+.edge-green {
   color: var(--risk-low);
 }
 
-.cost-yellow {
+.edge-yellow {
   color: var(--risk-mid);
 }
 
-.cost-red {
-  color: #f87171;
+.edge-grey {
+  color: var(--muted);
 }
 
 .help-btn {
@@ -276,9 +276,121 @@ tbody tr:hover {
   background: var(--panel);
   border: 1px solid var(--panel-border);
   border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 40px); /* a long slip scrolls below its big box */
   padding: 16px;
   position: sticky;
   top: 20px;
+}
+
+.betslip-body {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.slip-summary {
+  background: #1a2540;
+  border: 1px solid var(--odds-border);
+  border-radius: 8px;
+  flex: none;
+  line-height: 1.5;
+  padding: 12px 14px;
+}
+
+.slip-win {
+  font-size: 18px;
+}
+
+.slip-win strong {
+  color: white;
+  font-size: 28px;
+  line-height: 1.2;
+}
+
+.slip-win .odds-input {
+  font-size: 18px;
+}
+
+.slip-probability {
+  font-size: 15px;
+}
+
+.slip-summary .edge {
+  font-size: 18px;
+}
+
+.slip-summary .edge .muted {
+  font-size: 13px;
+}
+
+.slip-missing {
+  font-size: 12px;
+}
+
+.slip-jump {
+  display: none;
+}
+
+.best-slip .refresh-btn {
+  margin-top: 10px;
+  width: 100%;
+}
+
+.best-slip p {
+  font-size: 13px;
+  margin: 8px 0 0;
+}
+
+.slip-weakest {
+  background: var(--bg);
+  border-radius: 6px;
+  font-size: 13px;
+  margin: 10px 0;
+  padding: 10px;
+}
+
+.slip-weakest .pick-btn {
+  margin-top: 8px;
+  padding: 6px 14px;
+}
+
+@media (max-width: 900px) {
+  .betslip {
+    max-height: none;
+    position: static;
+  }
+
+  /* The big box stays at the bottom of the window, whatever is on screen. */
+  .slip-summary {
+    border-radius: 8px 8px 0 0;
+    bottom: 0;
+    left: 0;
+    padding: 8px 14px;
+    position: fixed;
+    right: 0;
+    z-index: 10;
+  }
+
+  .slip-win {
+    font-size: 16px;
+  }
+
+  .slip-win strong {
+    font-size: 22px;
+  }
+
+  .slip-jump {
+    display: inline;
+  }
+
+  .container:has(.slip-summary) {
+    padding-bottom: 190px;
+  }
+
+  html:has(.slip-summary) {
+    scroll-padding-bottom: 180px; /* a field reached with Enter is not hidden behind it */
+  }
 }
 
 .betslip h2 {
@@ -348,6 +460,7 @@ tbody tr:hover {
   padding: 14px;
   width: min(360px, calc(100vw - 32px));
   font-size: 13px;
+  font-weight: 400; /* also inside a heading */
   line-height: 1.5;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
 }
@@ -419,7 +532,7 @@ tbody tr:hover {
   border-top: 1px solid var(--panel-border);
 }
 
-.proposal-cheapest {
+.proposal-best {
   background: #1a2540;
   border-left-color: var(--accent);
 }
@@ -432,7 +545,7 @@ tbody tr:hover {
   flex: 0 0 98px;
 }
 
-.proposal-cost {
+.proposal-edge {
   flex: 0 0 170px;
 }
 
@@ -507,12 +620,12 @@ tbody tr:hover {
     flex-basis: 100%;
   }
 
-  .proposal-cost {
+  .proposal-edge {
     flex-basis: 100%;
     order: 1; /* below the field and the button */
   }
 
-  .proposal-cost:empty {
+  .proposal-edge:empty {
     display: none;
   }
 
@@ -579,11 +692,6 @@ tbody tr:hover {
 .slip-save .refresh-btn {
   margin-top: 10px;
   width: 100%;
-}
-
-.slip-cost {
-  font-size: 13px;
-  margin-top: 10px;
 }
 
 .saved-slip {

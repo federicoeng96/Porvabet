@@ -161,7 +161,7 @@ regola in `BACKTEST_SPEC.md`, "Linee poco affidabili".
 
 **Nessuna quota di riferimento.** Nessuna fonte integrata pubblica quote per questi
 mercati: la quota è "stimata", o quella di ePlay24 inserita a mano. Con quella di ePlay24
-si vedono costo medio e colore con la scritta "non verificato". Solo il registro può dire,
+si vedono vantaggio e colore con la scritta "non verificato". Solo il registro può dire,
 col tempo, se le probabilità si avverano.
 
 **Regole di conteggio.** Quelle del bookmaker possono essere diverse: v. `DATA_SOURCES.md`.
@@ -213,10 +213,10 @@ dal vivo non li usa più.
   prova indiretta ma convergente che il problema è nella struttura media
   (feature mancanti), non nella forma della distribuzione o in una
   trasformazione scalare post-hoc.
-- **Costo medio e colori** (`cost_grade` in `value.py`; dal vivo `gradeOf` in
-  `frontend/app/lib/odds.ts`): con la quota ePlay24, `value` diventa "in media ±X € ogni
-  100 €". Verde sopra zero, giallo fino a −3% compreso (`yellow_max_loss` in `config.py`),
-  rosso oltre. Sopra +15% "controlla la quota", in tutti i mercati. Senza media di mercato
+- **Vantaggio e colori** (`edge_grade` in `value.py`; dal vivo `gradeOf` in
+  `frontend/app/lib/odds.ts`): con la quota ePlay24, `value` è il vantaggio.
+  Verde "Vantaggio +5%" sopra zero, giallo "Quasi giusta" fino a −3% compreso
+  (`yellow_max_loss` in `config.py`), grigio "Nessun vantaggio" oltre. Sopra +15% "controlla la quota", in tutti i mercati. Senza media di mercato
   si aggiunge "non verificato". Ha sostituito la quota minima (+3% / +8%), quasi impossibile
   da raggiungere. Frequenze storiche dei colori in `BACKTEST_SPEC.md`.
 - `value = probabilità finale * quota - 1` (EV per unità puntata), solo con una quota
@@ -264,12 +264,19 @@ si moltiplica.
 - **Scelta dell'utente**: dalla prima modifica ("In schedina", togli, aggiungi, numero di
   partite, rischio di una partita) valgono gli esiti scelti, uno per partita, qualunque cosa
   cambi in tabella.
-- **Quota totale** e **probabilità stimata che esca**: prodotto delle quote e delle
-  probabilità finali.
-- **Costo medio totale** = probabilità finale della schedina × quota totale − 1, con gli
-  stessi colori. Dal 30/12/2026 usa la probabilità finale, come le singole selezioni, e
-  non più quella di mercato; "non verificato" se manca la media di mercato per almeno una.
-- **La più cara**: la selezione con il costo medio peggiore, se è in perdita.
+- **Quota totale** e **probabilità** della schedina: prodotto delle quote e delle probabilità
+  finali. Incasso = importo × quota totale.
+- **Vantaggio della schedina** = probabilità × quota totale − 1, con le probabilità finali, come
+  le singole selezioni. Si mostra solo se tutte le selezioni sono verdi con la quota ePlay24;
+  una gialla o grigia basta per "Nessun vantaggio" (`slipVerdict`), anche se il prodotto resta
+  sopra zero: regola di prudenza, coerente con "schedina senza vantaggio" chiesto dall'utente.
+  "Non verificato" se manca la media di mercato per almeno una.
+- **Crea la schedina migliore** (`bestItems`): per ogni partita la selezione con il vantaggio
+  più alto tra quelle con quota ePlay24 dentro la fascia di rischio, in tutti i mercati del
+  filtro; escluse grigie, quote da controllare e linee poco affidabili. Poi le partite in
+  ordine di vantaggio, quindi prima le verdi, fino al numero scelto.
+- **La più debole**: la selezione con il vantaggio più basso. Lo scambio propone la migliore tra
+  le altre proposte della tabella per quella partita, se è migliore.
 
 ## Alert: soglie (calibrate sul backtest reale, non più provvisorie)
 

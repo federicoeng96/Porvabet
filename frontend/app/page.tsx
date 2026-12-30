@@ -11,9 +11,10 @@ import { analyzeMatchesBatch, listFixtures } from "./lib/api";
 import { choiceOf } from "./lib/choices";
 import { EMPTY_BAND, formatDayTime } from "./lib/format";
 import { useUpcomingMatches } from "./lib/matches";
-import { cheapestOf, useTypedOdds } from "./lib/odds";
-import { slipOf } from "./lib/slip";
+import { bestOf, useTypedOdds } from "./lib/odds";
+import { bestItems, slipOf } from "./lib/slip";
 import { useTableState } from "./lib/stored";
+import type { MatchDetailOut, SelectionOut } from "./lib/types";
 
 export default function HomePage() {
   const { matches, loading, error, reload } = useUpcomingMatches();
@@ -24,6 +25,11 @@ export default function HomePage() {
 
   function effectiveRisk(matchId: number): number {
     return perMatchRisk[matchId] ?? groupRisk;
+  }
+
+  function proposalsOf(match: MatchDetailOut): SelectionOut[] {
+    const { main, alternatives } = choiceOf(match, family, effectiveRisk(match.id));
+    return main ? [main, ...alternatives] : [];
   }
 
   function handleMatchRiskChange(matchId: number, value: number) {
@@ -45,7 +51,7 @@ export default function HomePage() {
   }
 
   const mains = matches.flatMap((match) => {
-    const selection = choiceOf(match, family, effectiveRisk(match.id)).main;
+    const [selection] = proposalsOf(match);
     return selection ? [{ match, selection }] : [];
   });
   const slip = slipOf(matches, mains, state, change);
@@ -90,9 +96,8 @@ export default function HomePage() {
               <tbody className="odds-list">
                 {matches.map((m) => {
                   const level = effectiveRisk(m.id);
-                  const { band, main, alternatives } = choiceOf(m, family, level);
-                  const proposals = main ? [main, ...alternatives] : [];
-                  const cheapest = cheapestOf(proposals, typedOdds);
+                  const proposals = proposalsOf(m);
+                  const best = bestOf(proposals, typedOdds);
                   const inSlip = slip.items.find((item) => item.match.id === m.id)?.selection.market_outcome_id;
                   return (
                     <tr key={m.id}>
@@ -118,17 +123,18 @@ export default function HomePage() {
                       </td>
                       <td className="proposals">
                         {proposals.length === 0 && <span className="muted">{EMPTY_BAND}</span>}
-                        {proposals.map((sel) => (
+                        {proposals.map((sel, i) => (
                           <Proposal
                             key={sel.market_outcome_id}
                             selection={sel}
-                            isMain={sel === main}
-                            isCheapest={sel === cheapest}
+                            isMain={i === 0}
+                            isBest={sel === best}
+                            count={proposals.length}
                             isPicked={sel.market_outcome_id === inSlip}
                             onPick={() => slip.pick(m.id, sel.market_outcome_id)}
                             typed={typedOdds}
                             onChange={changeOdds}
-                            band={band}
+                            band={m.bands[level - 1]}
                           />
                         ))}
                       </td>
@@ -141,9 +147,12 @@ export default function HomePage() {
 
           <BetSlip
             slip={slip}
+            size={state.slipSize}
             typed={typedOdds}
             stake={state.stake}
             onStake={(text) => change({ stake: text })}
+            proposalsOf={({ match }) => proposalsOf(match)}
+            findBest={() => bestItems(matches, family, effectiveRisk, typedOdds, state.slipSize)}
           />
         </div>
       )}

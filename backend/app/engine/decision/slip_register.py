@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.engine.decision.bet_register import OddsNotAccepted, has_won, is_played, open_prediction
 from app.engine.decision.markets import MATCH_RESULT, OVER_UNDER_2_5, MatchMarket
 from app.engine.decision.risk_level import EPLAY24
-from app.engine.decision.value import CostGrade, cost_grade, expected_value
+from app.engine.decision.value import EdgeGrade, edge_grade, expected_value
 from app.models.enums import MarketFamily
 from app.models.market import Market, MarketOutcome
 from app.models.match import Match
@@ -52,8 +52,8 @@ class SlipLegRow:
         return expected_value(self.probability, self.odds)
 
     @property
-    def grade(self) -> CostGrade:
-        return cost_grade(self.value)
+    def grade(self) -> EdgeGrade:
+        return edge_grade(self.value)
 
 
 @dataclass(frozen=True)
@@ -75,10 +75,6 @@ class SlipRow:
     @property
     def value(self) -> float:
         return expected_value(self.probability, self.odds)
-
-    @property
-    def grade(self) -> CostGrade:
-        return cost_grade(self.value)
 
     @property
     def won(self) -> bool | None:

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import CostText, { GRADES } from "../components/CostText";
+import EdgeText from "../components/EdgeText";
 import SavedSlips from "../components/SavedSlips";
 import { getRegister, getSavedSlips } from "../lib/api";
 import { FAMILIES } from "../lib/choices";
@@ -79,7 +79,7 @@ export default function RegisterPage() {
       <p className="muted">
         Nessun soldo: ogni quota ePlay24 che inserisci conta come una giocata da 1 unità, con l&apos;ultima quota
         scritta prima dell&apos;inizio. Se i colori funzionano, alla lunga le verdi vanno meglio delle gialle e le
-        gialle meglio delle rosse. Le quote da controllare (oltre +15 € ogni 100 €) restano fuori da ogni totale. Esito
+        gialle meglio delle grigie. Le quote da controllare (oltre +15%) restano fuori da ogni totale. Esito
         e CLV arrivano da soli con i risultati. Le schedine non entrano in questi conti.
       </p>
       {data && (
@@ -99,9 +99,9 @@ export default function RegisterPage() {
                 </tr>
               </thead>
               <tbody>
-                <SummaryRow label="Verdi: buone" className="cost-green" summary={data.grades.GREEN} />
-                <SummaryRow label="Gialle: quasi giuste" className="cost-yellow" summary={data.grades.YELLOW} />
-                <SummaryRow label="Rosse: care" className="cost-red" summary={data.grades.RED} />
+                <SummaryRow label="Verdi: vantaggio" className="edge-green" summary={data.grades.GREEN} />
+                <SummaryRow label="Gialle: quasi giuste" className="edge-yellow" summary={data.grades.YELLOW} />
+                <SummaryRow label="Grigie: nessun vantaggio" className="edge-grey" summary={data.grades.GREY} />
                 <SummaryRow label="Tutte" summary={data.everything} />
               </tbody>
             </table>
@@ -149,7 +149,7 @@ export default function RegisterPage() {
                     <th>Selezione</th>
                     <th>Quota ePlay24</th>
                     <th>Inserita</th>
-                    <th>Costo medio</th>
+                    <th>Vantaggio</th>
                     <th>Esito</th>
                     <th>CLV</th>
                   </tr>
@@ -167,7 +167,7 @@ export default function RegisterPage() {
                       <td>{decimal(r.odds)}</td>
                       <td>{formatDateTime(r.entered_at)}</td>
                       <td>
-                        <CostText {...r} checkOdds={r.check_odds} />
+                        <EdgeText {...r} checkOdds={r.check_odds} />
                       </td>
                       <td>{r.won === null ? "in attesa" : r.won ? "vinta" : "persa"}</td>
                       <td>{r.clv !== null ? percent(r.clv) : "–"}</td>

@@ -21,7 +21,7 @@ from app.backtest.metrics import weekly_interval
 from app.engine.decision.count_markets import COUNTED_COLUMNS, count_of
 from app.engine.decision.final_probability import REFERENCE_BOOKMAKER, market_fair_probabilities
 from app.engine.decision.markets import MatchMarket
-from app.engine.decision.value import MAX_PLAUSIBLE_VALUE, CostGrade, cost_grade, expected_value
+from app.engine.decision.value import MAX_PLAUSIBLE_VALUE, EdgeGrade, edge_grade, expected_value
 from app.models.enums import MarketFamily
 from app.models.eplay24 import EPlay24Odds
 from app.models.market import Market, MarketOutcome, OddsQuote
@@ -91,7 +91,7 @@ class RegisterRow:
     odds: float
     probability: float
     value: float
-    grade: CostGrade
+    grade: EdgeGrade
     verified: bool  # False = no market average to check the probability against
     check_odds: bool  # too good to be true: left out of every total
     won: bool | None  # None = result not known yet
@@ -142,7 +142,7 @@ def register(db: Session) -> list[RegisterRow]:
                 odds=entry.decimal_odds,
                 probability=entry.final_probability,
                 value=value,
-                grade=cost_grade(value),
+                grade=edge_grade(value),
                 verified=entry.market_probability is not None,
                 check_odds=value > MAX_PLAUSIBLE_VALUE,
                 won=has_won(db, market, outcome.code, match),

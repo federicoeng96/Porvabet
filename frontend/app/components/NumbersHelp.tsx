@@ -1,6 +1,6 @@
 import Popover from "./Popover";
 
-// The "?" that explains the line of PriceLine and the colours of CostText.
+// The "?" that explains the line of PriceLine and the words of EdgeText.
 export default function NumbersHelp() {
   return (
     <Popover label="?" name="Cosa vogliono dire i numeri" className="help-btn">
@@ -10,21 +10,27 @@ export default function NumbersHelp() {
         100.
       </p>
       <p>
-        <strong>Quota giusta</strong>: la quota alla pari, con cui alla lunga non vinci e non perdi. Se ePlay24 paga
-        di più in media ci guadagni, se paga di meno in media ci perdi.
+        <strong>Quota giusta</strong>: quella che paga esattamente quanto vale la probabilità.
       </p>
       <p>
         <strong>Quota tipica</strong>: quanto pagano di solito i bookmaker. Non è la quota di ePlay24. &quot;Media
         bookmaker&quot; viene da quote vere; &quot;stimata&quot; è un nostro calcolo, quando quelle vere mancano.
       </p>
       <p>
-        <strong>I colori</strong> compaiono quando scrivi la quota di ePlay24 e dicono quanto guadagni o perdi in
-        media ogni 100 € giocati: <span className="cost-green">verde</span> guadagni,{" "}
-        <span className="cost-yellow">giallo</span> perdi poco, <span className="cost-red">rosso</span> perdi di più.
+        <strong>Vantaggio</strong>: compare quando scrivi la quota di ePlay24 e dice quanto paga più del giusto.{" "}
+        <span className="edge-green">Vantaggio +5%</span>: paga il 5% in più.{" "}
+        <span className="edge-yellow">Quasi giusta</span>: paga il giusto o poco meno, fino al 3%.{" "}
+        <span className="edge-grey">Nessun vantaggio</span>: paga ancora meno, e il vantaggio è del bookmaker.
+      </p>
+      <p>
+        <strong>La migliore delle 3</strong>: quella con il vantaggio più alto, tra le proposte con la quota scritta.
+      </p>
+      <p>
+        <strong>Schedina</strong>: scriviamo che ha un vantaggio solo se ce l&apos;hanno tutte le sue selezioni.
       </p>
       <p className="muted">
-        &quot;In media&quot; vuol dire dopo tantissime giocate, e solo se la nostra probabilità è giusta. &quot;Non
-        verificato&quot;: mancano quote di altri bookmaker con cui controllarla.
+        Il vantaggio vale solo se la nostra probabilità è giusta, e una singola giocata può sempre andare male.
+        &quot;Non verificato&quot;: mancano quote di altri bookmaker con cui controllarla.
       </p>
     </Popover>
   );

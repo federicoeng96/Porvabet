@@ -46,14 +46,16 @@ cosa esiste nel codice. Tre categorie, nessuna ambiguità tra "esiste" e
   automatica; "non verificato" con la quota ePlay24; registro per famiglia (29/12/2026).
   Da fare: con almeno un centinaio di quote concluse per famiglia, vedere nel registro
   dove il modello funziona.
-- 11. ✅ Quota giusta e costo medio a colori accanto a ogni selezione, con il motivo della
-  scelta; registro diviso in verdi, gialle e rosse (30/12/2026; ha sostituito la quota minima).
+- 11. ✅ Quota giusta e vantaggio a colori accanto a ogni selezione, con il motivo della
+  scelta; registro diviso in verdi, gialle e grigie (30/12/2026; ha sostituito la quota minima).
 - 12. ✅ Schedina che resta dopo un riavvio e schedine salvate nel registro (30/12/2026).
 - 13. ✅ Pagina "Inserimento veloce quote" (30/12/2026).
-- 14. ✅ Tre riquadri quota per partita, "la meno cara" e scelta "In schedina" (30/12/2026).
+- 14. ✅ Tre riquadri quota per partita, "la migliore delle 3" e scelta "In schedina" (30/12/2026).
 - 15. ⏳ Mercati sui giocatori (tiri, tiri in porta, gol, ammonizioni): raccolta e controllo dei
   dati BSD pronti (`Dati-Giocatori.cmd`, 30/12/2026). Da decidere con l'utente dopo il
   rapporto; nessun modello finora.
+- 16. ✅ Schedina in grande e sempre visibile (incasso, probabilità, vantaggio), scambio della
+  selezione più debole e pulsante "Crea la schedina migliore" (30/12/2026).
 - Fonti escluse dall'utente: FotMob, Understat, OddsPapi. BSD è in prova solo per i giocatori.
 
 **✅ Verificato end-to-end con dati reali** (non solo unit test/mock):

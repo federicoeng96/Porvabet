@@ -55,18 +55,18 @@ def expected_value(probability: float, bookmaker_odds: float) -> float:
     return probability * bookmaker_odds - 1.0
 
 
-class CostGrade(enum.StrEnum):
-    GREEN = "GREEN"  # gains on average
+class EdgeGrade(enum.StrEnum):
+    GREEN = "GREEN"  # an advantage
     YELLOW = "YELLOW"  # nearly fair
-    RED = "RED"  # expensive
+    GREY = "GREY"  # no advantage
 
 
-def cost_grade(value: float) -> CostGrade:
-    """The colour of a price, from its average gain or loss (`expected_value`)."""
+def edge_grade(value: float) -> EdgeGrade:
+    """The colour of a price, from its advantage (`expected_value`)."""
     value = round(value, 9)  # removes only the noise of binary fractions
     if value > 0:
-        return CostGrade.GREEN
-    return CostGrade.YELLOW if value >= -settings.yellow_max_loss else CostGrade.RED
+        return EdgeGrade.GREEN
+    return EdgeGrade.YELLOW if value >= -settings.yellow_max_loss else EdgeGrade.GREY
 
 
 def discrepancy_pct(model_probability: float, bookmaker_odds: float) -> float:

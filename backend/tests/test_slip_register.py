@@ -127,15 +127,15 @@ def test_slips_and_single_bets_are_kept_apart(db_session, matches, client):  # n
     assert len(client.get("/eplay24/slips").json()["slips"]) == 1
 
 
-def test_the_cost_of_the_slip_and_of_each_selection(db_session, matches, client):  # noqa: F811
+def test_the_advantage_of_the_slip_and_of_each_selection(db_session, matches, client):  # noqa: F811
     good = _prediction(db_session, matches["first"], "HOME")
     bad = _prediction(db_session, matches["second"], "OVER", MarketCategory.TOTAL_GOALS, 3.5)
     slip = _save(client, [_leg(good, 1.05 / good.probability), _leg(bad, 0.9 / bad.probability)]).json()
     assert [(leg["value"], leg["grade"], leg["verified"]) for leg in slip["legs"]] == [
         (pytest.approx(0.05), "GREEN", True),
-        (pytest.approx(-0.1), "RED", False),
+        (pytest.approx(-0.1), "GREY", False),
     ]
-    assert (slip["value"], slip["grade"]) == (pytest.approx(1.05 * 0.9 - 1), "RED")
+    assert slip["value"] == pytest.approx(1.05 * 0.9 - 1)
 
 
 def test_without_an_eplay24_price_the_one_of_the_analysis_is_saved_with_its_source(

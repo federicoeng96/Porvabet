@@ -4,7 +4,7 @@ import type { ChangeOdds, TypedOdds } from "../lib/odds";
 import type { Family, MarketOut } from "../lib/types";
 import OddsField from "./OddsField";
 import PriceLine from "./PriceLine";
-import { SelectionCost } from "./CostText";
+import { SelectionEdge } from "./EdgeText";
 
 // Every market of one family: one row per market, one cell per outcome.
 export default function MarketTable({
@@ -49,7 +49,7 @@ export default function MarketTable({
                     <strong>{outcomeName(outcome.outcome_label)}</strong>
                     <PriceLine selection={outcome} typed={typed} />
                     <OddsField selection={outcome} typed={typed} onChange={onChange} />
-                    <SelectionCost selection={outcome} typed={typed} />
+                    <SelectionEdge selection={outcome} typed={typed} />
                   </td>
                 ))}
               </tr>

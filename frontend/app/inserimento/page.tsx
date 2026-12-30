@@ -5,7 +5,7 @@ import { useState } from "react";
 import OddsField from "../components/OddsField";
 import PriceLine from "../components/PriceLine";
 import TableControls from "../components/TableControls";
-import { SelectionCost } from "../components/CostText";
+import { SelectionEdge } from "../components/EdgeText";
 import { choiceOf } from "../lib/choices";
 import { outcomeName, withComma } from "../lib/format";
 import { useUpcomingMatches } from "../lib/matches";
@@ -82,7 +82,7 @@ export default function QuickEntryPage() {
                     <th>Partita</th>
                     <th>Selezione</th>
                     <th>Quota ePlay24</th>
-                    <th>Costo medio</th>
+                    <th>Vantaggio</th>
                   </tr>
                 </thead>
                 <tbody className="odds-list">
@@ -113,7 +113,7 @@ export default function QuickEntryPage() {
                         />
                       </td>
                       <td>
-                        <SelectionCost selection={selection} typed={typedOdds} />
+                        <SelectionEdge selection={selection} typed={typedOdds} />
                       </td>
                     </tr>
                   ))}

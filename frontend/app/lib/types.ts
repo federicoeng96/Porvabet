@@ -167,7 +167,6 @@ export interface SavedSlipOut {
   odds: number;
   probability: number;
   value: number;
-  grade: Grade;
   legs: SlipLegOut[];
   won: boolean | null; // null = waiting for results
   profit: number | null;

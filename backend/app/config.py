@@ -63,7 +63,7 @@ class Settings(BaseSettings):
     typical_margin: float = 0.067
 
     # Colour of an ePlay24 price: green when it gains on average, yellow when it loses up
-    # to this share of the stake, red beyond. The page reads it from the API.
+    # to this share of the stake, grey beyond. The page reads it from the API.
     yellow_max_loss: float = 0.03
 
     cors_allow_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]

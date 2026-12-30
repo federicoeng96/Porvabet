@@ -111,19 +111,19 @@ def test_the_register_keeps_green_yellow_and_red_prices_apart(db_session, match,
     page = client.get("/eplay24/register").json()
     rows = {r["outcome_label"]: r for r in page["rows"]}
     assert {code: r["grade"] for code, r in rows.items() if not r["check_odds"]} == {
-        "HOME": "GREEN", "DRAW": "YELLOW", "AWAY": "RED", "OVER": "GREEN",
+        "HOME": "GREEN", "DRAW": "YELLOW", "AWAY": "GREY", "OVER": "GREEN",
     }  # fmt: skip
     # This fixture has no over/under odds: not verified, but checked for typos like the others.
     assert {code for code, r in rows.items() if not r["verified"]} == {"OVER", "UNDER"}
     assert rows["UNDER"]["check_odds"] and rows["UNDER"]["value"] == pytest.approx(0.20)
 
     counts = {grade: (s["count"], s["settled"]) for grade, s in page["grades"].items()}
-    assert counts == {"GREEN": (2, 2), "YELLOW": (1, 1), "RED": (1, 1)}
+    assert counts == {"GREEN": (2, 2), "YELLOW": (1, 1), "GREY": (1, 1)}
     assert page["everything"]["count"] == 4  # the price to check is in no total
     green = page["grades"]["GREEN"]
     assert green["profit"] == pytest.approx(rows["HOME"]["odds"] - 2)  # home won, over 2.5 lost
     assert green["observed"] == 0.5
-    assert page["grades"]["RED"]["profit"] == -1
+    assert page["grades"]["GREY"]["profit"] == -1
 
 
 def test_result_and_clv_arrive_with_the_played_match(db_session, match):

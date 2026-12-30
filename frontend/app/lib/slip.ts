@@ -1,5 +1,5 @@
-import { outcomeOf } from "./choices";
-import { priceOf, type TypedOdds } from "./odds";
+import { type FamilyFilter, outcomeOf } from "./choices";
+import { bestOf, type Grade, isOutOfBand, priceOf, type TypedOdds } from "./odds";
 import { type ChangeTable, DEFAULT_SLIP_SIZE, type SlipPick, type TableState } from "./stored";
 import type { MatchDetailOut, SelectionOut } from "./types";
 
@@ -16,6 +16,7 @@ export interface Slip {
   resize: (size: number) => void;
   pick: (matchId: number, outcomeId: number) => void; // takes the place of the match's other pick
   remove: (matchId: number) => void;
+  replace: (items: SlipItem[]) => void;
   keep: () => void; // what is shown now stays, whatever changes in the table
   reset: () => void;
 }
@@ -73,16 +74,19 @@ export function slipOf(matches: MatchDetailOut[], mains: SlipItem[], state: Tabl
     pick(matchId, outcomeId) {
       const added = { matchId, outcomeId };
       const isIn = shown.some((pick) => pick.matchId === matchId);
+      const next = isIn ? shown.map((pick) => (pick.matchId === matchId ? added : pick)) : [...shown, added];
       change({
-        slipPicks: isIn ? shown.map((pick) => (pick.matchId === matchId ? added : pick)) : [...shown, added],
+        slipPicks: next,
+        slipSize: next.length,
         slipRemoved: state.slipRemoved.filter((id) => id !== matchId),
       });
     },
     remove(matchId) {
-      change({
-        slipPicks: shown.filter((pick) => pick.matchId !== matchId),
-        slipRemoved: [...state.slipRemoved, matchId],
-      });
+      const next = shown.filter((pick) => pick.matchId !== matchId);
+      change({ slipPicks: next, slipSize: next.length, slipRemoved: [...state.slipRemoved, matchId] });
+    },
+    replace(next) {
+      change({ slipPicks: next.map(pickOf), slipRemoved: [] });
     },
     keep() {
       if (!picked) change({ slipPicks: shown });
@@ -96,7 +100,7 @@ export function slipOf(matches: MatchDetailOut[], mains: SlipItem[], state: Tabl
 export interface SlipTotals {
   odds: number;
   probability: number;
-  value: number; // average gain (or loss, below zero) of 1 euro on the whole slip
+  value: number; // the advantage of the whole slip
 }
 
 // One selection per match, so the outcomes are independent and everything multiplies.
@@ -108,4 +112,52 @@ export function slipTotals(items: SlipItem[], typed: TypedOdds): SlipTotals {
     probability *= selection.probability;
   }
   return { odds, probability, value: probability * odds - 1 };
+}
+
+export interface BestChoice {
+  items: SlipItem[];
+  greenOutOfBand: number; // selections with an advantage left out because of the risk level
+}
+
+// The slip with the highest advantage: at most `size` matches, one selection each, only with
+// an ePlay24 price inside the risk level. First the green ones, then the yellow ones, never
+// the others. Lines that proved unreliable stay out, as in every automatic choice.
+export function bestItems(
+  matches: MatchDetailOut[],
+  family: FamilyFilter,
+  riskOf: (matchId: number) => number,
+  typed: TypedOdds,
+  size: number
+): BestChoice {
+  let greenOutOfBand = 0;
+  const candidates = matches.flatMap((match) => {
+    const band = match.bands[riskOf(match.id) - 1];
+    const priced = match.markets
+      .filter((market) => market.reliable && (family === "ALL" || market.family === family))
+      .flatMap((market) => market.outcomes)
+      .map((sel) => ({ sel, price: priceOf(sel, typed) }))
+      .filter(({ price }) => price.typed && !price.checkOdds);
+    const inBand = priced.filter(({ price }) => !isOutOfBand(price.odds, band));
+    greenOutOfBand += priced.filter((p) => p.price.grade === "GREEN" && !inBand.includes(p)).length;
+    const selection = bestOf(inBand.map(({ sel }) => sel), typed);
+    if (selection === null) return [];
+    const { grade, value } = priceOf(selection, typed);
+    return grade === "GREY" ? [] : [{ match, selection, value }];
+  });
+  return { items: candidates.sort((a, b) => b.value - a.value).slice(0, size), greenOutOfBand };
+}
+
+// What decides whether a slip has an advantage, for one of its selections.
+export interface LegPrice {
+  typed: boolean; // with an ePlay24 price
+  grade: Grade;
+  checkOdds: boolean;
+}
+
+// One selection without an advantage is enough for the slip to have none. Until every price
+// is there it cannot be said that it has one.
+export function slipVerdict(legs: LegPrice[]): "CHECK_ODDS" | "NONE" | "UNKNOWN" | "ADVANTAGE" {
+  if (legs.some((leg) => leg.typed && leg.checkOdds)) return "CHECK_ODDS";
+  if (legs.some((leg) => leg.typed && leg.grade !== "GREEN")) return "NONE";
+  return legs.every((leg) => leg.typed) ? "ADVANTAGE" : "UNKNOWN";
 }

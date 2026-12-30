@@ -33,10 +33,16 @@ export function percent(value: number): string {
   return `${decimal(value * 100, 1).replace("-0,0", "0,0")}%`;
 }
 
-// The average gain or loss on 100 euros: "+4,20 €", "-1,35 €".
-export function perHundred(value: number): string {
-  const text = decimal(value * 100).replace("-0,00", "0,00");
-  return `${value > 0 ? "+" : ""}${text} €`;
+// "Vantaggio +5%", "Vantaggio +5,4%". Only for a value above zero.
+export function advantage(value: number): string {
+  const text = decimal(value * 100, 1).replace(",0", "");
+  return text === "0" ? "Vantaggio sotto lo 0,1%" : `Vantaggio +${text}%`;
+}
+
+// "circa 1 volta su 7", or "circa 8 volte su 10" when it comes out more often than not.
+export function howOften(probability: number): string {
+  if (probability >= 2 / 3) return `circa ${Math.min(9, Math.round(probability * 10))} volte su 10`;
+  return `circa 1 volta su ${Math.round(1 / probability).toLocaleString("it-IT")}`;
 }
 
 // Names and sentences that come from the server: "Over/Under 2.5 gol", "71.2%".
@@ -56,8 +62,8 @@ export function bandText(band: RiskBandOut): string {
 
 export const REASONS: Record<SelectionOut["reason"], string> = {
   VALUE: "una quota vera paga più della quota giusta",
-  UNUSUAL: "esito insolito, convenienza da verificare",
-  ORDINARY: "esito nella norma, convenienza da verificare",
+  UNUSUAL: "esito insolito, vantaggio da verificare",
+  ORDINARY: "esito nella norma, vantaggio da verificare",
 };
 
 export const EMPTY_BAND = "nessuna selezione in questa fascia";

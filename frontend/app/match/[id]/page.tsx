@@ -10,7 +10,7 @@ import NumbersHelp from "../../components/NumbersHelp";
 import OddsField from "../../components/OddsField";
 import PriceLine from "../../components/PriceLine";
 import RiskPill from "../../components/RiskPill";
-import { SelectionCost } from "../../components/CostText";
+import { SelectionEdge } from "../../components/EdgeText";
 import { analyzeMatch, getMatchDetail } from "../../lib/api";
 import { choiceOf, FAMILIES, type FamilyFilter as Filter } from "../../lib/choices";
 import { bandText, EMPTY_BAND, outcomeName, percent, REASONS, withComma } from "../../lib/format";
@@ -70,7 +70,7 @@ export default function MatchDetailPage() {
             onChange={changeOdds}
             band={band}
           />
-          <SelectionCost selection={sel} typed={typedOdds} />
+          <SelectionEdge selection={sel} typed={typedOdds} />
         </div>
         <div className="muted">Perché: {REASONS[sel.reason]}</div>
         {sel.model_probability !== null && sel.market_probability !== null && (

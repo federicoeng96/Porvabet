@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useState } from "react";
 import { saveSlip } from "../lib/api";
-import { euros } from "../lib/format";
 import { oddsEntry, parseStake, type TypedOdds } from "../lib/odds";
 import type { SlipItem } from "../lib/slip";
 
@@ -11,15 +10,11 @@ import type { SlipItem } from "../lib/slip";
 export default function SaveSlip({
   items,
   typed,
-  odds,
   stakeText,
-  onStakeText,
 }: {
   items: SlipItem[];
   typed: TypedOdds;
-  odds: number;
   stakeText: string;
-  onStakeText: (text: string) => void;
 }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,25 +44,6 @@ export default function SaveSlip({
 
   return (
     <div className="slip-save">
-      <div className="betslip-row">
-        <label htmlFor="slip-stake">Importo finto (€)</label>
-        <input
-          id="slip-stake"
-          className="odds-input"
-          type="text"
-          inputMode="decimal"
-          value={stakeText}
-          onChange={(e) => onStakeText(e.target.value)}
-        />
-      </div>
-      {stake === null ? (
-        <p className="odds-error">Scrivi un importo, per esempio 10.</p>
-      ) : (
-        <div className="betslip-row">
-          <span>Se esce, guadagno</span>
-          <span>{euros(stake * odds - stake)}</span>
-        </div>
-      )}
       <button className="refresh-btn" onClick={save} disabled={saving || stake === null || alreadySaved}>
         {saving ? "Salvataggio…" : alreadySaved ? "Salvata ✓" : "Salva come giocata simulata"}
       </button>

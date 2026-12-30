@@ -1,5 +1,6 @@
 import { decimal, euros, formatDateTime, outcomeName, percent, sourceName, withComma } from "../lib/format";
-import CostText from "./CostText";
+import { CHECK_ODDS_ABOVE } from "../lib/odds";
+import EdgeText, { SlipEdge } from "./EdgeText";
 import type { SavedSlipOut, SavedSlipsOut, SlipLegOut } from "../lib/types";
 
 function legResult({ won, played }: SlipLegOut): string {
@@ -8,7 +9,12 @@ function legResult({ won, played }: SlipLegOut): string {
 }
 
 function SlipCard({ slip }: { slip: SavedSlipOut }) {
-  const notTyped = slip.legs.filter((leg) => leg.odds_source !== "ePlay24").length;
+  const legs = slip.legs.map((leg) => ({
+    ...leg,
+    typed: leg.odds_source === "ePlay24",
+    checkOdds: leg.value > CHECK_ODDS_ABOVE,
+  }));
+  const notTyped = legs.filter((leg) => !leg.typed).length;
   const result = slip.won === null ? "in attesa" : slip.won ? "vinta" : "persa";
   return (
     <div className="detail-card saved-slip">
@@ -25,15 +31,15 @@ function SlipCard({ slip }: { slip: SavedSlipOut }) {
         </span>
         <strong className={(slip.profit ?? 0) > 0 ? "value-positive" : "value-negative"}>
           {slip.profit === null
-            ? `se esce, guadagno ${euros(slip.stake * slip.odds - slip.stake)}`
+            ? `se esce, incassi ${euros(slip.stake * slip.odds)}`
             : `${slip.profit > 0 ? "guadagno" : "perdita"} ${euros(Math.abs(slip.profit))}`}
         </strong>
       </div>
-      <CostText {...slip} verified={slip.legs.every((leg) => leg.verified)} />
+      <SlipEdge legs={legs} value={slip.value} />
       <div className="table-scroll">
         <table>
           <tbody>
-            {slip.legs.map((leg) => (
+            {legs.map((leg) => (
               <tr key={leg.match_id}>
                 <td>
                   {leg.home_team} – {leg.away_team}
@@ -47,7 +53,7 @@ function SlipCard({ slip }: { slip: SavedSlipOut }) {
                   <span className="odds-source">
                     {sourceName(leg.odds_source)}
                   </span>
-                  {leg.odds_source === "ePlay24" && <CostText {...leg} />}
+                  {leg.typed && <EdgeText {...leg} />}
                 </td>
                 <td>{legResult(leg)}</td>
               </tr>

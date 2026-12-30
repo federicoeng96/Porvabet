@@ -61,26 +61,26 @@ Vuoi cambiare le fasce? Sono in un solo punto: `risk_band_starts` in
 > Probabilità 80,7% · Quota giusta 1,24 · Quota tipica 1,21 (stimata)
 
 - **Probabilità**: quante volte su 100 ci aspettiamo che esca.
-- **Quota giusta**: la quota alla pari, con cui alla lunga non vinci e non perdi.
+- **Quota giusta**: quella che paga esattamente quanto vale la probabilità.
 - **Quota tipica**: quanto pagano di solito i bookmaker, **non** la quota di ePlay24.
   "(media bookmaker)" viene da quote vere, "(stimata)" è un nostro calcolo. Quando scrivi la
   quota di ePlay24, al suo posto leggi "ePlay24 1,21".
 
-Quando scrivi la quota di ePlay24 compare il **costo medio**, cioè quanto guadagni o perdi in
-media ogni 100 € giocati (probabilità × quota − 1):
+Quando scrivi la quota di ePlay24 compare il **vantaggio**, cioè quanto paga più del giusto
+(probabilità × quota ePlay24 − 1):
 
-- 🟢 **Buona: in media +X €**: sopra zero.
-- 🟡 **Quasi giusta: in media -X €**: perdi fino a 3 € ogni 100.
-- 🔴 **Cara: in media -X €**: perdi di più.
-- **Controlla la quota**: oltre +15 €. Di solito è un errore di battitura o una quota vecchia.
+- 🟢 **Vantaggio +5%**: sopra zero.
+- 🟡 **Quasi giusta**: fino al 3% sotto zero.
+- ⚪ **Nessun vantaggio**: oltre.
+- **Controlla la quota**: sopra +15%. Di solito è un errore di battitura o una quota vecchia.
 
 **"Non verificato"** (corner, cartellini, falli, tiri, doppia chance e i
 mercati dei gol diversi dall'over/under 2,5): nessuno pubblica quote medie con cui controllare la nostra probabilità.
 Il colore c'è lo stesso, ma può essere il modello a sbagliare.
 
 Che cosa aspettarsi: nelle quote Bet365 del passato su 1X2 e over/under 2,5 le verdi erano
-circa 1 su 100, le gialle 18, le rosse 81. Verde non vuol dire guadagno sicuro: vuol dire che
-non stai pagando il margine del bookmaker.
+circa 1 su 100, le gialle 18, le grigie 81. Il vantaggio vale solo se la nostra probabilità è
+giusta: verde non vuol dire guadagno sicuro.
 
 Il **?** in alto riassume tutto. La soglia del 3% è `yellow_max_loss` in
 `backend/app/config.py`: poi riavvia, non serve AGGIORNA ANALISI.
@@ -94,8 +94,8 @@ le alternative. Ognuna ha il suo riquadro.
 2. Premi **Invio**: la quota si salva, con data e ora, e passi al riquadro dopo, poi alla
    partita dopo. Un riquadro vuoto si salta con Invio. Se la quota è scritta male il cursore
    resta lì. Si salva anche se esci dal campo con il mouse.
-3. **"La meno cara"** segna la migliore delle tre, tra quelle con la quota inserita. Una quota
-   da controllare non conta.
+3. **"La migliore delle 3"** segna quella con il vantaggio più alto, tra quelle con la quota
+   inserita. Una quota da controllare non conta.
 4. **"Fuori fascia"**: la quota inserita non appartiene al livello di rischio scelto
    (al livello 5, per esempio, 2,10). La selezione resta lì; passa al livello giusto
    solo quando premi AGGIORNA ANALISI.
@@ -116,25 +116,44 @@ ultimi due sono gli stessi della tabella.
 
 ### La schedina
 
-A destra della tabella (sotto, se la finestra è stretta), una selezione per partita.
+A destra della tabella, una selezione per partita. Se la finestra è stretta l'elenco va sotto
+la tabella e il riquadro grande resta fisso in basso.
 
-- All'inizio è **automatica**: 3 partite, le più convenienti, e segue rischio e filtro.
+**Il riquadro grande**, sempre visibile:
+
+- **Giochi 10 € → incassi X € se esce**: importo × quota totale. L'importo si cambia lì.
+- **Probabilità Y% (circa 1 volta su N)**: quella di tutta la schedina.
+- **Vantaggio +Z%** o **Nessun vantaggio**. Il vantaggio compare solo se ce l'hanno tutte le
+  selezioni: ne basta una gialla o grigia per leggere "Nessun vantaggio", anche quando il
+  conto totale sarebbe sopra zero. Finché manca qualche quota ePlay24 il sito lo scrive e
+  calcola l'incasso con la quota tipica.
+
+**Crea la schedina migliore**: scegli il **numero di partite** e premi il pulsante.
+
+- Usa solo selezioni con la quota ePlay24 inserita e dentro la fascia di rischio, una per
+  partita. Guarda tutti i mercati della partita, non solo le 3 proposte, e segue il filtro
+  della tabella. Lascia fuori le linee poco affidabili e le quote da controllare.
+- Prende prima le verdi, poi le gialle, mai le grigie. Se usa delle gialle scrive "Schedina
+  senza vantaggio".
+- Se non bastano, propone meno partite e lo dice. Dice anche se ha lasciato fuori delle verdi
+  perché fuori fascia: succede spesso, perché una quota con un vantaggio è più alta del solito
+  e può finire nella fascia dopo. Alza il rischio di quella partita e riprova.
+
+**A mano**:
+
+- All'inizio la schedina è **automatica**: 3 partite, e segue rischio e filtro.
 - **In schedina**, accanto a ogni proposta, sceglie quale usare per quella partita: prende il
-  posto dell'altra. Puoi anche cambiare il **numero di partite**, usare **togli** o
-  **Aggiungi una partita**.
+  posto dell'altra. Puoi anche usare **togli** o **Aggiungi una partita**.
+- **La più debole** è la selezione con il vantaggio più basso. Se un'altra proposta della
+  stessa partita è migliore, **Scambia** le inverte.
 - Dalla prima modifica la schedina è **tua e non cambia da sola**, nemmeno se cambi rischio o
   filtro o premi AGGIORNA ANALISI. "Torna alla scelta automatica" ricomincia da capo.
-- **Quota totale** e **probabilità stimata che esca** di tutta la schedina.
-- **Costo medio totale**: quanto guadagni o perdi in media ogni 100 € su tutta la schedina, con
-  gli stessi colori. Più partite metti, più la perdita di solito cresce. Dove manca la quota
-  ePlay24 vale quella tipica, e il sito lo scrive.
-- **La più cara**: la selezione che pesa di più sul costo, con il pulsante per toglierla.
 
 **Resta com'è** se ricarichi il sito, apri una partita o riavvii Porvabet: la ricorda il
 browser, insieme a livello di rischio e filtro (se cambi browser riparte da capo). Una
 partita esce dalla schedina quando inizia, e il sito lo scrive.
 
-**Salva come giocata simulata**: scrivi un importo finto e premi il pulsante. La schedina
+**Salva come giocata simulata**: nessun soldo, l'importo è finto. La schedina
 finisce nel registro e non cambia più, qualunque cosa succeda a quote e analisi. Non si può
 nemmeno cancellare. Dove manca la quota ePlay24 vale quella mostrata (media bookmaker o
 stimata), e il registro lo segnala: il guadagno è solo indicativo.
@@ -147,10 +166,10 @@ selezione persa e la schedina è persa, anche se le altre partite devono ancora 
 partita rinviata la lascia "in attesa".
 
 Sotto ci sono le **giocate singole**, con conti separati: ogni quota che inserisci finisce
-lì come una giocata da 1 unità. Sono divise in **verdi, gialle e rosse**: se i colori
-funzionano, alla lunga le verdi vanno meglio delle gialle e le gialle meglio delle rosse.
-Inserisci quindi anche le quote care: servono per il confronto. Le quote da controllare
-(oltre +15 € ogni 100 €) restano fuori da ogni totale. Esito e CLV compaiono dopo la partita,
+lì come una giocata da 1 unità. Sono divise in **verdi, gialle e grigie**: se i colori
+funzionano, alla lunga le verdi vanno meglio delle gialle e le gialle meglio delle grigie.
+Inserisci quindi anche le quote senza vantaggio: servono per il confronto. Le quote da controllare
+(oltre +15%) restano fuori da ogni totale. Esito e CLV compaiono dopo la partita,
 quando `Porvabet.cmd` scarica i risultati.
 
 **Dove funziona il modello**: una riga per famiglia. Guarda prima "Previsto" e "Uscito",

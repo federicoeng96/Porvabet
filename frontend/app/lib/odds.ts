@@ -25,20 +25,20 @@ export function useTypedOdds(): [TypedOdds, ChangeOdds] {
   return [typed, change];
 }
 
-// How good a price is on average: it gains, it is nearly fair, or it is expensive
-// (`cost_grade` in value.py).
-export type Grade = "GREEN" | "YELLOW" | "RED";
+// How good a price is: an advantage, nearly fair, or no advantage (`edge_grade` in value.py).
+export type Grade = "GREEN" | "YELLOW" | "GREY";
 
 export function gradeOf(value: number, yellowMaxLoss: number): Grade {
   const clean = Number(value.toFixed(9)); // removes only the noise of binary fractions
   if (clean > 0) return "GREEN";
-  return clean >= -yellowMaxLoss ? "YELLOW" : "RED";
+  return clean >= -yellowMaxLoss ? "YELLOW" : "GREY";
 }
 
 export interface Price {
   odds: number;
   source: string; // as in SelectionOut.bookmaker_name
-  value: number; // average gain (or loss, below zero) of 1 euro at these odds
+  typed: boolean; // it is the ePlay24 price in the field
+  value: number; // the advantage: probability x odds - 1
   grade: Grade;
   verified: boolean; // false = no market average to check the probability against
   checkOdds: boolean;
@@ -62,6 +62,7 @@ export function priceOf(sel: SelectionOut, typed: TypedOdds): Price {
   return {
     odds,
     source,
+    typed: own !== null,
     value,
     grade: gradeOf(value, sel.yellow_max_loss),
     verified: sel.market_probability !== null,
@@ -69,13 +70,12 @@ export function priceOf(sel: SelectionOut, typed: TypedOdds): Price {
   };
 }
 
-// Among the selections with an ePlay24 price, the one that costs least. A price to check
-// doesn't count: it is probably a typing mistake.
-export function cheapestOf(selections: SelectionOut[], typed: TypedOdds): SelectionOut | null {
+// Among the selections with an ePlay24 price, the one with the highest advantage. A price
+// to check doesn't count: it is probably a typing mistake.
+export function bestOf(selections: SelectionOut[], typed: TypedOdds): SelectionOut | null {
   const priced = selections
-    .filter((sel) => oddsEntry(sel, typed).odds !== null)
     .map((sel) => ({ sel, price: priceOf(sel, typed) }))
-    .filter(({ price }) => !price.checkOdds)
+    .filter(({ price }) => price.typed && !price.checkOdds)
     .sort((a, b) => b.price.value - a.price.value);
   return priced[0]?.sel ?? null;
 }
